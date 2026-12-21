@@ -45,7 +45,7 @@ window.LEVELS = [
       [173, 8], [188, 10], [193, 8], [197, 10], [207, 8], [214, 8], [223, 8], [228, 6], [229, 6], [231, 10]
     ],
     signs: [
-      [5, 7, 'A D  or  ← →  to run', 'Left pad to run'],
+      [6, 8, 'A D  or  ← →  to run', 'Left pad to run'],
       [12, 6, 'Space to jump', 'Jump button'],
       [20, 7, 'Hold J to throw sparks', 'Hold Fire to throw sparks'],
       [46, 3, 'Hold ↑ to aim up', 'Push the pad up to aim up'],
