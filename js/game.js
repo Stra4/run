@@ -27,7 +27,7 @@ let CALM = false; try { CALM = matchMedia('(prefers-reduced-motion:reduce)').mat
 let state = 'title', L = null, P = null, now = 0, runT = 0, hitStop = 0, shake = 0, banner = null;
 let shots = [], parts = [], urns = [], broken = 0;
 let foes = [], eb = [], flares = [], booms = [], glows = [], picks = [], cages = [], friends = [], torches = [], texts = [], score = null;
-let fallen = [], hint = null;                       // only for the eye: beaten foes tumbling away, the line of advice
+let hint = null;                                   // the line of advice
 const cam = { x: 0, y: 0, px: 0, py: 0 };
 
 /* ---------- screen ---------- */
@@ -84,7 +84,7 @@ function fill(x0) {
   cages = put(cages, L.cages.map(([c, r, gift]) => ({ ...spot(c, r), hp: 3, hot: 0, gift })));
   picks = put(picks, L.relics.map(([k, c, r]) => ({ ...spot(c, r), k, vy: 0, rest: true, age: 1 })));
   foes = foes.filter(e => !(e.x0 > x0)).concat(L.foes.map((f, i) => { const e = makeFoe(f, i); e.x0 = e.x; e.open = e.k === 'spider' && !L.at(f[1], f[2] - 1); return e; }).filter(ahead));
-  shots = []; eb = []; flares = []; booms = []; glows = []; friends = []; texts = []; fallen = []; hint = null; W = makeBoss();
+  shots = []; eb = []; flares = []; booms = []; glows = []; friends = []; texts = []; hint = null; W = makeBoss();
 }
 
 /* ---------- effects ---------- */
@@ -178,7 +178,7 @@ function movePlayer(dt) {
 
   // the look of it
   const run = Math.abs(P.vx) / FEEL.run, s0 = Math.floor(P.step / Math.PI);
-  if (P.ground) { P.step += Math.abs(P.vx) * dt * 0.072; if (run > 0.6 && Math.floor(P.step / Math.PI) !== s0) { dust(P.x - P.face * 6, P.y, 1); snd(120, 0.04, 'triangle', 0.018); } }
+  if (P.ground) { P.step += Math.abs(P.vx) * dt * 0.072; if (run > 0.6 && Math.floor(P.step / Math.PI) !== s0) { dust(P.x - P.face * 6, P.y, 1); part(P.x - P.face * 13, P.y - 17, -P.vx * 0.12, rnd(-30, 10), 0.4, '#f3e6cc', rnd(2.6, 3.8), 800); snd(120, 0.04, 'triangle', 0.018); } }
   P.squash += -P.squash * Math.min(1, dt * 13);
   P.lean += (lim(-P.vx / FEEL.run, -1, 1) - P.lean) * Math.min(1, dt * 11);
   if (Math.random() < dt * 14) part(P.x + rnd(-3, 3) + P.lean * 8, P.y - 48, P.vx * 0.2 + rnd(-12, 12), rnd(-60, -25), rnd(0.3, 0.6), '#ffb12e', rnd(1.2, 2.2));
@@ -207,7 +207,7 @@ function moveShots(dt) {
     b.x += b.vx * dt; b.y += b.vy * dt; b.l -= dt;
     const box = (o, w, h) => o.hp > 0 && b.l > 0 && !b.hit.has(o) && Math.abs(b.x - o.x) < w && b.y > o.y - h && b.y < o.y + 3;
     const took = o => { if (b.k === 'pierce') b.hit.add(o); else b.l = 0; };
-    for (const e of foes) if (b.l > 0 && !b.hit.has(e) && Math.hypot(b.x - e.x, b.y - e.y) < e.hit + b.r) { took(e); hitFoe(e, b.dmg, b); }
+    for (const e of foes) if (b.l > 0 && !b.hit.has(e) && Math.hypot(b.x - e.x, b.y - e.y) < e.r + b.r) { took(e); hitFoe(e, b.dmg, b); }
     for (const o of eb) if (b.l > 0 && o.l > 0 && Math.hypot(b.x - o.x, b.y - o.y) < o.r + b.r + 4) { took(o); o.l = 0; puff(o.x, o.y, '#c47dff', 8); snd(620, 0.08, 'square', 0.02); }
     if (b.l > 0 && bossUp() && !b.hit.has(W) && shotAtBoss(b)) took(W);
     for (const u of urns) if (box(u, 17, 36)) { took(u); hitUrn(u, b); }
@@ -222,7 +222,6 @@ function moveShots(dt) {
 function hitFoe(e, n, b) {
   if (e.hp <= 0) return; e.hp -= n; e.hot = 0.07; puff(b.x, b.y, '#ffcf5a', 4);
   if (e.hp > 0) { hitStop = Math.max(hitStop, 0.014); snd(340, 0.06, 'square', 0.025, 200); return; }
-  const dir = Math.sign(b.vx || e.x - b.x) || 1; fallen.push({ k: e.k, x: e.x, y: e.y, px: e.x, py: e.y, vx: dir * { bat: 40, skull: 150, spider: 120, charger: 70 }[e.k], vy: { bat: -90, skull: -220, spider: -420, charger: -330 }[e.k], t: 0, face: e.face, dir });
   score.foes++; hitStop = Math.max(hitStop, FEEL.hitStop); kick(0.3);
   puff(e.x, e.y, { bat: '#bfae8a', skull: '#8a8090', spider: '#6a5a66', charger: '#7a6248' }[e.k], 16, 210); puff(e.x, e.y, '#ffb12e', 8, 160);
   for (let i = 0; i < 7; i++) part(e.x, e.y, b.vx * 0.2 + rnd(-140, 140), rnd(-240, -60), rnd(0.4, 0.8), '#3a3038', rnd(3, 6), 900);
@@ -250,7 +249,7 @@ function moveFlares(dt) {
     const y0 = f.y; f.vy += FEEL.flareGravity * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.a += dt * 11 * (f.vx < 0 ? -1 : 1);
     if (Math.random() < dt * 50) part(f.x, f.y, rnd(-20, 20), rnd(-40, 0), 0.3, '#ffb12e', 2.4);
     const c = Math.floor(f.x / T), r = Math.floor(f.y / T), v = L.at(c, r);
-    if (v === 1 || (bossUp() && bossPart(f.x, f.y, 4)) || (v === 2 && f.vy > 0 && y0 <= r * T) || foes.some(e => e.hp > 0 && Math.hypot(e.x - f.x, e.y - f.y) < e.hit + 8) || cages.some(q => q.hp > 0 && Math.abs(q.x - f.x) < 20 && f.y > q.y - 50 && f.y < q.y)) blast(f, v ? y0 : f.y);
+    if (v === 1 || (bossUp() && bossPart(f.x, f.y, 4)) || (v === 2 && f.vy > 0 && y0 <= r * T) || foes.some(e => e.hp > 0 && Math.hypot(e.x - f.x, e.y - f.y) < e.r + 8) || cages.some(q => q.hp > 0 && Math.abs(q.x - f.x) < 20 && f.y > q.y - 50 && f.y < q.y)) blast(f, v ? y0 : f.y);
     else if (f.y > L.h * T + 80) f.gone = true;
   }
   flares = flares.filter(f => !f.gone);
@@ -322,7 +321,7 @@ function moveCam(k) {
 
 /* ---------- one physics step ---------- */
 function update(dt) {
-  for (const o of [P, cam, ...shots, ...parts, ...foes, ...eb, ...flares, ...picks, ...friends, ...texts, ...fallen, ...(W ? [W.fist, ...W.waves, ...W.stones] : [])]) { o.px = o.x; o.py = o.y; }
+  for (const o of [P, cam, ...shots, ...parts, ...foes, ...eb, ...flares, ...picks, ...friends, ...texts, ...(W ? [W.fist, ...W.waves, ...W.stones] : [])]) { o.px = o.x; o.py = o.y; }
   now += dt; shake = Math.max(0, shake - dt * 1.7);
   if (hitStop > 0) { hitStop -= dt; return; }
   runT += dt;
@@ -332,7 +331,6 @@ function update(dt) {
   parts = parts.filter(p => p.l > 0);
   if (banner && (banner.l -= dt) <= 0) banner = null;
   P.ouch -= dt;
-  for (const f of fallen) { f.t += dt; f.vy += { bat: 260, skull: -40, spider: 1300, charger: 1200 }[f.k] * dt; if (f.k === 'skull') f.vx += Math.cos(f.t * 14) * 2600 * dt; if (f.k === 'bat') f.vx += Math.cos(f.t * 6) * 500 * dt; f.x += f.vx * dt; f.y += f.vy * dt; } fallen = fallen.filter(f => f.t < 1.15);
   // advice: fades in where it is useful, and out of the way of the hero, the boss bar and a defeat
   const h = L.hints.find(q => P.x >= q[0] * T && P.x < (q[1] + 1) * T), low = P.y - cam.y > VIEW_H - 74;
   if (h && !hint) hint = { h, a: 0 };
@@ -374,7 +372,6 @@ function darkness(cx, cy, hx, hy, a) {
   // moonlight around the far windows
   for (let i = Math.floor(cx * 0.3 / (FARW / 2)) - 1; i < (cx * 0.3 + VW) / (FARW / 2) + 1; i++) hole((i + 0.5) * FARW / 2 - cx * 0.3, 210 - sink(cy), 165, 0.2);
   if (P.warp <= 0) hole(hx - cx, hy - 30 - cy, lightR(), 1);
-  else if (P.out && P.warp > 0.7) hole(hx - cx, hy - 20 - cy, 60 + 90 * (P.warp - 0.7), 0.85);   // the last of the light
   for (const q of torches) hole(q.x - cx, q.y - 66 - cy, q.lit ? 215 + Math.sin(now * 7 + q.x) * 6 : 34, q.lit ? 0.95 : 0.6);
   for (const b of booms) hole(b.x - cx, b.y - cy, 330, b.l / 0.35);
   for (const g of glows) hole(g.x - cx, g.y - cy, 150 + Math.sin(now * 23 + g.x) * 7, 0.9 * Math.min(1, g.l));
@@ -390,16 +387,15 @@ function darkness(cx, cy, hx, hy, a) {
 }
 const exitY = () => { for (let y = 0; y < L.h; y++) if (L.at(L.exit, y) === 1) return y * T; return 0; };
 
-/* what the picture of the hero needs to know. He is drawn larger than his body in the game (HW, tall), so he leans away from walls and ducks his flame under ceilings */
-function heroLook(x, y, dying) {
-  const W_ = 17, r = Math.floor((y - 20) / T); let x1 = x, room = 0;
-  if (L.at(Math.floor((x + W_) / T), r) === 1) x1 = Math.floor((x + W_) / T) * T - W_; else if (L.at(Math.floor((x - W_) / T), r) === 1) x1 = (Math.floor((x - W_) / T) + 1) * T + W_;
-  const c = Math.floor(x / T); for (let q = r; q >= r - 2; q--) if (L.at(c, q) === 1) { room = y - (q + 1) * T; break; }
-  return { x: x1, y, face: P.face, ax: P.ax, ay: P.ay, run: lim(Math.abs(P.vx) / FEEL.run, 0, 1), step: P.step, air: !P.ground, vy: P.vy, squash: P.squash, lean: P.lean, crouch: P.crouch, recoil: P.recoil,
-    busy: P.cd > -0.1 && state !== 'title', low: P.hp <= 2, ouch: P.ouch > 0, out: dying ? lim((1.7 - P.warp) / 1, 0, 1) : -1, room: room || 999, now };
+/* what the picture of the hero needs to know. He is drawn a little larger than his body in the game (HW, tall): beside a wall only the picture moves over */
+function heroLook(x, y) {
+  const w = 15, r = Math.floor((y - 20) / T), c = Math.floor(x / T); let x1 = x, room = 999;
+  if (L.at(Math.floor((x + w) / T), r) === 1) x1 = Math.floor((x + w) / T) * T - w; else if (L.at(Math.floor((x - w) / T), r) === 1) x1 = (Math.floor((x - w) / T) + 1) * T + w;
+  for (let q = r; q >= r - 2; q--) if (L.at(c, q) === 1) { room = y - (q + 1) * T; break; }
+  return { x: x1, y, face: P.face, ax: P.ax, ay: P.ay, run: lim(Math.abs(P.vx) / FEEL.run, 0, 1), step: P.step, air: !P.ground, squash: P.squash + (P.ground ? 0 : lim(-Math.abs(P.vy) / 5200, -0.12, 0)), lean: P.lean, crouch: P.crouch, recoil: P.recoil, low: P.hp <= 2, ouch: P.ouch > 0, room, now };
 }
 function draw(a = 1) {
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#07040a'; ctx.fillRect(0, 0, cv.width, cv.height); if (!P) return; Art.newPicture();
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#07040a'; ctx.fillRect(0, 0, cv.width, cv.height); if (!P) return;
   const k = px(), cx = Math.round(mix(cam.px, cam.x, a) * k) / k, cy = Math.round(mix(cam.py, cam.y, a) * k) / k, hx = mix(P.px, P.x, a), hy = mix(P.py, P.y, a);
   ctx.save(); ctx.setTransform(k, 0, 0, k, Math.round(dpr * OX), Math.round(dpr * OY)); ctx.beginPath(); ctx.rect(0, 0, VW, VIEW_H); ctx.clip();
   const sk = shake * shake * FEEL.shake * 2; if (sk > 0.05) ctx.translate(rnd(-sk, sk), rnd(-sk, sk));
@@ -416,11 +412,9 @@ function draw(a = 1) {
   for (const q of cages) if (seen(q.x)) Art.cage(ctx, q.x + (q.hot > 0 ? rnd(-2, 2) : 0), q.y, now, q.hot > 0);
   for (const g of glows) { ctx.globalAlpha = Math.min(1, g.l); Art.flareStick(ctx, g.x, g.y, 1.5); Art.glowDot(ctx, g.x + 9, g.y - 2, 3 + Math.random() * 1.5, '#fff6d8', 'rgba(255,120,60,.5)'); ctx.globalAlpha = 1; }
   for (const f of friends) Art.miniCandle(ctx, mix(f.px, f.x, a), f.y - Math.abs(Math.sin(f.t * 9)) * 9, now, f.t < 1.3);
-  const fy = hy - 56;                              // the flame: light comes from here
-  for (const e of foes) if (seen(e.x)) Art.foe(ctx, e, mix(e.px, e.x, a), mix(e.py, e.y, a), e.clock, k, hx, fy);
+  for (const e of foes) if (seen(e.x)) Art.foe(ctx, e, mix(e.px, e.x, a), mix(e.py, e.y, a), e.clock);
   for (const f of flares) Art.flareStick(ctx, mix(f.px, f.x, a), mix(f.py, f.y, a), f.a);
-  const dying = P.out && P.warp > 0.35;
-  if (dying || (P.warp <= 0 && !(P.inv > 0 && P.ouch <= 0 && Math.floor(P.inv * 14) % 2))) Art.candle(ctx, heroLook(hx, hy, dying), k);
+  if (P.warp <= 0 && !(P.inv > 0 && P.ouch <= 0 && Math.floor(P.inv * 14) % 2)) Art.candle(ctx, heroLook(hx, hy));
   for (const p of parts) { ctx.globalAlpha = Math.max(0, p.l / p.ml); ctx.fillStyle = p.c; ctx.fillRect(mix(p.px, p.x, a) - p.s / 2, mix(p.py, p.y, a) - p.s / 2, p.s, p.s); } ctx.globalAlpha = 1;
   ctx.restore();
 
@@ -434,8 +428,7 @@ function draw(a = 1) {
     const v = L.at(tx, ty); if (!v || L.at(tx, ty - 1) === 1) continue;
     ctx.fillStyle = v === 1 ? 'rgba(190,165,215,.2)' : 'rgba(215,160,100,.24)'; ctx.fillRect(tx * T, ty * T, T, 2);
   }
-  for (const f of fallen) if (seen(f.x)) Art.fallen(ctx, f, mix(f.px, f.x, a), mix(f.py, f.y, a), k, hx, fy);
-  for (const e of foes) if (seen(e.x)) Art.foeDark(ctx, e, mix(e.px, e.x, a), mix(e.py, e.y, a), e.clock, k, hx, fy, lightR() * 1.25);
+  for (const e of foes) if (seen(e.x)) Art.foeDark(ctx, e, mix(e.px, e.x, a), mix(e.py, e.y, a), e.clock);
   for (const e of foes) if (seen(e.x)) Art.foeSigns(ctx, e, mix(e.px, e.x, a), mix(e.py, e.y, a), e.clock);
   if (W && W.st !== 'gone') Art.wardenSigns(ctx, W, WARDEN, now, a);
   for (const k of picks) Art.pickup(ctx, k.k, k.x, mix(k.py, k.y, a) - 18 + (k.rest ? Math.sin(now * 3 + k.x) * 3 : 0), now);
@@ -527,7 +520,7 @@ addEventListener('pointerdown', () => { try { window.focus(); } catch (e) { /* f
 addEventListener('keydown', () => Sound.init());
 
 /* ---------- loop ---------- */
-let acc = 0, last = 0, slow = 0;
+let acc = 0, last = 0;
 function advance(dt) {                             // dt: real seconds since the last picture
   acc += Math.min(dt, 0.1);                        // after a long freeze, continue calmly instead of catching up
   while (acc >= STEP) { acc -= STEP; if (state === 'play') update(STEP); else now += STEP; }
@@ -536,7 +529,6 @@ function advance(dt) {                             // dt: real seconds since the
 function frame(t) {
   requestAnimationFrame(frame);                    // first, so that one bad picture can never freeze the game
   const dt = last ? (t - last) / 1000 : 0; last = t; advance(dt);
-  slow += (Math.min(dt, 0.1) - slow) * 0.02; if (slow > 1 / 38) Art.ease();     // a weak device gets softer characters, not a slower game
   Sound.music.set({ on: state === 'play', biome: 0, combat: foes.some(e => e.st !== 'idle'), boss: !!bossUp(), danger: P ? lim((3 - P.hp) / 3, 0, 1) * 0.8 : 0 });
 }
 Save.load(); Sound.load(); resize(); addEventListener('resize', resize); showTitle(); requestAnimationFrame(frame);

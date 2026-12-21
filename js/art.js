@@ -1,7 +1,7 @@
 /* Candle Crypt: Run — © 2026 Zengrove Games. All rights reserved. Not open source: see LICENSE. */
 /* Art — everything is drawn in code, with the colours and shapes of Candle Crypt.
  * Pure drawing: nothing here changes the game. Every function takes the 2D context first.
- * The characters are in js/toon.js, which adds them to Art.
+ * Rule: whatever is drawn here must be able to stand inside Candle Crypt without standing out.
  */
 (function () {
   'use strict';
@@ -14,6 +14,7 @@
     c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
     c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
   }
+  const lim = (v, a, b) => Math.max(a, Math.min(b, v));
   const circ = (c, x, y, r, f) => { c.fillStyle = f; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
   const ell = (c, x, y, rx, ry, f, a = 0) => { c.fillStyle = f; c.beginPath(); c.ellipse(x, y, rx, ry, a, 0, 7); c.fill(); };
   const glowDot = (c, x, y, r, col, halo) => { circ(c, x, y, r * 2, halo); circ(c, x, y, r, col); circ(c, x - r * 0.3, y - r * 0.3, r * 0.4, 'rgba(255,255,255,.8)'); };
@@ -24,6 +25,51 @@
       const o = (y / 16) & 1 ? 16 : 0;
       for (let x = Math.floor(x0 / 32) * 32 - o; x < x0 + w; x += 32) { c.fillStyle = stone(dl, x, y); c.fillRect(x + 1, y + 1, 30, 14); }
     }
+  }
+
+  /* ---------- hero ---------- */
+  function flame(c, x, y, s, now, lean, stretch = 0) {
+    const fl = Math.sin(now * 22) * 1.4 + Math.sin(now * 9) * 0.8 + stretch, L = lean;
+    ell(c, x + L * 5 * s, y + Math.abs(L) * 2 * s, 5.5 * s, (9 + fl) * s, '#ff8a1e', L * 0.6);
+    ell(c, x + L * 3.5 * s, y + 2 * s + Math.abs(L) * 1.5 * s, 2.8 * s, (5 + fl * 0.5) * s, '#ffe38a', L * 0.6);
+  }
+  const BIG = 1.15;                                // Candle and the foes are drawn this much larger than in build 4; their bodies in the game are not
+  /* o: { x, y (feet), face, ax, ay, run (0..1), step (phase), air, squash, lean, crouch, recoil, now,
+   *      low (little wax left), ouch (just hit), room (px from the feet to the ceiling) }
+   * No mouth, no brows: he speaks with two eyes, his flame and his wax. */
+  function candle(c, o) {
+    const S = 1.25 * BIG, sq = o.squash, cr = o.crouch;
+    const g = c.createRadialGradient(o.x, o.y - 48, 2, o.x, o.y - 48, 60);
+    g.addColorStop(0, 'rgba(255,190,80,.42)'); g.addColorStop(1, 'rgba(255,190,80,0)'); c.fillStyle = g; c.fillRect(o.x - 60, o.y - 108, 120, 120);
+    c.save(); c.translate(o.x, o.y); c.scale(S * (1 + sq * 0.5 + cr * 0.14), S * (1 - sq * 0.5));
+    // little wax feet: a run cycle on the ground, tucked in the air
+    const bob = o.air ? 0 : Math.abs(Math.sin(o.step)) * 2.2 * o.run;
+    for (const s of [-1, 1]) {
+      const p = o.step + (s > 0 ? Math.PI : 0);
+      const fx = o.air ? s * 5 - o.face * 2 : s * 4.5 * (1 - o.run) + Math.cos(p) * 8 * o.run * o.face;
+      const fy = o.air ? -1 + s * 1.2 : -Math.max(0, Math.sin(p)) * 5 * o.run;
+      ell(c, fx + o.face, fy - 2.2, 5, 2.8, s > 0 ? '#cdb78f' : '#e6d5b2');
+    }
+    c.translate(0, -3 - bob); c.rotate(o.run * o.face * 0.09);
+    const h = 22 - cr * 8, top = -h;
+    c.fillStyle = '#f3e6cc'; rr(c, -10, top, 20, h, 5); c.fill();
+    c.fillStyle = '#dcc8a4'; rr(c, o.face > 0 ? -9 : 4, top, 5, 12 - cr * 4, 2.5); c.fill();
+    c.fillStyle = '#fffaf0'; c.fillRect(o.face > 0 ? 5 : -8, top + 3, 3, 12 - cr * 4);
+    if (o.run > 0.1) {                             // wax runs down the side the wind leaves alone
+      const u = (o.step / 7) % 1; c.fillStyle = '#e6d5b2'; rr(c, o.face > 0 ? -11 : 8, top + 2, 3, 4 + u * 11, 1.5); c.fill(); circ(c, o.face > 0 ? -9.5 : 9.5, top + 6 + u * 11, 1.9, '#e6d5b2');
+    }
+    // two eyes: they look where he aims, blink now and then, and narrow for a moment when he is hit
+    const ex = o.face * 1.1 + o.ax * 1.4, ey = top + 10 - cr * 2 + o.ay * 2.4, bl = o.now % 3.4, open = o.ouch ? 0.34 : bl < 0.15 ? Math.max(0.12, Math.abs(bl - 0.075) / 0.075) : 1;
+    for (const s of [-1, 1]) ell(c, s * 4 + ex, ey, o.ouch ? 2.8 : 2.4, 2.4 * open, '#2a1520');
+    c.strokeStyle = '#3a2a20'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, top); c.lineTo(o.lean * 1.5, top - 4); c.stroke();
+    // the flame: leans with him, flares up with every spark, gutters when little wax is left, ducks under a low ceiling
+    const gut = o.low ? 0.7 + 0.16 * Math.sin(o.now * 31) * Math.sin(o.now * 7.3) - (Math.sin(o.now * 5.1) > 0.86 ? 0.25 : 0) : 1, z = gut * (1 + o.recoil * 0.34), fit = lim((o.room / S - 3 - h) / 20 / z, 0.35, 1);
+    c.save(); c.translate(o.lean * 1.5, top - 2); c.scale(1, fit); flame(c, 0, -9 * z, z, o.now, o.lean * 1.25, -sq * 8); c.restore();
+    c.restore();
+    // the hand that throws: a drop of wax holding a spark, always on the side you aim at
+    const by = o.y - 17 + cr * 5 - bob, d = 24 - o.recoil * 6;
+    circ(c, o.x + o.ax * d * 0.82, by + o.ay * d * 0.82, 4.8, '#e6d5b2');
+    glowDot(c, o.x + o.ax * (d + 5), by + o.ay * (d + 5), 3 + o.recoil * 3 + Math.sin(o.now * 30) * 0.4, '#ffcf5a', 'rgba(255,160,40,.35)');
   }
 
   /* ---------- props ---------- */
@@ -39,6 +85,54 @@
     }
     c.restore();
   }
+  /* ---------- foes (shapes from Candle Crypt, seen from the side) ---------- */
+  const FOES = {
+    bat(c, e, t) {
+      const f = e.st === 'wind' ? 0.15 : Math.abs(Math.sin(t * 13));
+      for (const s of [-1, 1]) {
+        ell(c, s * 10, -3, 11, 4 + 6 * f, '#8f8168', s * (e.st === 'wind' ? 1.1 : 0.5)); ell(c, s * 9, 5, 7, 3 + 3 * f, '#bfae8a', -s * 0.4); circ(c, s * 11, -3, 2.2 * (0.5 + f * 0.5), '#5a4e3e');
+      }
+      ell(c, 0, 1, 4, 10, '#6e5f48'); c.strokeStyle = '#6e5f48'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-1, -8); c.quadraticCurveTo(-5, -16, -9, -16); c.moveTo(1, -8); c.quadraticCurveTo(5, -16, 9, -16); c.stroke();
+    },
+    skull(c, e, t) {
+      const glow = e.st === 'wind', b = (glow ? 1.1 : 1) + 0.05 * Math.sin(t * 4), d = e.face * 2.5;
+      for (const [x, y, r] of [[-9, -4, 9], [8, -7, 10], [0, 4, 12], [-10, 8, 9], [10, 8, 9]]) circ(c, x * b, y * b, r * b, '#5e5666'); circ(c, -3, -8, 7, '#7a7282');
+      circ(c, d - 5, -3, 3, '#120a16'); circ(c, d + 5, -3, 3, '#120a16'); circ(c, d, 6, glow ? 5 : 3.2, glow ? '#c47dff' : '#1b1020');
+      if (glow) circ(c, d, 6, 10, 'rgba(196,125,255,.4)');
+    },
+    spider(c, e, t) {
+      c.strokeStyle = '#3a3038'; c.lineWidth = 2.4;
+      for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const k = Math.sin(t * 9 + i) * 2; c.beginPath(); c.moveTo(0, 0); c.lineTo(s * 13, -10 + i * 5 + k); c.lineTo(s * 17, i * 7 + k); c.stroke(); }
+      c.fillStyle = '#2c232a'; c.beginPath(); for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283, r = (i % 2 ? 9 : 12.5) + Math.sin(t * 9 + i) * 0.8; c[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } c.fill();
+      for (const s of [-1, 1]) { circ(c, s * 4, 2, 3.2, '#fff'); circ(c, s * 4 + e.face * 0.8, 2.8, 1.6, '#ff4d6d'); }
+    },
+    charger(c, e, t) {
+      c.scale(e.face, 1); const run = e.st === 'charge' ? 30 : e.st === 'idle' ? 9 : e.st === 'wind' ? 22 : 0;
+      if (e.st === 'wind') c.translate(-4 + Math.sin(t * 60) * 1.2, 0); if (e.st === 'rest') c.rotate(0.06);
+      c.strokeStyle = '#1e1410'; c.lineWidth = 3; for (let i = -1; i <= 1; i++) { c.beginPath(); c.moveTo(i * 8, 5); c.lineTo(i * 8 + Math.sin(t * run + i * 2) * 5, 14); c.stroke(); }
+      c.fillStyle = e.st === 'charge' ? '#5c4636' : '#4a3a2e'; c.beginPath(); c.moveTo(-18, 8); c.quadraticCurveTo(-18, -14, 1, -14); c.quadraticCurveTo(15, -13, 15, 8); c.closePath(); c.fill();
+      c.fillStyle = 'rgba(255,230,190,.16)'; c.beginPath(); c.ellipse(-5, -7, 9, 3.5, -0.35, 0, 7); c.fill(); c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(-1, -14); c.lineTo(-3, 8); c.stroke();
+      ell(c, 14, 1, 7, 8, '#2a201a'); c.fillStyle = '#c9a046'; c.beginPath(); c.moveTo(17, -5); c.lineTo(31, -8); c.lineTo(31, 5); c.lineTo(17, 5); c.fill(); c.fillStyle = '#8a6a26'; c.fillRect(29, -9, 3, 15);
+      if (e.st === 'rest') for (let i = 0; i < 3; i++) circ(c, 12 + Math.cos(t * 5 + i * 2.1) * 12, -17 + Math.sin(t * 5 + i * 2.1) * 4, 1.8, '#ffe38a');
+    }
+  };
+  const EYES = { bat: [[-2.4, -6], [2.4, -6]], skull: [[-5, -3], [5, -3]], spider: [[-4, 2], [4, 2]], charger: [[14, -2]] };
+  const FOOT = { bat: 0, skull: 17, spider: 0, charger: 14 };   // from the centre to the floor: larger, but the feet stay down
+  function body(c, e, x, y, t) { c.save(); c.translate(x, y - FOOT[e.k] * (BIG - 1)); c.scale(BIG, BIG); FOES[e.k](c, e, t); if (e.hot > 0) circ(c, 0, 0, e.r + 2, 'rgba(255,245,220,.6)'); c.restore(); }
+  function foe(c, e, x, y, t) {
+    if (e.k === 'spider') { c.strokeStyle = 'rgba(220,210,230,.5)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(e.hx, e.hy - 200 * (e.open ? 1 : 0) - 8); c.lineTo(x + (e.st === 'wind' ? Math.sin(t * 60) * 2.5 : 0), y); c.stroke(); }
+    body(c, e, x, y, t);
+  }
+  /* above the darkness: a hint of its shape, and its eyes */
+  function foeDark(c, e, x, y, t) {
+    c.save(); c.globalAlpha = 0.14; body(c, e, x, y, t); c.restore();
+    const F = e.k === 'charger' ? e.face : 1; for (const [a, b] of EYES[e.k]) circ(c, x + (a * F + (e.k === 'skull' ? e.face * 2.5 : 0)) * BIG, y + b * BIG - FOOT[e.k] * (BIG - 1), 2.1, '#ff4d6d');
+  }
+  function foeSigns(c, e, x, y, t) {               // a clear mark before it strikes
+    if (e.st !== 'wind') return; const k = 1 + 0.15 * Math.sin(t * 30); c.save(); c.translate(x, y - e.r - 26); c.scale(k, k);
+    for (const [g, f] of [[2, '#2a0a10'], [0, '#ff6a4a']]) { c.fillStyle = f; rr(c, -2.5 - g, -10 - g, 5 + 2 * g, 12 + 2 * g, 2); c.fill(); rr(c, -2.5 - g, 5 - g, 5 + 2 * g, 5 + 2 * g, 2); c.fill(); } c.restore();
+  }
+
   /* ---------- The Warden: Candle Crypt's stone guardian, grown to fill the hall ---------- */
   const lump = (c, x, y, w, h, r, f, top) => { c.fillStyle = f; rr(c, x, y, w, h, r); c.fill(); c.fillStyle = top; rr(c, x + w * 0.09, y + h * 0.06, w * 0.82, Math.min(26, h * 0.2), 9); c.fill(); };
   const cracks = (c, list, w, col) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; for (const p of list) { c.beginPath(); p.forEach(([x, y], i) => c[i ? 'lineTo' : 'moveTo'](x, y)); c.stroke(); } };
@@ -105,8 +199,14 @@
     if (!lit) { circ(c, x, y - 64, 3, `rgba(255,120,40,${0.45 + 0.3 * Math.sin(now * 3 + x)})`); return; }
     const f = Math.sin(now * 20 + x) * 2; ell(c, x, y - 76, 10, 17 + f, '#ff6a1a'); ell(c, x, y - 73, 6.5, 11 + f * 0.6, '#ffb12e'); ell(c, x, y - 70, 3.2, 6.5, '#ffe38a');
   }
+  function miniCandle(c, x, y, now, wave) {
+    c.fillStyle = '#e6d5b2'; ell(c, x - 4, y - 1.5, 3.4, 2, '#cdb78f'); ell(c, x + 4, y - 1.5, 3.4, 2, '#e6d5b2');
+    c.fillStyle = '#f3e6cc'; rr(c, x - 7, y - 17, 14, 15, 4); c.fill(); circ(c, x - 2.6, y - 10, 1.6, '#2a1520'); circ(c, x + 3, y - 10, 1.6, '#2a1520');
+    if (wave) circ(c, x + 10, y - 16 + Math.sin(now * 18) * 3, 2.6, '#e6d5b2');
+    flame(c, x, y - 23, wave ? 0.75 : 0.45, now + x, 0);
+  }
   function cage(c, x, y, now, hot) {
-    c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(x - 17, y - 42, 34, 42); Art.miniCandle(c, x, y - 5, now, false);
+    c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(x - 17, y - 42, 34, 42); miniCandle(c, x, y - 5, now, false);
     c.fillStyle = hot ? '#fff2d8' : '#6a6070'; c.fillRect(x - 20, y - 5, 40, 5); c.fillRect(x - 20, y - 46, 40, 5); for (let i = -2; i <= 2; i++) c.fillRect(x + i * 9 - 1.2, y - 44, 2.4, 42);
     c.strokeStyle = hot ? '#fff2d8' : '#6a6070'; c.lineWidth = 2.5; c.beginPath(); c.arc(x, y - 50, 5, 0, 7); c.stroke();
   }
@@ -262,5 +362,5 @@
     c.restore(); return all * z;
   }
 
-  window.Art = { hint, T, CRYPT, circ, rr, glowDot, urn, torch, cage, flareStick, pickup, RELIC, warden, wardenSigns, bars, bossBar, slice, gate, far, near, waxBar, hash };
+  window.Art = { hint, T, CRYPT, circ, rr, glowDot, candle, urn, foe, foeDark, foeSigns, torch, miniCandle, cage, flareStick, pickup, RELIC, warden, wardenSigns, bars, bossBar, slice, gate, far, near, waxBar, hash };
 })();
