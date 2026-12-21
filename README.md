@@ -15,7 +15,8 @@ js/storage.js Save  progress and settings, one localStorage record: "candlecrypt
 js/audio.js   Sound synthesized effects and music
 js/input.js   Input keyboard and touch
 js/levels.js        the stages, designed by hand
-js/art.js     Art   everything that is drawn
+js/art.js     Art   scenery, props, the Warden, the HUD
+js/toon.js    Art   the characters: Candle, the foes, the caged candles
 js/foes.js          the enemies: behaviour and numbers (FOE)
 js/boss.js          The Warden: attacks and numbers (WARDEN)
 js/game.js          physics, weapons, torches, sparks, camera, screens; all feel numbers are in FEEL at the top

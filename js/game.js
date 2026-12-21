@@ -27,6 +27,7 @@ let CALM = false; try { CALM = matchMedia('(prefers-reduced-motion:reduce)').mat
 let state = 'title', L = null, P = null, now = 0, runT = 0, hitStop = 0, shake = 0, banner = null;
 let shots = [], parts = [], urns = [], broken = 0;
 let foes = [], eb = [], flares = [], booms = [], glows = [], picks = [], cages = [], friends = [], torches = [], texts = [], score = null;
+let fallen = [], hint = null;                       // only for the eye: beaten foes tumbling away, the line of advice
 const cam = { x: 0, y: 0, px: 0, py: 0 };
 
 /* ---------- screen ---------- */
@@ -36,8 +37,18 @@ function resize() {
   cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
   VW = VIEW_H * lim(w / h, 4 / 3, 20 / 9); S = Math.min(w / VW, h / VIEW_H);
   OX = (w - VW * S) / 2; OY = (h - VIEW_H * S) * (h > w ? 0.2 : 0.5);   // portrait: picture up, thumbs below
-  slices.clear(); layers = null;
-  if (L) { moveCam(1); cam.px = cam.x; cam.py = cam.y; }
+  slices.clear(); layers = null; thumbsKey = '';
+  if (P) { moveCam(1); cam.px = cam.x; cam.py = cam.y; }
+}
+
+/* the part of the picture that the thumbs leave free: { l, r } in game pixels (all of it with a keyboard, or on an upright phone) */
+let thumbs = { l: 0, r: VW }, thumbsKey = '';
+function freeSpace() {
+  const key = Input.touchy + state + VW; if (key === thumbsKey) return thumbs; thumbsKey = key; thumbs = { l: 0, r: VW };
+  if (!Input.touchy || state !== 'play') return thumbs;
+  const p = document.getElementById('dpad').getBoundingClientRect(), j = document.getElementById('bJump').getBoundingClientRect();
+  if (p.width && p.top < OY + VIEW_H * S - 20) thumbs = { l: (p.right - OX) / S, r: Math.min(VW, (j.left - OX) / S) };
+  return thumbs;
 }
 
 /* ---------- level ---------- */
@@ -56,8 +67,8 @@ function newGame(i = 0, keep = null) {             // keep: the hero who comes f
   stage = i; L = loadLevel(LEVELS[i]); slices.clear();
   const x = (L.start[0] + 0.5) * T, y = L.start[1] * T;
   P = { x, y, px: x, py: y, vx: 0, vy: 0, face: 1, ax: 1, ay: 0, hp: FEEL.wax, maxHp: FEEL.wax, ground: true, crouch: 0,
-    coy: 0, buf: 0, cut: false, drop: 0, cd: 0, tap: 0, recoil: 0, inv: 0, warp: 0, squash: 0, lean: 0, step: 0, safe: { x, y },
-    flares: FEEL.flares, flareCd: 0, weapon: null, ammo: 0, check: { x, y }, out: false };
+    coy: 0, buf: 0, cut: false, drop: 0, cd: -1, tap: 0, recoil: 0, inv: 0, warp: 0, squash: 0, lean: 0, step: 0, safe: { x, y },
+    flares: FEEL.flares, flareCd: 0, weapon: null, ammo: 0, check: { x, y }, out: false, ouch: 0 };
   if (keep) { P.flares = Math.max(FEEL.flares, keep.flares); P.weapon = keep.weapon; P.ammo = keep.ammo; }
   shots = []; parts = []; broken = 0; runT = 0; hitStop = 0; shake = 0;
   score = { foes: 0, deaths: 0 }; torches = L.torches.map(([c, r]) => ({ x: (c + 0.5) * T, y: r * T, lit: false }));
@@ -73,7 +84,7 @@ function fill(x0) {
   cages = put(cages, L.cages.map(([c, r, gift]) => ({ ...spot(c, r), hp: 3, hot: 0, gift })));
   picks = put(picks, L.relics.map(([k, c, r]) => ({ ...spot(c, r), k, vy: 0, rest: true, age: 1 })));
   foes = foes.filter(e => !(e.x0 > x0)).concat(L.foes.map((f, i) => { const e = makeFoe(f, i); e.x0 = e.x; e.open = e.k === 'spider' && !L.at(f[1], f[2] - 1); return e; }).filter(ahead));
-  shots = []; eb = []; flares = []; booms = []; glows = []; friends = []; texts = []; W = makeBoss();
+  shots = []; eb = []; flares = []; booms = []; glows = []; friends = []; texts = []; fallen = []; hint = null; W = makeBoss();
 }
 
 /* ---------- effects ---------- */
@@ -97,7 +108,7 @@ function say(x, y, t, c) { texts.push({ x, y, px: x, py: y, t, c, l: 1.3 }); }
 function hurt(n, fromX) {                          // fromX: who did it (undefined: a fall, which always counts)
   if ((W && (W.st === 'die' || W.st === 'gone')) || P.warp > 0 || (P.inv > 0 && fromX !== undefined)) return;
   if (fromX !== undefined) { P.vx = (P.x < fromX ? -1 : 1) * 190; P.vy = -210; P.ground = false; P.cut = true; P.coy = 0; }
-  P.hp = Math.max(0, P.hp - n); P.inv = FEEL.inv; kick(0.5); hitStop = Math.max(hitStop, 0.07);
+  P.hp = Math.max(0, P.hp - n); P.inv = FEEL.inv; P.ouch = 0.42; kick(0.5); hitStop = Math.max(hitStop, 0.07);
   snd(130, 0.3, 'sawtooth', 0.07); puff(P.x, P.y - 20, '#ff4d6d', 12);
   if (P.hp <= 0) {                                 // out: a moment of smoke, then back at the last torch
     P.out = true; P.warp = 1.7; P.vx = P.vy = 0; score.deaths++; puff(P.x, P.y - 30, '#7a7080', 22, 90); snd(200, 0.9, 'triangle', 0.06, 50); Sound.hiss(0.5, 0.08, 900);
@@ -196,7 +207,7 @@ function moveShots(dt) {
     b.x += b.vx * dt; b.y += b.vy * dt; b.l -= dt;
     const box = (o, w, h) => o.hp > 0 && b.l > 0 && !b.hit.has(o) && Math.abs(b.x - o.x) < w && b.y > o.y - h && b.y < o.y + 3;
     const took = o => { if (b.k === 'pierce') b.hit.add(o); else b.l = 0; };
-    for (const e of foes) if (b.l > 0 && !b.hit.has(e) && Math.hypot(b.x - e.x, b.y - e.y) < e.r + b.r) { took(e); hitFoe(e, b.dmg, b); }
+    for (const e of foes) if (b.l > 0 && !b.hit.has(e) && Math.hypot(b.x - e.x, b.y - e.y) < e.hit + b.r) { took(e); hitFoe(e, b.dmg, b); }
     for (const o of eb) if (b.l > 0 && o.l > 0 && Math.hypot(b.x - o.x, b.y - o.y) < o.r + b.r + 4) { took(o); o.l = 0; puff(o.x, o.y, '#c47dff', 8); snd(620, 0.08, 'square', 0.02); }
     if (b.l > 0 && bossUp() && !b.hit.has(W) && shotAtBoss(b)) took(W);
     for (const u of urns) if (box(u, 17, 36)) { took(u); hitUrn(u, b); }
@@ -211,6 +222,7 @@ function moveShots(dt) {
 function hitFoe(e, n, b) {
   if (e.hp <= 0) return; e.hp -= n; e.hot = 0.07; puff(b.x, b.y, '#ffcf5a', 4);
   if (e.hp > 0) { hitStop = Math.max(hitStop, 0.014); snd(340, 0.06, 'square', 0.025, 200); return; }
+  const dir = Math.sign(b.vx || e.x - b.x) || 1; fallen.push({ k: e.k, x: e.x, y: e.y, px: e.x, py: e.y, vx: dir * { bat: 40, skull: 150, spider: 120, charger: 70 }[e.k], vy: { bat: -90, skull: -220, spider: -420, charger: -330 }[e.k], t: 0, face: e.face, dir });
   score.foes++; hitStop = Math.max(hitStop, FEEL.hitStop); kick(0.3);
   puff(e.x, e.y, { bat: '#bfae8a', skull: '#8a8090', spider: '#6a5a66', charger: '#7a6248' }[e.k], 16, 210); puff(e.x, e.y, '#ffb12e', 8, 160);
   for (let i = 0; i < 7; i++) part(e.x, e.y, b.vx * 0.2 + rnd(-140, 140), rnd(-240, -60), rnd(0.4, 0.8), '#3a3038', rnd(3, 6), 900);
@@ -238,7 +250,7 @@ function moveFlares(dt) {
     const y0 = f.y; f.vy += FEEL.flareGravity * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.a += dt * 11 * (f.vx < 0 ? -1 : 1);
     if (Math.random() < dt * 50) part(f.x, f.y, rnd(-20, 20), rnd(-40, 0), 0.3, '#ffb12e', 2.4);
     const c = Math.floor(f.x / T), r = Math.floor(f.y / T), v = L.at(c, r);
-    if (v === 1 || (bossUp() && bossPart(f.x, f.y, 4)) || (v === 2 && f.vy > 0 && y0 <= r * T) || foes.some(e => e.hp > 0 && Math.hypot(e.x - f.x, e.y - f.y) < e.r + 8) || cages.some(q => q.hp > 0 && Math.abs(q.x - f.x) < 20 && f.y > q.y - 50 && f.y < q.y)) blast(f, v ? y0 : f.y);
+    if (v === 1 || (bossUp() && bossPart(f.x, f.y, 4)) || (v === 2 && f.vy > 0 && y0 <= r * T) || foes.some(e => e.hp > 0 && Math.hypot(e.x - f.x, e.y - f.y) < e.hit + 8) || cages.some(q => q.hp > 0 && Math.abs(q.x - f.x) < 20 && f.y > q.y - 50 && f.y < q.y)) blast(f, v ? y0 : f.y);
     else if (f.y > L.h * T + 80) f.gone = true;
   }
   flares = flares.filter(f => !f.gone);
@@ -299,17 +311,18 @@ function hitUrn(u, b) {
 /* ---------- camera ---------- */
 function moveCam(k) {
   // in the boss hall the picture leans towards him, but never leaves you behind
-  const tx = bossUp() ? lim((P.x + W.x - 60) / 2, P.x - VW / 2 + 110, P.x + VW / 2 - 110) - VW / 2 : P.x + P.face * 60 + P.vx * 0.18 - VW / 2, ty = P.y - VIEW_H * 0.64 + (P.ay && P.ground ? P.ay * 26 : 0);
+  const edge = freeSpace().l && thumbs.l + 34;     // on a phone he is never behind the direction pad
+  const tx = bossUp() ? lim((P.x + W.x - 60) / 2, P.x - VW / 2 + 110, P.x + VW / 2 - Math.max(110, edge)) - VW / 2 : P.x + P.face * 60 + P.vx * 0.18 - VW / 2, ty = P.y - VIEW_H * 0.64 + (P.ay && P.ground ? P.ay * 26 : 0);
   cam.x += (tx - cam.x) * Math.min(1, k * (k === 1 ? 1 : 4.2));
   // up and down it waits for you to land, unless you are about to leave the picture
   const off = P.y - cam.y, urgent = off > VIEW_H * 0.78 || off < VIEW_H * 0.34;
   if (k === 1) cam.y = ty; else if (P.ground || urgent) cam.y += (ty - cam.y) * Math.min(1, k * (urgent ? 8 : 4.5));
-  cam.x = lim(cam.x, 0, L.w * T - VW); cam.y = lim(cam.y, 0, L.h * T - VIEW_H);
+  cam.x = lim(cam.x, Math.min(0, edge && P.x - edge), L.w * T - VW); cam.y = lim(cam.y, 0, L.h * T - VIEW_H);
 }
 
 /* ---------- one physics step ---------- */
 function update(dt) {
-  for (const o of [P, cam, ...shots, ...parts, ...foes, ...eb, ...flares, ...picks, ...friends, ...texts, ...(W ? [W.fist, ...W.waves, ...W.stones] : [])]) { o.px = o.x; o.py = o.y; }
+  for (const o of [P, cam, ...shots, ...parts, ...foes, ...eb, ...flares, ...picks, ...friends, ...texts, ...fallen, ...(W ? [W.fist, ...W.waves, ...W.stones] : [])]) { o.px = o.x; o.py = o.y; }
   now += dt; shake = Math.max(0, shake - dt * 1.7);
   if (hitStop > 0) { hitStop -= dt; return; }
   runT += dt;
@@ -318,6 +331,12 @@ function update(dt) {
   for (const p of parts) { p.l -= dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (!p.g) { p.vx *= 1 - 2.2 * dt; p.vy *= 1 - 2.2 * dt; } }
   parts = parts.filter(p => p.l > 0);
   if (banner && (banner.l -= dt) <= 0) banner = null;
+  P.ouch -= dt;
+  for (const f of fallen) { f.t += dt; f.vy += { bat: 260, skull: -40, spider: 1300, charger: 1200 }[f.k] * dt; if (f.k === 'skull') f.vx += Math.cos(f.t * 14) * 2600 * dt; if (f.k === 'bat') f.vx += Math.cos(f.t * 6) * 500 * dt; f.x += f.vx * dt; f.y += f.vy * dt; } fallen = fallen.filter(f => f.t < 1.15);
+  // advice: fades in where it is useful, and out of the way of the hero, the boss bar and a defeat
+  const h = L.hints.find(q => P.x >= q[0] * T && P.x < (q[1] + 1) * T), low = P.y - cam.y > VIEW_H - 74;
+  if (h && !hint) hint = { h, a: 0 };
+  if (hint) { hint.a = lim(hint.a + (h === hint.h && !low && !bossUp() && P.warp <= 0 ? dt : -dt) * 4, 0, 1); if (!hint.a && h !== hint.h) hint = null; }
   if (L.exit !== null && P.x > L.exit * T + 24 && P.ground) clearStage();
   if (W && W.st === 'gone' && (W.end -= dt) <= 0) clearStage();
 }
@@ -355,6 +374,7 @@ function darkness(cx, cy, hx, hy, a) {
   // moonlight around the far windows
   for (let i = Math.floor(cx * 0.3 / (FARW / 2)) - 1; i < (cx * 0.3 + VW) / (FARW / 2) + 1; i++) hole((i + 0.5) * FARW / 2 - cx * 0.3, 210 - sink(cy), 165, 0.2);
   if (P.warp <= 0) hole(hx - cx, hy - 30 - cy, lightR(), 1);
+  else if (P.out && P.warp > 0.7) hole(hx - cx, hy - 20 - cy, 60 + 90 * (P.warp - 0.7), 0.85);   // the last of the light
   for (const q of torches) hole(q.x - cx, q.y - 66 - cy, q.lit ? 215 + Math.sin(now * 7 + q.x) * 6 : 34, q.lit ? 0.95 : 0.6);
   for (const b of booms) hole(b.x - cx, b.y - cy, 330, b.l / 0.35);
   for (const g of glows) hole(g.x - cx, g.y - cy, 150 + Math.sin(now * 23 + g.x) * 7, 0.9 * Math.min(1, g.l));
@@ -370,8 +390,16 @@ function darkness(cx, cy, hx, hy, a) {
 }
 const exitY = () => { for (let y = 0; y < L.h; y++) if (L.at(L.exit, y) === 1) return y * T; return 0; };
 
+/* what the picture of the hero needs to know. He is drawn larger than his body in the game (HW, tall), so he leans away from walls and ducks his flame under ceilings */
+function heroLook(x, y, dying) {
+  const W_ = 17, r = Math.floor((y - 20) / T); let x1 = x, room = 0;
+  if (L.at(Math.floor((x + W_) / T), r) === 1) x1 = Math.floor((x + W_) / T) * T - W_; else if (L.at(Math.floor((x - W_) / T), r) === 1) x1 = (Math.floor((x - W_) / T) + 1) * T + W_;
+  const c = Math.floor(x / T); for (let q = r; q >= r - 2; q--) if (L.at(c, q) === 1) { room = y - (q + 1) * T; break; }
+  return { x: x1, y, face: P.face, ax: P.ax, ay: P.ay, run: lim(Math.abs(P.vx) / FEEL.run, 0, 1), step: P.step, air: !P.ground, vy: P.vy, squash: P.squash, lean: P.lean, crouch: P.crouch, recoil: P.recoil,
+    busy: P.cd > -0.1 && state !== 'title', low: P.hp <= 2, ouch: P.ouch > 0, out: dying ? lim((1.7 - P.warp) / 1, 0, 1) : -1, room: room || 999, now };
+}
 function draw(a = 1) {
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#07040a'; ctx.fillRect(0, 0, cv.width, cv.height); if (!P) return;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#07040a'; ctx.fillRect(0, 0, cv.width, cv.height); if (!P) return; Art.newPicture();
   const k = px(), cx = Math.round(mix(cam.px, cam.x, a) * k) / k, cy = Math.round(mix(cam.py, cam.y, a) * k) / k, hx = mix(P.px, P.x, a), hy = mix(P.py, P.y, a);
   ctx.save(); ctx.setTransform(k, 0, 0, k, Math.round(dpr * OX), Math.round(dpr * OY)); ctx.beginPath(); ctx.rect(0, 0, VW, VIEW_H); ctx.clip();
   const sk = shake * shake * FEEL.shake * 2; if (sk > 0.05) ctx.translate(rnd(-sk, sk), rnd(-sk, sk));
@@ -388,10 +416,11 @@ function draw(a = 1) {
   for (const q of cages) if (seen(q.x)) Art.cage(ctx, q.x + (q.hot > 0 ? rnd(-2, 2) : 0), q.y, now, q.hot > 0);
   for (const g of glows) { ctx.globalAlpha = Math.min(1, g.l); Art.flareStick(ctx, g.x, g.y, 1.5); Art.glowDot(ctx, g.x + 9, g.y - 2, 3 + Math.random() * 1.5, '#fff6d8', 'rgba(255,120,60,.5)'); ctx.globalAlpha = 1; }
   for (const f of friends) Art.miniCandle(ctx, mix(f.px, f.x, a), f.y - Math.abs(Math.sin(f.t * 9)) * 9, now, f.t < 1.3);
-  for (const e of foes) if (seen(e.x)) Art.foe(ctx, e, mix(e.px, e.x, a), mix(e.py, e.y, a), e.clock);
+  const fy = hy - 56;                              // the flame: light comes from here
+  for (const e of foes) if (seen(e.x)) Art.foe(ctx, e, mix(e.px, e.x, a), mix(e.py, e.y, a), e.clock, k, hx, fy);
   for (const f of flares) Art.flareStick(ctx, mix(f.px, f.x, a), mix(f.py, f.y, a), f.a);
-  if (P.warp <= 0 && !(P.inv > 0 && Math.floor(P.inv * 14) % 2))
-    Art.candle(ctx, { x: hx, y: hy, face: P.face, ax: P.ax, ay: P.ay, run: lim(Math.abs(P.vx) / FEEL.run, 0, 1), step: P.step, air: !P.ground, squash: P.squash + (P.ground ? 0 : lim(-Math.abs(P.vy) / 5200, -0.12, 0)), lean: P.lean, crouch: P.crouch, recoil: P.recoil, now });
+  const dying = P.out && P.warp > 0.35;
+  if (dying || (P.warp <= 0 && !(P.inv > 0 && P.ouch <= 0 && Math.floor(P.inv * 14) % 2))) Art.candle(ctx, heroLook(hx, hy, dying), k);
   for (const p of parts) { ctx.globalAlpha = Math.max(0, p.l / p.ml); ctx.fillStyle = p.c; ctx.fillRect(mix(p.px, p.x, a) - p.s / 2, mix(p.py, p.y, a) - p.s / 2, p.s, p.s); } ctx.globalAlpha = 1;
   ctx.restore();
 
@@ -405,8 +434,8 @@ function draw(a = 1) {
     const v = L.at(tx, ty); if (!v || L.at(tx, ty - 1) === 1) continue;
     ctx.fillStyle = v === 1 ? 'rgba(190,165,215,.2)' : 'rgba(215,160,100,.24)'; ctx.fillRect(tx * T, ty * T, T, 2);
   }
-  ctx.textAlign = 'center'; ctx.font = '700 19px "Alegreya SC",Georgia,serif';
-  if (state !== 'title') for (const [x, row, t, tt] of L.signs) if (seen(x * T, 260)) { ctx.fillStyle = 'rgba(0,0,0,.6)'; const s = Input.touchy ? tt : t; ctx.fillText(s, x * T + 1, row * T + 2); ctx.fillStyle = 'rgba(240,205,150,.82)'; ctx.fillText(s, x * T, row * T); }
+  for (const f of fallen) if (seen(f.x)) Art.fallen(ctx, f, mix(f.px, f.x, a), mix(f.py, f.y, a), k, hx, fy);
+  for (const e of foes) if (seen(e.x)) Art.foeDark(ctx, e, mix(e.px, e.x, a), mix(e.py, e.y, a), e.clock, k, hx, fy, lightR() * 1.25);
   for (const e of foes) if (seen(e.x)) Art.foeSigns(ctx, e, mix(e.px, e.x, a), mix(e.py, e.y, a), e.clock);
   if (W && W.st !== 'gone') Art.wardenSigns(ctx, W, WARDEN, now, a);
   for (const k of picks) Art.pickup(ctx, k.k, k.x, mix(k.py, k.y, a) - 18 + (k.rest ? Math.sin(now * 3 + k.x) * 3 : 0), now);
@@ -433,6 +462,7 @@ function hud() {
   const num = (t, x, c) => { ctx.textAlign = 'left'; ctx.font = '700 19px "Alegreya SC",Georgia,serif'; ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillText(t, x + 1.5, 31.5); ctx.fillStyle = c; ctx.fillText(t, x, 30); };
   Art.flareStick(ctx, 170, 26, 0.3); num(P.flares, 182, P.flares ? '#efe3d0' : '#ff6a4a');
   if (P.weapon) { Art.pickup(ctx, P.weapon, 226, 24, now, 0.8); num(P.ammo, 240, P.ammo <= 10 ? '#ff6a4a' : '#efe3d0'); }
+  if (hint && hint.a > 0) { const f = freeSpace(); ctx.globalAlpha = hint.a; hint.w = Art.hint(ctx, hint.h[Input.touchy ? 3 : 2], (f.l + f.r) / 2, VIEW_H - 34, f.r - f.l - 20); ctx.globalAlpha = 1; }
   if (bossUp()) Art.bossBar(ctx, W, WARDEN.hp, VW, VIEW_H);
   if (banner) {
     const k = lim(Math.min(banner.l / 0.5, (banner.ml - banner.l) / 0.25), 0, 1); ctx.globalAlpha = k; ctx.textAlign = 'center';
@@ -448,6 +478,7 @@ const soundBtn = () => `<button data-a="sound">Sound: ${Sound.muted ? 'off' : 'o
 const fsBtn = () => document.fullscreenEnabled || document.webkitFullscreenEnabled ? '<button data-a="full">Full screen</button>' : '';
 function show(s, html) {
   state = s; document.body.classList.toggle('play', s === 'play'); ov.hidden = s === 'play'; Input.reset();
+  if (s === 'play' && runT === 0) { moveCam(1); cam.px = cam.x; cam.py = cam.y; }
   if (html) { ov.innerHTML = html; ov.querySelector('.main').focus({ preventScroll: true }); } else if (document.activeElement) document.activeElement.blur();
 }
 /* TEST BUILDS: every stage can be picked from the title. Set to false before release (CLAUDE.md). */
@@ -496,7 +527,7 @@ addEventListener('pointerdown', () => { try { window.focus(); } catch (e) { /* f
 addEventListener('keydown', () => Sound.init());
 
 /* ---------- loop ---------- */
-let acc = 0, last = 0;
+let acc = 0, last = 0, slow = 0;
 function advance(dt) {                             // dt: real seconds since the last picture
   acc += Math.min(dt, 0.1);                        // after a long freeze, continue calmly instead of catching up
   while (acc >= STEP) { acc -= STEP; if (state === 'play') update(STEP); else now += STEP; }
@@ -505,6 +536,7 @@ function advance(dt) {                             // dt: real seconds since the
 function frame(t) {
   requestAnimationFrame(frame);                    // first, so that one bad picture can never freeze the game
   const dt = last ? (t - last) / 1000 : 0; last = t; advance(dt);
+  slow += (Math.min(dt, 0.1) - slow) * 0.02; if (slow > 1 / 38) Art.ease();     // a weak device gets softer characters, not a slower game
   Sound.music.set({ on: state === 'play', biome: 0, combat: foes.some(e => e.st !== 'idle'), boss: !!bossUp(), danger: P ? lim((3 - P.hp) / 3, 0, 1) * 0.8 : 0 });
 }
 Save.load(); Sound.load(); resize(); addEventListener('resize', resize); showTitle(); requestAnimationFrame(frame);

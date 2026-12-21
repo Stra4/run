@@ -10,7 +10,7 @@
  *   cages   [x, row, gift]       a small candle to free; gift: 'triple', 'pierce', 'flares' or 'wax'
  *   relics  [kind, x, row]       a weapon lying in the open
  *   exit    column of the gate, or null in the boss hall
- *   signs   [x, row, text, touchText]   carved on the wall, readable in the dark
+ *   hints   [x0, x1, text, touchText]   advice at the bottom of the picture while Candle is between x0 and x1; {Space}, {left}, {padup}... are drawn as keys
  *   decor   [kind, x, row, size]
  *
  * What Candle can do (tests/level.js checks every level against it):
@@ -67,17 +67,11 @@ window.LEVELS = [
     torches: [[60, 9], [94, 10], [135, 4], [159, 10], [187, 10], [231, 8], [272, 10]],
     cages: [[33, 10, 'flares'], [73, 6, 'triple'], [124, 10, 'wax'], [153, 10, 'pierce'], [178, 9, 'flares'], [212, 3, 'flares'], [259, 6, 'wax'], [303, 10, 'triple']],
     relics: [['triple', 46, 5], ['pierce', 234, 6], ['pierce', 276, 8]],
-    signs: [
-      [6, 8, 'A D  or  ← →  to run', 'Left pad to run'],
-      [12, 6, 'Space to jump', 'Jump button'],
-      [20, 7, 'Hold J to throw sparks', 'Hold Fire to throw sparks'],
-      [28, 7, 'Hold ↑ to aim up', 'Push the pad up to aim up'],
-      [35, 6, 'Free the caged candles', 'Free the caged candles'],
-      [54, 4, 'K throws a flare', 'Flare button throws a flare'],
-      [75, 8, 'Jump over the beetles', 'Jump over the beetles'],
-      [66, 5, 'Aim ↑ + → for diagonals', 'Push the pad diagonally'],
-      [136, 2, 'In the air, ↓ aims down', 'In the air, pad down aims down'],
-      [276, 6, '↓ + Space drops through planks', 'Pad down + Jump drops through planks']
+    hints: [
+      [0, 13, '{left}{right} or {A}{D} Run    {Space} Jump', '{padlr} Run    {Jump}'],
+      [16, 32, '{J} Throw sparks    {up} Aim up', '{Fire} Throw sparks    {padup} Aim up'],
+      [50, 62, '{K} Throw a flare', '{Flare} Throw a flare'],
+      [272, 284, '{down} + {Space} Drop through planks', '{paddown} + {Jump} Drop through planks']
     ],
     decor: [
       ['grave', 8, 10], ['bones', 11, 10], ['banner', 15, 4, 3], ['web', 0, 0, 2], ['coffin', 27, 10], ['chain', 32, 0, 5],
@@ -137,7 +131,7 @@ window.LEVELS = [
     torches: [[36, 10], [61, 9], [100, 9], [141, 8], [164, 4], [184, 10], [211, 10], [254, 8], [282, 10]],
     cages: [[18, 8, 'flares'], [58, 10, 'triple'], [83, 6, 'wax'], [114, 7, 'pierce'], [169, 4, 'flares'], [205, 9, 'wax'], [225, 8, 'triple'], [261, 8, 'flares']],
     relics: [['pierce', 39, 10], ['triple', 155, 6], ['pierce', 236, 7]],
-    signs: [[40, 8, 'Duck under the spiders', 'Pad down: duck under the spiders'], [69, 6, 'Mind the gaps', 'Mind the gaps']],
+    hints: [[36, 46, '{down} Duck under the spiders', '{paddown} Duck under the spiders'], [62, 72, 'Mind the gaps', 'Mind the gaps']],
     decor: [
       ['web', 0, 0, 2], ['column', 5, 10, 10], ['grave', 11, 10], ['banner', 18, 1, 3], ['bones', 23, 8], ['coffin', 28, 8], ['column', 33, 8, 8],
       ['bones', 43, 10], ['bones', 49, 10], ['grave', 54, 10], ['web', 57, 0, 2], ['coffin', 63, 9],
@@ -193,7 +187,7 @@ window.LEVELS = [
     torches: [[34, 9], [57, 12], [86, 7], [119, 9], [134, 11], [171, 5], [200, 15], [235, 14], [257, 12], [292, 14]],
     cages: [[20, 8, 'triple'], [66, 12, 'wax'], [94, 7, 'flares'], [110, 10, 'wax'], [151, 9, 'pierce'], [173, 5, 'flares'], [224, 14, 'wax'], [243, 10, 'triple'], [268, 12, 'flares']],
     relics: [['pierce', 59, 12], ['triple', 162, 7], ['pierce', 238, 12], ['triple', 294, 14]],
-    signs: [[5, 3, 'He never let anyone leave', 'He never let anyone leave'], [288, 10, 'The Warden is near', 'The Warden is near']],
+    hints: [[4, 13, 'He never let anyone leave', 'He never let anyone leave'], [291, 299, 'The Warden is near', 'The Warden is near']],
     decor: [
       ['web', 0, 0, 2], ['grave', 6, 6], ['banner', 10, 0, 3], ['coffin', 13, 6], ['column', 16, 8, 8], ['bones', 25, 8], ['column', 29, 8, 8], ['chain', 31, 0, 5], ['grave', 36, 9], ['chain', 42, 0, 6], ['chain', 48, 0, 7], ['chain', 54, 0, 8],
       ['bones', 63, 12], ['bones', 67, 12], ['banner', 88, 1, 3], ['grave', 89, 7], ['banner', 95, 1, 3], ['chain', 103, 0, 5], ['chain', 108, 0, 6], ['chain', 113, 0, 5],
@@ -210,7 +204,7 @@ window.LEVELS = [
     ground: [[0, 35, 10]], ceil: [], ledges: [[18, 8, 3], [24, 8, 3]],
     urns: [[4, 10], [12, 10, 'wax']], foes: [],
     torches: [[6, 10]], cages: [[9, 10, 'triple'], [11, 10, 'flares']], relics: [],
-    signs: [[10, 7.6, 'Strike the burning heart', 'Strike the burning heart']],
+    hints: [[6, 15, 'Strike the burning heart', 'Strike the burning heart']],
     decor: [['column', 1, 10, 10], ['banner', 5, 3, 3], ['bones', 7, 10], ['column', 13, 10, 10], ['banner', 17, 2, 3], ['column', 21, 10, 10], ['bones', 23, 10], ['banner', 25, 2, 3], ['column', 28, 10, 10], ['chain', 23, 0, 4], ['bones', 27, 10], ['column', 35, 10, 10]]
   }
 ];

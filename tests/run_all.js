@@ -95,6 +95,39 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
     ok(r.shut && Math.abs(r.back - 6.5) < 0.2 && r.open, 'the gate shuts; after a defeat you are at the torch and he sleeps again', JSON.stringify([r.shut, r.back, r.open]));
     await p.context().close();
   });
+  for (const [n, o] of [['desktop', {}], ['phone', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }], ['iPhone SE', { viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true }], ['upright phone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]]) jobs.push(async () => { // advice: whole, never on the title, the hero or under the thumbs
+    const p = await open({ ...o, live: true });
+    const r = await p.evaluate(() => {
+      window.requestAnimationFrame = () => 0; const bad = [], real = Art.hint, step = s => { for (let i = 0; i < s * 60; i++) advance(1 / 60); }; let box = null, shown = 0, narrow = 1;
+      Art.hint = (c, t, cx, y, w) => { const a = c.globalAlpha, W1 = real(c, t, cx, y, w); if (a > 0.05) box = [cx - W1 / 2, cx + W1 / 2, y - 20, y + 20]; return W1; };
+      document.querySelector('.main').click(); const start = (P.x - 20 - cam.x), pad = freeSpace();
+      for (let s = 0; s < LEVELS.length; s++) for (const h of LEVELS[s].hints) for (const at of [h[0] + 0.6, (h[0] + h[1]) / 2]) {
+        newGame(s); foes = []; let row = 0; const c = Math.floor(at); while (row < L.h && !L.at(c, row)) row++; if (row >= L.h) continue; if (L.at(c, 0) === 1) { while (L.at(c, row) === 1) row++; while (!L.at(c, row)) row++; }
+        P.x = P.px = at * T; P.y = P.py = row * T; moveCam(1); step(0.2); step(0.5); box = null; draw(1); if (!box) { bad.push('not shown ' + h[2]); continue; } shown++;
+        const hx = P.x - cam.x, hy = P.y - cam.y; if (box[0] < pad.l || box[1] > pad.r) bad.push('cut ' + h[2]); if (banner && box[2] < 150) bad.push('on title'); if (hx > box[0] - 22 && hx < box[1] + 22 && hy > box[2]) bad.push('on hero ' + h[2]);
+      }
+      return { bad, shown, start, padR: pad.l, first: LEVELS[0].hints.length };
+    });
+    ok(!r.bad.length && r.shown > 10 && r.first <= 4, n + ': advice is whole and in nobody\'s way', `${r.shown} shown ${r.bad.join(' | ')}`); ok(r.start > r.padR, n + ': the hero does not start under the direction pad', `${r.start.toFixed(0)} > ${r.padR.toFixed(0)}`);
+    await p.context().close();
+  });
+  jobs.push(async () => { // the cast: drawn larger, hurts the same; poses change 12 times a second, positions every frame
+    const p = await open({ live: true });
+    const r = await p.evaluate(() => {
+      window.requestAnimationFrame = () => 0; document.querySelector('.main').click(); const o = {}, key = (code, on = true) => dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code, bubbles: true }));
+      o.body = [HW, tall()]; o.foes = ['bat', 'skull', 'spider', 'charger'].map(k => { const e = makeFoe([k, 70, 10], 0); return [e.hit / FOE[k].r, e.r / FOE[k].r]; });
+      foes = []; P.x = P.px = 80 * T; moveCam(1); const n0 = Art.celStats().baked; for (let i = 0; i < 120; i++) advance(1 / 60); o.poses = (Art.celStats().baked - n0) / 2;
+      key('KeyA'); for (let i = 0; i < 30; i++) advance(1 / 60); let still = 0, was = P.x; for (let i = 0; i < 30; i++) { advance(1 / 60); if (P.x === was) still++; was = P.x; } key('KeyA', false); o.still = still;
+      const q = makeFoe(['skull', 60, 10], 0); foes = [q]; hitFoe(q, 99, { x: q.x - 9, y: q.y, vx: 600 }); for (let i = 0; i < 8; i++) advance(1 / 60); o.fell = [foes.length, fallen.length]; for (let i = 0; i < 100; i++) advance(1 / 60); o.gone = fallen.length;
+      const bad = []; for (const hp of [1, 6]) for (const out of [-1, 0.1, 0.5, 0.9]) for (const air of [false, true]) for (const [ax, ay] of [[1, 0], [0, -1], [0, 1], [-0.7, 0.7]]) for (const room of [30, 48, 999]) try { Art.candle(ctx, { x: 200, y: 200, face: ax < 0 ? -1 : 1, ax, ay, run: 0.5, step: 1, air, vy: 90, squash: 0.2, lean: 0, crouch: 0, recoil: 1, busy: hp > 1, low: hp < 3, ouch: false, out, room, now: now += 0.1 }, 1); if (Art.celCut()) bad.push('hero cut ' + [out, air, ax, ay, room]); } catch (e) { bad.push(e.message); }
+      for (const k of ['bat', 'skull', 'spider', 'charger']) for (const st of ['idle', 'wind', 'dive', 'drop', 'hang', 'climb', 'charge', 'rest']) for (const hot of [0, 1]) try { const e = makeFoe([k, 5, 5], 0); e.st = st; e.hot = hot; for (let t = 0; t < 1; t += 0.29) { e.t = t; const f = { ...e }; Art.newPicture(); Art.foe(ctx, f, 100, 100, t, 1, 0, 0); Art.foeDark(ctx, f, 100, 100, t, 1, 0, 0, 200); if (Art.celCut()) bad.push(k + ' ' + st + ' cut'); } } catch (x) { bad.push(k + st + x.message); }
+      for (const k of ['bat', 'skull', 'spider', 'charger']) for (let t = 0; t < 1.1; t += 0.1) { Art.fallen(ctx, { k, t, face: 1, dir: 1 }, 100, 100, 1, 0, 0); if (Art.celCut()) bad.push(k + ' fallen cut'); }
+      o.bad = [...new Set(bad)]; o.cels = Art.celStats().cels; return o;
+    });
+    ok(r.body[0] === 10 && r.body[1] === 40 && r.foes.every(([a, b]) => a === 1.25 && b === 1), 'larger drawings: sparks meet them, what hurts is as before', JSON.stringify([r.body, r.foes])); ok(r.poses > 9 && r.poses < 15 && !r.still, 'poses change about 12 times a second, he moves on every frame', `${r.poses} poses`);
+    ok(r.fell[0] === 0 && r.fell[1] === 1 && r.gone === 0, 'a beaten foe is gone at once, only its picture tumbles away'); ok(!r.bad.length && r.cels <= 20, 'every pose can be painted, few pictures are kept', `${r.cels} ${r.bad.join(' | ')}`);
+    await p.context().close();
+  });
   jobs.push(async () => { // from stage to stage
     const p = await open(); await play(p);
     const r = await p.evaluate(() => { const o = []; take('triple'); P.ammo = 33; P.flares = 14; for (let i = 0; i < 3; i++) { P.x = (L.exit + 1) * T; P.y = L.ground.at(-1)[2] * T; run(0.1); o.push(state); ov.querySelector('.main').click(); } return { o, stage, boss: !!W, fl: P.flares, w: P.weapon, am: P.ammo, saved: Save.get('stage'), hp: P.hp }; });

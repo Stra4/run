@@ -13,11 +13,13 @@ const FOE = {
 
 function makeFoe([k, col, row], i) {
   const F = FOE[k], x = (col + 0.5) * T, y = row * T;
-  const e = { k, x, y, hp: F.hp, r: F.r, st: 'idle', t: 0, cool: 0.5, clock: i * 1.7, hot: 0, face: -1 };
+  const e = { k, x, y, hp: F.hp, r: F.r, hit: F.r * HITBOX, st: 'idle', t: 0, cool: 0.5, clock: i * 1.7, hot: 0, face: -1 };
   if (k === 'skull') e.y -= 17; if (k === 'charger') e.y -= 14;
   if (k === 'spider') { e.y += 8; let r = row; while (r < L.h && !L.at(col, r)) r++; e.low = r * T - 38; }
   e.px = e.x; e.py = e.y; e.hx = e.x; e.hy = e.y; return e;
 }
+/* Foes are drawn a quarter larger than the circle that hurts (r); sparks and flares meet what you see. */
+const HITBOX = 1.25;
 const go = (e, st) => { e.st = st; e.t = 0; };
 
 const ACT = {
