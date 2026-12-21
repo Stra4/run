@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<!-- Candle Crypt: Run — © 2026 Zengrove Games. All rights reserved. Not open source: see LICENSE. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Candle Crypt: Run</title>
+<meta name="claude:search" content="A side-scrolling run-and-gun game for the browser, in the spirit of Metal Slug set in a Castlevania-like crypt. You play a living candle: run, jump over pits and throw sparks in eight directions by the light of your own flame. Dark purple stone, moonlit gothic windows, keyboard or touch buttons.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="author" content="Zengrove Games">
+<link rel="preload" href="fonts/alegreya-sc-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-build="1">
+<canvas id="cv" aria-label="Game screen"></canvas>
+
+<div id="touch" aria-hidden="true">
+  <div id="dpad"><svg viewBox="0 0 100 100"><path class="u" d="M50 9l11 15H39z"/><path class="d" d="M50 91l11-15H39z"/><path class="l" d="M9 50l15-11v22z"/><path class="r" d="M91 50L76 39v22z"/></svg></div>
+  <div id="bJump" class="tb">Jump</div>
+  <div id="bFire" class="tb">Fire</div>
+</div>
+
+<button id="pz" aria-label="Pause"><i></i><i></i></button>
+<div id="ov"></div>
+
+<script src="js/storage.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/input.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/art.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

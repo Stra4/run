@@ -1,0 +1,45 @@
+/* Candle Crypt: Run — © 2026 Zengrove Games. All rights reserved. Not open source: see LICENSE. */
+@font-face{font-family:"Alegreya SC";src:url("../fonts/alegreya-sc-latin-700-normal.woff2") format("woff2");font-weight:700 800;font-display:swap}
+:root{color-scheme:dark;--bg:#120b14;--ink:#efe3d0;--dim:#b7a3ab;--amber:#ffb12e;
+  --sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:#07040a;color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+
+/* ---------- menus ---------- */
+#ov{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:14px;text-align:center;overflow:auto;
+  padding:calc(16px + var(--st)) 16px calc(16px + var(--sb));background:rgba(10,5,12,.62)}
+#ov[hidden]{display:none}
+#ov h1,#ov h2{margin:0;font-family:"Alegreya SC",Georgia,serif;font-weight:700;color:var(--amber);line-height:1;text-wrap:balance;text-shadow:0 0 34px rgba(255,140,40,.45)}
+#ov h1{font-size:clamp(40px,min(9vw,15vh),84px)}
+#ov h2{font-size:clamp(32px,min(7vw,12vh),56px)}
+#ov p{margin:0;max-width:46ch;text-wrap:balance}
+#ov .small{font-size:14px;color:var(--dim)}
+#ov .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+#ov button{appearance:none;font:700 19px/1 "Alegreya SC",Georgia,serif;min-height:48px;padding:0 22px;border-radius:10px;border:1px solid #5a4253;background:#24172a;color:var(--ink);cursor:pointer}
+#ov button:hover{border-color:var(--amber)}
+#ov button.main{background:var(--amber);border-color:var(--amber);color:#2a1606;padding:0 34px}
+#ov button:focus-visible{outline:2px solid #fff2c0;outline-offset:3px}
+.keys{display:grid;grid-template-columns:auto auto;gap:4px 14px;font-size:14px;color:var(--dim);text-align:left}
+.keys b{color:var(--ink);text-align:right;font-weight:600}
+.touch .keys{display:none}
+body:not(.touch) .fortouch{display:none!important}
+
+#pz{position:fixed;z-index:4;top:calc(8px + var(--st));right:calc(8px + var(--sr));width:46px;height:46px;padding:0;border:0;border-radius:12px;background:rgba(18,11,20,.45);cursor:pointer;display:none;align-items:center;justify-content:center;gap:5px}
+#pz i{width:5px;height:18px;border-radius:2px;background:#d9c8d2}
+.play #pz{display:flex}
+
+/* ---------- touch controls: direction pad left, Fire in the corner, Jump beside it.
+   The space above Fire is kept for the Flare button. ---------- */
+#touch{position:fixed;inset:0;z-index:3;display:none;touch-action:none;--b:clamp(76px,22vmin,104px)}
+.touch.play #touch{display:block}
+#dpad{position:absolute;left:calc(18px + var(--sl));bottom:calc(16px + var(--sb));width:clamp(150px,44vmin,200px);aspect-ratio:1;border-radius:50%;background:rgba(232,214,240,.1);border:2px solid rgba(232,214,240,.2)}
+#dpad path{fill:rgba(232,214,240,.4)}
+#dpad[data-x="-1"] .l,#dpad[data-x="1"] .r,#dpad[data-y="-1"] .u,#dpad[data-y="1"] .d{fill:var(--amber)}
+.tb{position:absolute;width:var(--b);height:var(--b);border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 19px/1 "Alegreya SC",Georgia,serif;color:rgba(255,240,220,.85);background:rgba(232,214,240,.12);border:2px solid rgba(232,214,240,.28)}
+#bFire{right:calc(18px + var(--sr));bottom:calc(30px + var(--sb));background:rgba(255,140,40,.2);border-color:rgba(255,177,46,.5)}
+#bJump{right:calc(18px + var(--sr) + var(--b) + 26px);bottom:calc(16px + var(--sb))}
+.tb.on{background:rgba(255,177,46,.45);border-color:var(--amber)}
+@media (orientation:portrait){#dpad{bottom:calc(9vh + var(--sb))}#bFire{bottom:calc(20vh + var(--sb))}#bJump{right:calc(18px + var(--sr) + var(--b)*.6);bottom:calc(5vh + var(--sb))}}
+@media (max-height:430px){#ov{gap:9px}#ov p{font-size:15px}}
