@@ -65,7 +65,7 @@ function newGame(i = 0) {
 
 /* (re)place everything that stands to the right of x: the whole stage at the start, what is ahead of your torch after a defeat */
 function fill(x0) {
-  const ahead = o => o.x > x0, spot = (c, r) => ({ x: (c + 0.5) * T, y: r * T }), put = (list, fresh) => list.filter(o => !ahead(o)).concat(fresh.filter(ahead));
+  const ahead = o => o.x > x0, spot = (c, r) => ({ x: (c + 0.5) * T, y: r * T, px: (c + 0.5) * T, py: r * T }), put = (list, fresh) => list.filter(o => !ahead(o)).concat(fresh.filter(ahead));
   urns = put(urns, L.urns.map(([c, r, gift], i) => ({ ...spot(c, r), hp: 2, hot: 0, seed: i, gift })));
   cages = put(cages, L.cages.map(([c, r, gift]) => ({ ...spot(c, r), hp: 3, hot: 0, gift })));
   picks = put(picks, L.relics.map(([k, c, r]) => ({ ...spot(c, r), k, vy: 0, rest: true, age: 1 })));
@@ -477,8 +477,8 @@ function advance(dt) {                             // dt: real seconds since the
   draw(state === 'play' ? acc / STEP : 1);
 }
 function frame(t) {
-  advance(last ? (t - last) / 1000 : 0); last = t;
+  requestAnimationFrame(frame);                    // first, so that one bad picture can never freeze the game
+  const dt = last ? (t - last) / 1000 : 0; last = t; advance(dt);
   Sound.music.set({ on: state === 'play', biome: 0, combat: foes.some(e => e.st !== 'idle'), danger: P ? lim((3 - P.hp) / 3, 0, 1) * 0.8 : 0 });
-  requestAnimationFrame(frame);
 }
 Save.load(); Sound.load(); resize(); addEventListener('resize', resize); showTitle(); requestAnimationFrame(frame);

@@ -19,12 +19,12 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
     const c = await br.newContext({ viewport: { width: 960, height: 600 }, ...opt }), p = await c.newPage();
     p.on('pageerror', e => problems.push(String(e))); p.on('console', m => { if (m.type() === 'error') problems.push(m.text()); });
     p.on('request', q => { if (!q.url().startsWith(URL_) && !q.url().startsWith('data:')) problems.push('external: ' + q.url()); });
-    await p.addInitScript(() => {
+    if (!opt.live) await p.addInitScript(() => {
       window.requestAnimationFrame = () => 0;      // the tests call advance() themselves
       window.key = (code, on = true) => dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code, bubbles: true, cancelable: true }));
       window.run = (sec, hz = 60) => { for (let i = 0; i < Math.round(sec * hz); i++) advance(1 / hz); };
     });
-    await p.goto(URL_); await p.evaluate(paint => { if (!paint) window.draw = () => {}; return document.fonts.ready; }, !!opt.hasTouch); return p;
+    await p.goto(URL_); await p.evaluate(paint => { if (!paint) window.draw = () => {}; return document.fonts.ready; }, !!(opt.hasTouch || opt.live)); return p;
   }
   const play = p => p.evaluate(() => { document.querySelector('[data-a=start]').click(); });
 
@@ -98,6 +98,19 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
     ok(r.urn <= 0, 'sparks break an urn'); ok(r.hp === 5 && r.back < 24, 'a fall costs one wax and brings you back before the pit', r.back.toFixed(1)); ok(r.dim, 'less wax, less light');
     ok(r.esc === 'play' && r.p === 'pause' && r.frozen && r.p2 === 'play', 'P pauses, Escape does nothing'); ok(r.again === 6 && r.deaths === 1 && Math.abs(r.start - 3.5) < 0.2, 'at zero wax you return to the start, full', JSON.stringify([r.again, r.deaths, r.start]));
     await p.context().close();
+  });
+  for (const [n, o] of [['desktop', {}], ['phone', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }]]) jobs.push(async () => { // the real thing: real clock, real painting
+    const p = await open({ ...o, live: true }); await p.waitForTimeout(300);
+    const look = () => p.evaluate(() => { const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let lit = 0; for (let i = 0; i < d.length; i += 400) if (d[i] + d[i + 1] + d[i + 2] > 90) lit++; return { lit: lit / (d.length / 400), runT, x: P.x }; });
+    const a = await look(); await p.click('[data-a=start]'); await p.keyboard.down('KeyD'); await p.waitForTimeout(1500); const b = await look();
+    ok(a.lit > 0.02 && b.lit > 0.05 && b.runT > 0.2 && b.x > a.x + 20, n + ': live game paints and runs', JSON.stringify([a.lit, b.lit, b.runT, b.x]));
+    await p.context().close();
+  });
+  jobs.push(async () => { // paint every part of the stage once
+    const p = await open({ live: true });
+    const bad = await p.evaluate(() => { window.requestAnimationFrame = () => 0; document.querySelector('[data-a=start]').click(); const bad = [];
+      for (let c = 3; c < L.w; c += 9) { P.x = P.px = c * T; moveCam(1); try { draw(0); draw(1); } catch (e) { bad.push(c + ' ' + e.message); } } return bad; });
+    ok(!bad.length, 'every part of the stage can be painted', bad.join(' | ')); await p.context().close();
   });
   jobs.push(async () => { // foes: warn, strike, can be avoided and killed
     const p = await open(); await play(p);
