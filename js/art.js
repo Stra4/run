@@ -6,7 +6,7 @@
   'use strict';
   const T = 48;
   // "The Crypt" palette, straight from Candle Crypt's BIOMES (h, s, l)
-  const CRYPT = { wall: [285, 13, 14], floor: ['#4f3d48', '#2a1f28'], rock: [285, 9, 33], bg: '#140c17', dark: '6,3,10', night: 0.86 };
+  const CRYPT = { wall: [285, 13, 14], floor: ['#4f3d48', '#2a1f28'], rock: [285, 9, 33], bg: '#140c17', dark: '6,3,10', night: 0.945 };
 
   const hash = (x, y = 0, k = 0) => { const s = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
   function rr(c, x, y, w, h, r) {
@@ -73,6 +73,83 @@
       c.fillStyle = '#2a1a1c'; c.fillRect(-7, -31, 14, 2.5);
     }
     c.restore();
+  }
+  /* ---------- foes (shapes from Candle Crypt, seen from the side) ---------- */
+  const FOES = {
+    bat(c, e, t) {
+      const f = e.st === 'wind' ? 0.15 : Math.abs(Math.sin(t * 13));
+      for (const s of [-1, 1]) {
+        ell(c, s * 10, -3, 11, 4 + 6 * f, '#8f8168', s * (e.st === 'wind' ? 1.1 : 0.5)); ell(c, s * 9, 5, 7, 3 + 3 * f, '#bfae8a', -s * 0.4); circ(c, s * 11, -3, 2.2 * (0.5 + f * 0.5), '#5a4e3e');
+      }
+      ell(c, 0, 1, 4, 10, '#6e5f48'); c.strokeStyle = '#6e5f48'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-1, -8); c.quadraticCurveTo(-5, -16, -9, -16); c.moveTo(1, -8); c.quadraticCurveTo(5, -16, 9, -16); c.stroke();
+    },
+    skull(c, e, t) {
+      const glow = e.st === 'wind', b = (glow ? 1.1 : 1) + 0.05 * Math.sin(t * 4), d = e.face * 2.5;
+      for (const [x, y, r] of [[-9, -4, 9], [8, -7, 10], [0, 4, 12], [-10, 8, 9], [10, 8, 9]]) circ(c, x * b, y * b, r * b, '#5e5666'); circ(c, -3, -8, 7, '#7a7282');
+      circ(c, d - 5, -3, 3, '#120a16'); circ(c, d + 5, -3, 3, '#120a16'); circ(c, d, 6, glow ? 5 : 3.2, glow ? '#c47dff' : '#1b1020');
+      if (glow) circ(c, d, 6, 10, 'rgba(196,125,255,.4)');
+    },
+    spider(c, e, t) {
+      c.strokeStyle = '#3a3038'; c.lineWidth = 2.4;
+      for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const k = Math.sin(t * 9 + i) * 2; c.beginPath(); c.moveTo(0, 0); c.lineTo(s * 13, -10 + i * 5 + k); c.lineTo(s * 17, i * 7 + k); c.stroke(); }
+      c.fillStyle = '#2c232a'; c.beginPath(); for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283, r = (i % 2 ? 9 : 12.5) + Math.sin(t * 9 + i) * 0.8; c[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } c.fill();
+      for (const s of [-1, 1]) { circ(c, s * 4, 2, 3.2, '#fff'); circ(c, s * 4 + e.face * 0.8, 2.8, 1.6, '#ff4d6d'); }
+    },
+    charger(c, e, t) {
+      c.scale(e.face, 1); const run = e.st === 'charge' ? 30 : e.st === 'idle' ? 9 : e.st === 'wind' ? 22 : 0;
+      if (e.st === 'wind') c.translate(-4 + Math.sin(t * 60) * 1.2, 0); if (e.st === 'rest') c.rotate(0.06);
+      c.strokeStyle = '#1e1410'; c.lineWidth = 3; for (let i = -1; i <= 1; i++) { c.beginPath(); c.moveTo(i * 8, 5); c.lineTo(i * 8 + Math.sin(t * run + i * 2) * 5, 14); c.stroke(); }
+      c.fillStyle = e.st === 'charge' ? '#5c4636' : '#4a3a2e'; c.beginPath(); c.moveTo(-18, 8); c.quadraticCurveTo(-18, -14, 1, -14); c.quadraticCurveTo(15, -13, 15, 8); c.closePath(); c.fill();
+      c.fillStyle = 'rgba(255,230,190,.16)'; c.beginPath(); c.ellipse(-5, -7, 9, 3.5, -0.35, 0, 7); c.fill(); c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(-1, -14); c.lineTo(-3, 8); c.stroke();
+      ell(c, 14, 1, 7, 8, '#2a201a'); c.fillStyle = '#c9a046'; c.beginPath(); c.moveTo(17, -5); c.lineTo(31, -8); c.lineTo(31, 5); c.lineTo(17, 5); c.fill(); c.fillStyle = '#8a6a26'; c.fillRect(29, -9, 3, 15);
+      if (e.st === 'rest') for (let i = 0; i < 3; i++) circ(c, 12 + Math.cos(t * 5 + i * 2.1) * 12, -17 + Math.sin(t * 5 + i * 2.1) * 4, 1.8, '#ffe38a');
+    }
+  };
+  const EYES = { bat: [[-2.4, -6], [2.4, -6]], skull: [[-5, -3], [5, -3]], spider: [[-4, 2], [4, 2]], charger: [[14, -2]] };
+  function foe(c, e, x, y, t) {
+    if (e.k === 'spider') { c.strokeStyle = 'rgba(220,210,230,.5)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(e.hx, e.hy - 200 * (e.open ? 1 : 0) - 8); c.lineTo(x + (e.st === 'wind' ? Math.sin(t * 60) * 2.5 : 0), y); c.stroke(); }
+    c.save(); c.translate(x, y); FOES[e.k](c, e, t); if (e.hot > 0) circ(c, 0, 0, e.r + 2, 'rgba(255,245,220,.6)'); c.restore();
+  }
+  /* what you still see of a foe in the dark: its eyes, and a clear mark before it strikes */
+  function foeSigns(c, e, x, y, t) {
+    const F = e.k === 'charger' ? e.face : 1;
+    for (const [a, b] of EYES[e.k]) { circ(c, x + a * F + (e.k === 'skull' ? e.face * 2.5 : 0), y + b, 1.9, '#ff4d6d'); }
+    if (e.st === 'wind') { const k = 1 + 0.15 * Math.sin(t * 30); c.fillStyle = '#2a0a10'; c.save(); c.translate(x, y - e.r - 21); c.scale(k, k); for (const [g, f] of [[2, '#2a0a10'], [0, '#ff6a4a']]) { c.fillStyle = f; rr(c, -2.5 - g, -10 - g, 5 + 2 * g, 12 + 2 * g, 2); c.fill(); rr(c, -2.5 - g, 5 - g, 5 + 2 * g, 5 + 2 * g, 2); c.fill(); } c.restore(); }
+  }
+
+  /* ---------- things of light ---------- */
+  function torch(c, x, y, lit, now) {
+    c.fillStyle = '#3a3036'; c.fillRect(x - 13, y - 5, 26, 5); c.fillRect(x - 8, y - 9, 16, 5);
+    c.fillStyle = '#6b4423'; c.fillRect(x - 4, y - 56, 8, 48); c.fillStyle = '#8a5a30'; c.fillRect(x - 4, y - 56, 3, 48);
+    c.fillStyle = '#3a3036'; rr(c, x - 10, y - 64, 20, 11, 3); c.fill();
+    if (!lit) { circ(c, x, y - 64, 3, `rgba(255,120,40,${0.45 + 0.3 * Math.sin(now * 3 + x)})`); return; }
+    const f = Math.sin(now * 20 + x) * 2; ell(c, x, y - 76, 10, 17 + f, '#ff6a1a'); ell(c, x, y - 73, 6.5, 11 + f * 0.6, '#ffb12e'); ell(c, x, y - 70, 3.2, 6.5, '#ffe38a');
+  }
+  function miniCandle(c, x, y, now, wave) {
+    c.fillStyle = '#e6d5b2'; ell(c, x - 4, y - 1.5, 3.4, 2, '#cdb78f'); ell(c, x + 4, y - 1.5, 3.4, 2, '#e6d5b2');
+    c.fillStyle = '#f3e6cc'; rr(c, x - 7, y - 17, 14, 15, 4); c.fill(); circ(c, x - 2.6, y - 10, 1.6, '#2a1520'); circ(c, x + 3, y - 10, 1.6, '#2a1520');
+    if (wave) circ(c, x + 10, y - 16 + Math.sin(now * 18) * 3, 2.6, '#e6d5b2');
+    flame(c, x, y - 23, wave ? 0.75 : 0.45, now + x, 0);
+  }
+  function cage(c, x, y, now, hot) {
+    c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(x - 17, y - 42, 34, 42); miniCandle(c, x, y - 5, now, false);
+    c.fillStyle = hot ? '#fff2d8' : '#6a6070'; c.fillRect(x - 20, y - 5, 40, 5); c.fillRect(x - 20, y - 46, 40, 5); for (let i = -2; i <= 2; i++) c.fillRect(x + i * 9 - 1.2, y - 44, 2.4, 42);
+    c.strokeStyle = hot ? '#fff2d8' : '#6a6070'; c.lineWidth = 2.5; c.beginPath(); c.arc(x, y - 50, 5, 0, 7); c.stroke();
+  }
+  function flareStick(c, x, y, a, s = 1) {
+    c.save(); c.translate(x, y); c.rotate(a); c.scale(s, s); c.fillStyle = '#b0302a'; rr(c, -3.5, -8, 7, 16, 2); c.fill(); c.fillStyle = '#e8d6c0'; c.fillRect(-3.5, 3, 7, 3); circ(c, 0, -10, 4, 'rgba(255,90,40,.85)'); circ(c, 0, -10, 2, '#fff2a8'); c.restore();
+  }
+  const RELIC = { triple: { n: 'Triple Spark', c: '#ff9b3e' }, pierce: { n: 'Piercing Flame', c: '#ff5ad1' }, flares: { n: '+5 flares', c: '#ff7a5a' }, wax: { n: '+2 wax', c: '#fff2d8' } };
+  function pickup(c, k, x, y, now, s = 1) {
+    const col = RELIC[k].c, g = c.createRadialGradient(x, y, 2, x, y, 30 * s); g.addColorStop(0, col + '88'); g.addColorStop(1, col + '00'); c.fillStyle = g; c.fillRect(x - 30 * s, y - 30 * s, 60 * s, 60 * s);
+    if (k === 'flares') { flareStick(c, x - 4 * s, y, -0.35, s); flareStick(c, x + 5 * s, y, 0.35, s); }
+    else if (k === 'wax') { c.fillStyle = '#f3e6cc'; c.beginPath(); c.moveTo(x, y - 12 * s); c.quadraticCurveTo(x + 9 * s, y, x + 8 * s, y + 4 * s); c.arc(x, y + 4 * s, 8 * s, 0, Math.PI); c.quadraticCurveTo(x - 9 * s, y, x, y - 12 * s); c.fill(); ell(c, x - 3 * s, y + 2 * s, 2 * s, 4 * s, 'rgba(255,255,255,.7)', 0.3); }
+    else {
+      c.fillStyle = col; c.beginPath(); c.moveTo(x, y - 14 * s); c.lineTo(x + 10 * s, y); c.lineTo(x, y + 14 * s); c.lineTo(x - 10 * s, y); c.fill();
+      c.strokeStyle = 'rgba(40,12,20,.85)'; c.lineWidth = 1.8 * s; c.beginPath();
+      if (k === 'triple') for (const a of [-0.6, 0, 0.6]) { c.moveTo(x - 4 * s, y); c.lineTo(x - 4 * s + Math.cos(a) * 9 * s, y + Math.sin(a) * 9 * s); } else { c.moveTo(x - 6 * s, y); c.lineTo(x + 6 * s, y); c.lineTo(x + 2 * s, y - 4 * s); c.moveTo(x + 6 * s, y); c.lineTo(x + 2 * s, y + 4 * s); }
+      c.stroke();
+    }
   }
   const DECOR = {
     grave(c, x, y) {
@@ -190,5 +267,5 @@
     ell(c, fx, y0 + 8.5, 8 + fl, 5, low ? '#ff5a3a' : '#ff8a1e'); ell(c, fx - 1, y0 + 8.5, 4 + fl * 0.5, 2.4, '#ffe38a');
   }
 
-  window.Art = { T, CRYPT, circ, rr, glowDot, candle, urn, slice, gate, far, near, waxBar, hash };
+  window.Art = { T, CRYPT, circ, rr, glowDot, candle, urn, foe, foeSigns, torch, miniCandle, cage, flareStick, pickup, RELIC, slice, gate, far, near, waxBar, hash };
 })();

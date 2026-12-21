@@ -12,7 +12,10 @@ const FEEL = {
   buffer: 0.13,         // s: a jump pressed just before landing still counts
   fireRate: 0.14, shotSpeed: 640, shotLife: 0.62, spread: 0.025,
   hitStop: 0.05, shake: 14,
-  wax: 6, inv: 1.4
+  wax: 6, inv: 1.6,
+  flares: 10, flareVx: 310, flareVy: 430, flareGravity: 1150, flareRadius: 100, flareDamage: 8, flareWait: 0.35,
+  triple: 60, tripleFan: 0.21, pierce: 50, pierceDamage: 2,           // shots in a relic
+  torchWax: 2
 };
 
 const STEP = 1 / 120, T = Art.T, VIEW_H = 432;
@@ -23,6 +26,7 @@ let CALM = false; try { CALM = matchMedia('(prefers-reduced-motion:reduce)').mat
 
 let state = 'title', L = null, P = null, now = 0, runT = 0, hitStop = 0, shake = 0, banner = null;
 let shots = [], parts = [], urns = [], broken = 0;
+let foes = [], eb = [], flares = [], booms = [], glows = [], picks = [], cages = [], friends = [], torches = [], texts = [], score = null;
 const cam = { x: 0, y: 0, px: 0, py: 0 };
 
 /* ---------- screen ---------- */
@@ -50,11 +54,23 @@ function newGame(i = 0) {
   L = loadLevel(LEVELS[i]); slices.clear();
   const x = (L.start[0] + 0.5) * T, y = L.start[1] * T;
   P = { x, y, px: x, py: y, vx: 0, vy: 0, face: 1, ax: 1, ay: 0, hp: FEEL.wax, maxHp: FEEL.wax, ground: true, crouch: 0,
-    coy: 0, buf: 0, cut: false, drop: 0, cd: 0, tap: 0, recoil: 0, inv: 0, warp: 0, squash: 0, lean: 0, step: 0, safe: { x, y } };
+    coy: 0, buf: 0, cut: false, drop: 0, cd: 0, tap: 0, recoil: 0, inv: 0, warp: 0, squash: 0, lean: 0, step: 0, safe: { x, y },
+    flares: FEEL.flares, flareCd: 0, weapon: null, ammo: 0, check: { x, y }, out: false };
   shots = []; parts = []; broken = 0; runT = 0; hitStop = 0; shake = 0;
-  urns = L.urns.map(([ux, row], k) => ({ x: (ux + 0.5) * T, y: row * T, hp: 2, hot: 0, seed: k }));
+  score = { foes: 0, deaths: 0 }; torches = L.torches.map(([c, r]) => ({ x: (c + 0.5) * T, y: r * T, lit: false }));
+  urns = []; foes = []; cages = []; picks = []; fill(-1);
   moveCam(1); cam.px = cam.x; cam.py = cam.y;
   banner = { t: L.name, d: L.world, l: 2.6, ml: 2.6 };
+}
+
+/* (re)place everything that stands to the right of x: the whole stage at the start, what is ahead of your torch after a defeat */
+function fill(x0) {
+  const ahead = o => o.x > x0, spot = (c, r) => ({ x: (c + 0.5) * T, y: r * T }), put = (list, fresh) => list.filter(o => !ahead(o)).concat(fresh.filter(ahead));
+  urns = put(urns, L.urns.map(([c, r, gift], i) => ({ ...spot(c, r), hp: 2, hot: 0, seed: i, gift })));
+  cages = put(cages, L.cages.map(([c, r, gift]) => ({ ...spot(c, r), hp: 3, hot: 0, gift })));
+  picks = put(picks, L.relics.map(([k, c, r]) => ({ ...spot(c, r), k, vy: 0, rest: true, age: 1 })));
+  foes = foes.filter(e => !(e.x0 > x0)).concat(L.foes.map((f, i) => { const e = makeFoe(f, i); e.x0 = e.x; e.open = e.k === 'spider' && !L.at(f[1], f[2] - 1); return e; }).filter(ahead));
+  shots = []; eb = []; flares = []; booms = []; glows = []; friends = []; texts = [];
 }
 
 /* ---------- effects ---------- */
@@ -74,15 +90,23 @@ function jumpNow() {
   P.vy = -FEEL.jump; P.ground = false; P.coy = 0; P.buf = 0; P.cut = false; P.squash = -0.34;
   dust(P.x, P.y, 7); snd(260, 0.16, 'triangle', 0.06, 520);
 }
-function hurt(n) {
+function say(x, y, t, c) { texts.push({ x, y, px: x, py: y, t, c, l: 1.3 }); }
+function hurt(n, fromX) {                          // fromX: who did it (undefined: a fall, which always counts)
+  if (P.warp > 0 || (P.inv > 0 && fromX !== undefined)) return;
+  if (fromX !== undefined) { P.vx = (P.x < fromX ? -1 : 1) * 190; P.vy = -210; P.ground = false; P.cut = true; P.coy = 0; }
   P.hp = Math.max(0, P.hp - n); P.inv = FEEL.inv; kick(0.5); hitStop = Math.max(hitStop, 0.07);
   snd(130, 0.3, 'sawtooth', 0.07); puff(P.x, P.y - 20, '#ff4d6d', 12);
+  if (P.hp <= 0) {                                 // out: a moment of smoke, then back at the last torch
+    P.out = true; P.warp = 1.7; P.vx = P.vy = 0; score.deaths++; puff(P.x, P.y - 30, '#7a7080', 22, 90); snd(200, 0.9, 'triangle', 0.06, 50); Sound.hiss(0.5, 0.08, 900);
+    banner = { t: 'Your flame went out', d: 'Back to the last torch', l: 2.4, ml: 2.4 };
+  }
 }
 function movePlayer(dt) {
-  if (P.warp > 0) {                                // fell in a pit: fade out, back to the last safe ground, fade in
+  if (P.warp > 0) {
+    if (P.out && P.warp > 0.7 && Math.random() < dt * 40) part(P.x + rnd(-5, 5), P.y - 20, rnd(-14, 14), rnd(-70, -30), rnd(0.5, 1), '#8a8090', rnd(3, 6));                                // fell in a pit: fade out, back to the last safe ground, fade in
     const was = P.warp; P.warp -= dt;
     if (was > 0.35 && P.warp <= 0.35) {
-      if (P.hp <= 0) { P.hp = P.maxHp; banner = { t: 'Your flame went out', d: 'Rekindled', l: 2, ml: 2 }; }
+if (P.out) { P.out = false; P.hp = P.maxHp; P.flares = Math.max(P.flares, 5); P.safe = { ...P.check }; P.inv = 2; fill(P.check.x + 1); }
       P.x = P.px = P.safe.x; P.y = P.py = P.safe.y; P.vx = P.vy = 0; P.ground = true; P.squash = 0;
       moveCam(1); cam.px = cam.x; cam.py = cam.y;
     }
@@ -135,7 +159,7 @@ function movePlayer(dt) {
     const c = Math.floor(P.x / T), r = Math.round(P.y / T);
     if ([c - 1, c, c + 1].every(q => L.at(q, r) && L.at(q, r - 1) !== 1)) { P.safe.x = (c + 0.5) * T; P.safe.y = P.y; }
   }
-  if (P.y > L.h * T + 60) { hurt(1); P.warp = 0.7; P.buf = 0; return; }
+  if (P.y > L.h * T + 60) { P.warp = 0; hurt(1); if (!P.out) P.warp = 0.7; P.buf = 0; return; }
 
   // the look of it
   const run = Math.abs(P.vx) / FEEL.run, s0 = Math.floor(P.step / Math.PI);
@@ -154,16 +178,24 @@ function shootSparks(dt) {
   P.cd -= dt; P.tap -= dt; P.recoil = Math.max(0, P.recoil - dt * 9); P.inv = Math.max(0, P.inv - dt);
   if (P.cd > 0 || P.warp > 0 || !(Input.fire() || P.tap > 0)) return;
   P.cd = FEEL.fireRate; P.tap = 0; P.recoil = 1;
-  const a = Math.atan2(P.ay, P.ax) + rnd(-FEEL.spread, FEEL.spread), dx = Math.cos(a), dy = Math.sin(a);
-  const x = P.x + P.ax * 22, y = P.y - 16 + P.crouch * 5 + P.ay * 22;
-  shots.push({ x, y, px: x, py: y, vx: dx * FEEL.shotSpeed, vy: dy * FEEL.shotSpeed, l: FEEL.shotLife });
-  for (let i = 0; i < 3; i++) part(x, y, dx * rnd(60, 190) + rnd(-50, 50), dy * rnd(60, 190) + rnd(-50, 50), rnd(0.1, 0.22), '#ffe08a', rnd(1.5, 3));
-  snd(rnd(760, 860), 0.07, 'triangle', 0.035, 300); Sound.hiss(0.04, 0.03, 4000);
+  const w = P.weapon, x = P.x + P.ax * 22, y = P.y - 16 + P.crouch * 5 + P.ay * 22, base = Math.atan2(P.ay, P.ax);
+  for (const f of w === 'triple' ? [-FEEL.tripleFan, 0, FEEL.tripleFan] : [0]) {
+    const a = base + f + (w ? 0 : rnd(-FEEL.spread, FEEL.spread)), dx = Math.cos(a), dy = Math.sin(a), v = FEEL.shotSpeed * (w === 'pierce' ? 1.2 : 1);
+    shots.push({ x, y, px: x, py: y, vx: dx * v, vy: dy * v, l: FEEL.shotLife, k: w, dmg: w === 'pierce' ? FEEL.pierceDamage : 1, r: w === 'pierce' ? 6.5 : 4.6, hit: new Set() });
+    for (let i = 0; i < 3; i++) part(x, y, dx * rnd(60, 190) + rnd(-50, 50), dy * rnd(60, 190) + rnd(-50, 50), rnd(0.1, 0.22), w === 'pierce' ? '#ff9be6' : '#ffe08a', rnd(1.5, 3));
+  }
+  if (w && --P.ammo <= 0) { P.weapon = null; say(P.x, P.y - 70, 'Relic spent', '#d8c8bd'); }
+  snd(w === 'pierce' ? 1100 : rnd(760, 860), w ? 0.1 : 0.07, w === 'pierce' ? 'sawtooth' : 'triangle', w === 'pierce' ? 0.02 : 0.035, 300); Sound.hiss(0.04, 0.03, 4000);
 }
 function moveShots(dt) {
   for (const b of shots) {
     b.x += b.vx * dt; b.y += b.vy * dt; b.l -= dt;
-    for (const u of urns) if (u.hp > 0 && Math.abs(b.x - u.x) < 17 && b.y > u.y - 36 && b.y < u.y + 3) { hitUrn(u, b); break; }
+    const box = (o, w, h) => o.hp > 0 && b.l > 0 && !b.hit.has(o) && Math.abs(b.x - o.x) < w && b.y > o.y - h && b.y < o.y + 3;
+    const took = o => { if (b.k === 'pierce') b.hit.add(o); else b.l = 0; };
+    for (const e of foes) if (b.l > 0 && !b.hit.has(e) && Math.hypot(b.x - e.x, b.y - e.y) < e.r + b.r) { took(e); hitFoe(e, b.dmg, b); }
+    for (const o of eb) if (b.l > 0 && o.l > 0 && Math.hypot(b.x - o.x, b.y - o.y) < o.r + b.r + 4) { took(o); o.l = 0; puff(o.x, o.y, '#c47dff', 8); snd(620, 0.08, 'square', 0.02); }
+    for (const u of urns) if (box(u, 17, 36)) { took(u); hitUrn(u, b); }
+    for (const q of cages) if (box(q, 22, 52)) { took(q); hitCage(q, b.dmg, b); }
     if (b.l > 0 && L.at(Math.floor(b.x / T), Math.floor(b.y / T)) === 1) {
       b.l = 0; for (let i = 0; i < 6; i++) part(b.x - b.vx * dt, b.y - b.vy * dt, -b.vx * rnd(0, 0.3) + rnd(-90, 90), -b.vy * rnd(0, 0.3) + rnd(-90, 90), rnd(0.12, 0.32), i % 2 ? '#ffcf5a' : '#fff2c0', rnd(1.5, 3), 300);
       snd(1500, 0.03, 'square', 0.008);
@@ -171,10 +203,85 @@ function moveShots(dt) {
   }
   shots = shots.filter(b => b.l > 0);
 }
+function hitFoe(e, n, b) {
+  if (e.hp <= 0) return; e.hp -= n; e.hot = 0.07; puff(b.x, b.y, '#ffcf5a', 4);
+  if (e.hp > 0) { hitStop = Math.max(hitStop, 0.014); snd(340, 0.06, 'square', 0.025, 200); return; }
+  score.foes++; hitStop = Math.max(hitStop, FEEL.hitStop); kick(0.3);
+  puff(e.x, e.y, { bat: '#bfae8a', skull: '#8a8090', spider: '#6a5a66', charger: '#7a6248' }[e.k], 16, 210); puff(e.x, e.y, '#ffb12e', 8, 160);
+  for (let i = 0; i < 7; i++) part(e.x, e.y, b.vx * 0.2 + rnd(-140, 140), rnd(-240, -60), rnd(0.4, 0.8), '#3a3038', rnd(3, 6), 900);
+  snd(160, 0.22, 'sawtooth', 0.05); Sound.hiss(0.15, 0.06, 1200);
+}
+function hitCage(q, n, b) {
+  if (q.hp <= 0) return; q.hp -= n; q.hot = 0.07; snd(900, 0.08, 'square', 0.02, 700); if (q.hp > 0) return;
+  kick(0.2); hitStop = Math.max(hitStop, FEEL.hitStop); for (let i = 0; i < 12; i++) part(q.x + rnd(-16, 16), q.y - rnd(4, 44), rnd(-170, 170), rnd(-280, -60), rnd(0.4, 0.8), '#8a8090', rnd(2, 5), 900);
+  friends.push({ x: q.x, y: q.y, px: q.x, py: q.y, t: 0 }); drop(q.gift, q.x, q.y - 24); say(q.x, q.y - 62, 'Thank you!', '#ffe38a');
+  snd(660, 0.14, 'triangle', 0.05, 880); snd(880, 0.3, 'triangle', 0.04, 1320);
+}
+function drop(k, x, y) { picks.push({ k, x, y, px: x, py: y, vy: -330, rest: false, age: 0 }); }
+
+/* ---------- flares ---------- */
+function throwFlare() {
+  if (P.warp > 0 || P.flareCd > 0) return;
+  if (P.flares <= 0) { say(P.x, P.y - 70, 'No flares', '#d8c8bd'); snd(150, 0.1, 'square', 0.03); P.flareCd = 0.5; return; }
+  P.flares--; P.flareCd = FEEL.flareWait; P.recoil = 1; const up = P.ay < 0, down = P.ay > 0 && !P.ground, side = P.ax ? P.face : 0;
+  const x = P.x + P.face * 8, y = P.y - 30;
+  flares.push({ x, y, px: x, py: y, vx: side * FEEL.flareVx * (up ? 0.8 : 1) + P.vx * 0.35, vy: down ? 120 : -FEEL.flareVy * (up ? 1.4 : 1), a: 0 }); snd(320, 0.2, 'triangle', 0.05, 620);
+}
+function moveFlares(dt) {
+  P.flareCd -= dt;
+  for (const f of flares) {
+    const y0 = f.y; f.vy += FEEL.flareGravity * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.a += dt * 11 * (f.vx < 0 ? -1 : 1);
+    if (Math.random() < dt * 50) part(f.x, f.y, rnd(-20, 20), rnd(-40, 0), 0.3, '#ffb12e', 2.4);
+    const c = Math.floor(f.x / T), r = Math.floor(f.y / T), v = L.at(c, r);
+    if (v === 1 || (v === 2 && f.vy > 0 && y0 <= r * T) || foes.some(e => e.hp > 0 && Math.hypot(e.x - f.x, e.y - f.y) < e.r + 8) || cages.some(q => q.hp > 0 && Math.abs(q.x - f.x) < 20 && f.y > q.y - 50 && f.y < q.y)) blast(f, v ? y0 : f.y);
+    else if (f.y > L.h * T + 80) f.gone = true;
+  }
+  flares = flares.filter(f => !f.gone);
+  for (const b of booms) b.l -= dt; booms = booms.filter(b => b.l > 0); for (const g of glows) g.l -= dt; glows = glows.filter(g => g.l > 0);
+}
+function blast(f, y) {
+  f.gone = true; const R = FEEL.flareRadius, o = { x: f.x, y, vx: 0 }, near = (e, h = 0) => Math.hypot(e.x - f.x, e.y - h - y) < R + 10;
+  booms.push({ x: f.x, y, l: 0.35 }); glows.push({ x: f.x, y: y - 6, l: 5 });   // the flash, then light that stays a while
+  hitStop = Math.max(hitStop, 0.07); kick(0.6);
+  for (const e of foes) if (near(e)) hitFoe(e, FEEL.flareDamage, o); for (const u of urns) if (u.hp > 0 && near(u, 15)) { u.hp = 1; hitUrn(u, o); } for (const q of cages) if (near(q, 22)) hitCage(q, 9, o);
+  for (const b of eb) if (near(b)) b.l = 0;
+  for (let i = 0; i < 26; i++) { const a = rnd(0, 6.28), s = rnd(120, 420); part(f.x, y, Math.cos(a) * s, Math.sin(a) * s, rnd(0.3, 0.65), ['#fff2c0', '#ffcf5a', '#ff8a3e'][i % 3], rnd(2, 4)); }
+  snd(110, 0.5, 'sawtooth', 0.1, 34); Sound.hiss(0.45, 0.18, 500);
+}
+
+/* ---------- torches, pickups, freed candles ---------- */
+function moveWorld(dt) {
+  for (const e of foes) moveFoe(e, dt); foes = foes.filter(e => e.hp > 0);
+  for (const b of eb) {
+    b.vy += b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.l -= dt;
+    if (L.at(Math.floor(b.x / T), Math.floor(b.y / T)) === 1) { b.l = 0; puff(b.x, b.y, '#c47dff', 6); }
+    if (b.l > 0 && touches(b.x, b.y, b.r)) { b.l = 0; hurt(1, b.x); }
+  }
+  eb = eb.filter(b => b.l > 0);
+  for (const q of torches) if (!q.lit && P.warp <= 0 && Math.abs(P.x - q.x) < 34 && Math.abs(P.y - q.y) < 70) {
+    q.lit = true; P.check = { x: q.x, y: q.y }; heal(FEEL.torchWax); say(q.x, q.y - 108, 'Torch lit', '#ffcf5a');
+    puff(q.x, q.y - 66, '#ffb12e', 22, 200); snd(440, 0.3, 'triangle', 0.05, 880); Sound.hiss(0.35, 0.08, 1800);
+  }
+  for (const k of picks) {
+    k.age += dt;
+    if (!k.rest) { const y0 = k.y; k.vy += 1100 * dt; k.y += k.vy * dt; const r = Math.floor(k.y / T); if (k.vy > 0 && L.at(Math.floor(k.x / T), r) && y0 <= r * T + 0.01) { k.y = r * T; k.rest = true; } }
+    if (k.age > 0.45 && P.warp <= 0 && Math.abs(P.x - k.x) < 26 && P.y > k.y - 34 && P.y - 40 < k.y) { k.got = true; take(k.k); }
+  }
+  picks = picks.filter(k => !k.got && k.y < L.h * T + 100);
+  for (const q of cages) q.hot -= dt; cages = cages.filter(q => q.hp > 0);
+  for (const f of friends) { f.t += dt; if (f.t > 1.3) f.x -= 190 * dt; } friends = friends.filter(f => f.t < 2.6);
+  for (const t of texts) { t.l -= dt; t.y -= 26 * dt; } texts = texts.filter(t => t.l > 0);
+}
+function heal(n) { P.hp = Math.min(P.maxHp, P.hp + n); }
+function take(k) {
+  if (k === 'wax') heal(2); else if (k === 'flares') P.flares += 5;
+  else { P.ammo = FEEL[k] + (P.weapon === k ? P.ammo : 0); P.weapon = k; }
+  say(P.x, P.y - 72, Art.RELIC[k].n, Art.RELIC[k].c); puff(P.x, P.y - 24, Art.RELIC[k].c, 12); snd(660, 0.2, 'triangle', 0.05, 1320);
+}
 function hitUrn(u, b) {
-  b.l = 0; u.hp--; u.hot = 0.07; puff(b.x, b.y, '#ffcf5a', 5);
+  u.hp--; u.hot = 0.07; puff(b.x, b.y, '#ffcf5a', 5);
   if (u.hp > 0) { hitStop = Math.max(hitStop, 0.016); snd(420, 0.06, 'square', 0.025); return; }
-  broken++; hitStop = Math.max(hitStop, FEEL.hitStop); kick(0.28);
+  broken++; if (u.gift) drop(u.gift, u.x, u.y - 16); hitStop = Math.max(hitStop, FEEL.hitStop); kick(0.28);
   for (let i = 0; i < 14; i++) part(u.x + rnd(-8, 8), u.y - rnd(4, 28), b.vx * 0.22 + rnd(-130, 130), rnd(-260, -40), rnd(0.4, 0.8), ['#8a5f4a', '#6a4a3c', '#b98a6a'][i % 3], rnd(3, 7), 900);
   puff(u.x, u.y - 14, '#ffb12e', 8, 190);
   snd(300, 0.14, 'square', 0.05, 90); Sound.hiss(0.18, 0.09, 1800);
@@ -192,11 +299,11 @@ function moveCam(k) {
 
 /* ---------- one physics step ---------- */
 function update(dt) {
-  for (const o of [P, cam, ...shots, ...parts]) { o.px = o.x; o.py = o.y; }
+  for (const o of [P, cam, ...shots, ...parts, ...foes, ...eb, ...flares, ...picks, ...friends, ...texts]) { o.px = o.x; o.py = o.y; }
   now += dt; shake = Math.max(0, shake - dt * 1.7);
   if (hitStop > 0) { hitStop -= dt; return; }
   runT += dt;
-  movePlayer(dt); shootSparks(dt); moveShots(dt); if (P.warp <= 0) moveCam(dt);
+  movePlayer(dt); shootSparks(dt); moveShots(dt); moveFlares(dt); moveWorld(dt); if (P.warp <= 0) moveCam(dt);
   for (const u of urns) u.hot -= dt;
   for (const p of parts) { p.l -= dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (!p.g) { p.vx *= 1 - 2.2 * dt; p.vy *= 1 - 2.2 * dt; } }
   parts = parts.filter(p => p.l > 0);
@@ -215,7 +322,7 @@ function getSlice(i) {
   if (slices.size > 6) { let worst = null; for (const k of slices.keys()) if (worst === null || Math.abs(k - i) > Math.abs(worst - i)) worst = k; slices.delete(worst); }
   c = piece(SL * T, L.h * T, x => Art.slice(x, L, i, SL), sliceK()); slices.set(i, c); return c;
 }
-const lightR = () => (112 + P.hp * 28) * (1 + 0.03 * Math.sin(now * 9) + 0.012 * Math.sin(now * 23));   // less wax, less light
+const lightR = () => (92 + P.hp * 26) * (1 + 0.03 * Math.sin(now * 9) + 0.012 * Math.sin(now * 23));   // less wax, less light
 
 const FARW = 760, NEARW = 420, LAYH = 560;
 function backdrop(cx, cy) {
@@ -234,8 +341,16 @@ function darkness(cx, cy, hx, hy, a) {
     lx.fillStyle = g; lx.fillRect(x - r, y - r, 2 * r, 2 * r);
   };
   // moonlight around the far windows
-  for (let i = Math.floor(cx * 0.3 / (FARW / 2)) - 1; i < (cx * 0.3 + VW) / (FARW / 2) + 1; i++) hole((i + 0.5) * FARW / 2 - cx * 0.3, 210 - cy * 0.5, 170, 0.34);
-  hole(hx - cx, hy - 30 - cy, lightR(), 1);
+  for (let i = Math.floor(cx * 0.3 / (FARW / 2)) - 1; i < (cx * 0.3 + VW) / (FARW / 2) + 1; i++) hole((i + 0.5) * FARW / 2 - cx * 0.3, 210 - cy * 0.5, 165, 0.2);
+  if (P.warp <= 0) hole(hx - cx, hy - 30 - cy, lightR(), 1);
+  for (const q of torches) hole(q.x - cx, q.y - 66 - cy, q.lit ? 215 + Math.sin(now * 7 + q.x) * 6 : 34, q.lit ? 0.95 : 0.6);
+  for (const b of booms) hole(b.x - cx, b.y - cy, 330, b.l / 0.35);
+  for (const g of glows) hole(g.x - cx, g.y - cy, 150 + Math.sin(now * 23 + g.x) * 7, 0.9 * Math.min(1, g.l));
+  for (const f of flares) hole(f.x - cx, f.y - cy, 95, 0.85);
+  for (const f of eb) hole(f.x - cx, f.y - cy, 44, 0.6);
+  for (const k of picks) hole(k.x - cx, k.y - 18 - cy, 62, 0.8);
+  for (const q of cages) hole(q.x - cx, q.y - 22 - cy, 66, 0.75);
+  for (const f of friends) hole(f.x - cx, f.y - 20 - cy, 70, 0.8);
   for (const b of shots) hole(mix(b.px, b.x, a) - cx, mix(b.py, b.y, a) - cy, 62, 0.75);
   hole(L.exit * T + 24 - cx, exitY() - 70 - cy, 190, 0.95);
   ctx.drawImage(lc, 0, 0, VW, VIEW_H);
@@ -254,6 +369,12 @@ function draw(a = 1) {
   for (let i = Math.floor(cx / (SL * T)); i <= Math.floor((cx + VW) / (SL * T)); i++) { const c = getSlice(i); ctx.drawImage(c, i * SL * T, 0, c.width / sliceK(), c.height / sliceK()); }
   if (seen(L.exit * T)) Art.gate(ctx, L.exit * T + 24, exitY(), true, now);
   for (const u of urns) if (u.hp > 0 && seen(u.x)) Art.urn(ctx, u.x + (u.hot > 0 ? rnd(-2, 2) : 0), u.y, u.seed, u.hot > 0);
+  for (const q of torches) if (seen(q.x)) Art.torch(ctx, q.x, q.y, q.lit, now);
+  for (const q of cages) if (seen(q.x)) Art.cage(ctx, q.x + (q.hot > 0 ? rnd(-2, 2) : 0), q.y, now, q.hot > 0);
+  for (const g of glows) { ctx.globalAlpha = Math.min(1, g.l); Art.flareStick(ctx, g.x, g.y, 1.5); Art.glowDot(ctx, g.x + 9, g.y - 2, 3 + Math.random() * 1.5, '#fff6d8', 'rgba(255,120,60,.5)'); ctx.globalAlpha = 1; }
+  for (const f of friends) Art.miniCandle(ctx, mix(f.px, f.x, a), f.y - Math.abs(Math.sin(f.t * 9)) * 9, now, f.t < 1.3);
+  for (const e of foes) if (seen(e.x)) Art.foe(ctx, e, mix(e.px, e.x, a), mix(e.py, e.y, a), e.clock);
+  for (const f of flares) Art.flareStick(ctx, mix(f.px, f.x, a), mix(f.py, f.y, a), f.a);
   if (P.warp <= 0 && !(P.inv > 0 && Math.floor(P.inv * 14) % 2))
     Art.candle(ctx, { x: hx, y: hy, face: P.face, ax: P.ax, ay: P.ay, run: lim(Math.abs(P.vx) / FEEL.run, 0, 1), step: P.step, air: !P.ground, squash: P.squash + (P.ground ? 0 : lim(-Math.abs(P.vy) / 5200, -0.12, 0)), lean: P.lean, crouch: P.crouch, recoil: P.recoil, now });
   for (const p of parts) { ctx.globalAlpha = Math.max(0, p.l / p.ml); ctx.fillStyle = p.c; ctx.fillRect(mix(p.px, p.x, a) - p.s / 2, mix(p.py, p.y, a) - p.s / 2, p.s, p.s); } ctx.globalAlpha = 1;
@@ -271,11 +392,20 @@ function draw(a = 1) {
   }
   ctx.textAlign = 'center'; ctx.font = '700 19px "Alegreya SC",Georgia,serif';
   if (state !== 'title') for (const [x, row, t, tt] of L.signs) if (seen(x * T, 260)) { ctx.fillStyle = 'rgba(0,0,0,.6)'; const s = Input.touchy ? tt : t; ctx.fillText(s, x * T + 1, row * T + 2); ctx.fillStyle = 'rgba(240,205,150,.82)'; ctx.fillText(s, x * T, row * T); }
+  for (const e of foes) if (seen(e.x)) Art.foeSigns(ctx, e, mix(e.px, e.x, a), mix(e.py, e.y, a), e.clock);
+  for (const k of picks) Art.pickup(ctx, k.k, k.x, mix(k.py, k.y, a) - 18 + (k.rest ? Math.sin(now * 3 + k.x) * 3 : 0), now);
+  for (const b of eb) Art.glowDot(ctx, mix(b.px, b.x, a), mix(b.py, b.y, a), b.r, '#c47dff', 'rgba(160,80,255,.35)');
+  for (const b of booms) {
+    const u = 1 - b.l / 0.35, r = FEEL.flareRadius, g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, 30 + u * r); g.addColorStop(0, `rgba(255,240,190,${0.95 * (1 - u)})`); g.addColorStop(0.4, `rgba(255,160,50,${0.6 * (1 - u)})`); g.addColorStop(1, 'rgba(255,110,20,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y, 30 + u * r, 0, 7); ctx.fill(); ctx.strokeStyle = `rgba(255,190,90,${0.85 * (1 - u)})`; ctx.lineWidth = 3 * (1 - u) + 1; ctx.beginPath(); ctx.arc(b.x, b.y, r * (0.35 + 0.65 * u), 0, 7); ctx.stroke();
+  }
   for (const b of shots) {
     const x = mix(b.px, b.x, a), y = mix(b.py, b.y, a), n = Math.hypot(b.vx, b.vy);
-    ctx.strokeStyle = 'rgba(255,150,40,.45)'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - b.vx / n * 17, y - b.vy / n * 17); ctx.stroke();
-    Art.glowDot(ctx, x, y, 4.6, '#ffcf5a', 'rgba(255,160,40,.3)');
+    ctx.strokeStyle = b.k === 'pierce' ? 'rgba(255,90,209,.55)' : 'rgba(255,150,40,.45)'; ctx.lineWidth = b.r + 0.4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - b.vx / n * (b.k === 'pierce' ? 34 : 17), y - b.vy / n * (b.k === 'pierce' ? 34 : 17)); ctx.stroke();
+    Art.glowDot(ctx, x, y, b.r, b.k === 'pierce' ? '#ff9be6' : '#ffcf5a', b.k === 'pierce' ? 'rgba(255,90,209,.3)' : 'rgba(255,160,40,.3)');
   }
+  ctx.textAlign = 'center'; ctx.font = '700 18px "Alegreya SC",Georgia,serif';
+  for (const t of texts) { ctx.globalAlpha = Math.min(1, t.l * 2); ctx.fillStyle = 'rgba(0,0,0,.75)'; ctx.fillText(t.t, t.x + 1.5, t.y + 1.5); ctx.fillStyle = t.c; ctx.fillText(t.t, t.x, t.y); } ctx.globalAlpha = 1;
   ctx.restore();
 
   if (P.warp > 0) { ctx.fillStyle = `rgba(5,2,8,${lim(P.warp > 0.35 ? (0.7 - P.warp) / 0.25 : P.warp / 0.3, 0, 1)})`; ctx.fillRect(-20, -20, VW + 40, VIEW_H + 40); }
@@ -284,6 +414,9 @@ function draw(a = 1) {
 }
 function hud() {
   Art.waxBar(ctx, 16, 15, P.hp, P.maxHp, now);
+  const num = (t, x, c) => { ctx.textAlign = 'left'; ctx.font = '700 19px "Alegreya SC",Georgia,serif'; ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillText(t, x + 1.5, 31.5); ctx.fillStyle = c; ctx.fillText(t, x, 30); };
+  Art.flareStick(ctx, 170, 26, 0.3); num(P.flares, 182, P.flares ? '#efe3d0' : '#ff6a4a');
+  if (P.weapon) { Art.pickup(ctx, P.weapon, 226, 24, now, 0.8); num(P.ammo, 240, P.ammo <= 10 ? '#ff6a4a' : '#efe3d0'); }
   if (banner) {
     const k = lim(Math.min(banner.l / 0.5, (banner.ml - banner.l) / 0.25), 0, 1); ctx.globalAlpha = k; ctx.textAlign = 'center';
     ctx.font = '700 40px "Alegreya SC",Georgia,serif'; ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillText(banner.t, VW / 2 + 2, 118); ctx.fillStyle = '#ffb12e'; ctx.fillText(banner.t, VW / 2, 116);
@@ -293,7 +426,7 @@ function hud() {
 
 /* ---------- menus ---------- */
 const time = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
-const KEYS = `<div class="keys"><b>A D or ← →</b><span>Run</span><b>↑ ↓ or W S</b><span>Aim (↓ on the ground: duck)</span><b>Space</b><span>Jump</span><b>J</b><span>Throw sparks (hold)</span><b>P</b><span>Pause</span></div>`;
+const KEYS = `<div class="keys"><b>A D or ← →</b><span>Run</span><b>↑ ↓ or W S</b><span>Aim (↓ on the ground: duck)</span><b>Space</b><span>Jump</span><b>J</b><span>Throw sparks (hold)</span><b>K</b><span>Throw a flare</span><b>P</b><span>Pause</span></div>`;
 const soundBtn = () => `<button data-a="sound">Sound: ${Sound.muted ? 'off' : 'on'}</button>`;
 const fsBtn = () => document.fullscreenEnabled || document.webkitFullscreenEnabled ? '<button data-a="full">Full screen</button>' : '';
 function show(s, html) {
@@ -311,7 +444,7 @@ function togglePause() {
 function clearStage() {
   const bt = { ...Save.get('bestTimes') }, best = Math.min(bt[L.id] || 1e9, runT); bt[L.id] = best; Save.set('bestTimes', bt);
   snd(523, 0.5, 'triangle', 0.06, 784); snd(392, 0.7, 'triangle', 0.05, 587);
-  show('clear', `<h2>Stage clear</h2><p>${L.name}</p><p>Time ${time(runT)} · Best ${time(best)} · Urns ${broken} of ${urns.length}</p><div class="row"><button class="main" data-a="start">Play again</button><button data-a="title">Title</button></div>`);
+  show('clear', `<h2>Stage clear</h2><p>${L.name}</p><p>Time ${time(runT)} · Best ${time(best)} </p><p>Candles freed ${L.cages.length - cages.length} of ${L.cages.length} · Foes ${L.foes.length - foes.length} of ${L.foes.length} · Flame lost ${score.deaths}</p><div class="row"><button class="main" data-a="start">Play again</button><button data-a="title">Title</button></div>`);
 }
 async function goFull() {
   const el = document.documentElement;
@@ -328,10 +461,11 @@ document.getElementById('pz').addEventListener('click', togglePause);
 Input.playing = () => state === 'play';
 Input.on('jump', () => { if (state === 'play') P.buf = FEEL.buffer; });
 Input.on('fire', () => { if (state === 'play') P.tap = 0.1; });          // a quick tap always throws one spark
+Input.on('flare', () => { if (state === 'play') throwFlare(); });
 Input.on('pause', togglePause);
 Input.on('blur', () => { if (state === 'play') togglePause(); });
 Input.on('confirm', () => { const f = document.activeElement; if (state !== 'play' && !(f && ov.contains(f))) ov.querySelector('.main').click(); });
-Input.bindTouch({ layer: document.getElementById('touch'), dpad: document.getElementById('dpad'), buttons: { jump: document.getElementById('bJump'), fire: document.getElementById('bFire') } });
+Input.bindTouch({ layer: document.getElementById('touch'), dpad: document.getElementById('dpad'), buttons: { jump: document.getElementById('bJump'), fire: document.getElementById('bFire'), flare: document.getElementById('bFlare') } });
 addEventListener('pointerdown', () => { try { window.focus(); } catch (e) { /* framed */ } Sound.init(); });
 addEventListener('keydown', () => Sound.init());
 
@@ -344,7 +478,7 @@ function advance(dt) {                             // dt: real seconds since the
 }
 function frame(t) {
   advance(last ? (t - last) / 1000 : 0); last = t;
-  Sound.music.set({ on: state === 'play', biome: 0, danger: P ? lim((3 - P.hp) / 3, 0, 1) * 0.8 : 0 });
+  Sound.music.set({ on: state === 'play', biome: 0, combat: foes.some(e => e.st !== 'idle'), danger: P ? lim((3 - P.hp) / 3, 0, 1) * 0.8 : 0 });
   requestAnimationFrame(frame);
 }
 Save.load(); Sound.load(); resize(); addEventListener('resize', resize); showTitle(); requestAnimationFrame(frame);

@@ -16,7 +16,8 @@ js/audio.js   Sound synthesized effects and music
 js/input.js   Input keyboard and touch
 js/levels.js        the stages, designed by hand
 js/art.js     Art   everything that is drawn
-js/game.js          physics, sparks, camera, screens; all feel numbers are in FEEL at the top
+js/foes.js          the enemies: behaviour and numbers (FOE)
+js/game.js          physics, weapons, torches, sparks, camera, screens; all feel numbers are in FEEL at the top
 tests/run_all.js    automated tests (not part of the game)
 ```
 
@@ -28,6 +29,7 @@ tests/run_all.js    automated tests (not part of the game)
 | Aim (8 directions) | ↑ ↓ or W S | direction pad |
 | Jump | Space | Jump |
 | Throw sparks | J (hold) | Fire (hold) |
+| Throw a flare | K | Flare |
 | Duck / drop through planks | ↓ / ↓ + Space | pad down / pad down + Jump |
 | Pause | P | pause button |
 

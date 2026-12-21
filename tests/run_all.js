@@ -32,18 +32,18 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
     const p = await open();
     const r = await p.evaluate(() => LEVELS.map(d => {
       const L = loadLevel(d), bad = [];
-      for (const [x, r] of [...d.urns, d.start, [d.exit, d.ground.at(-1)[2]]]) if (!L.at(x, r) || L.at(x, r - 1) === 1) bad.push('floating ' + [x, r]);
+      for (const [x, r] of [...d.urns, ...d.torches, ...d.cages, ...d.relics.map(q => q.slice(1)), ...d.foes.filter(f => f[0] === 'skull' || f[0] === 'charger').map(f => f.slice(1)), d.start, [d.exit, d.ground.at(-1)[2]]]) if (!L.at(x, r) || L.at(x, r - 1) === 1) bad.push('floating ' + [x, r]);
       let run = 0, widest = 0; for (let x = 0; x < d.w; x++) { let f = false; for (let y = 0; y < d.h; y++) if (L.at(x, y)) { if (y > 7 || L.at(x, y) === 2) f = true; } run = f ? 0 : run + 1; widest = Math.max(widest, run); }
       return { id: d.id, bad, widest };
     }));
-    for (const l of r) { ok(!l.bad.length, l.id + ': urns, start and exit stand on floor', l.bad.join(' ')); ok(l.widest <= 3, l.id + ': widest pit is at most 3 tiles', l.widest); }
+    for (const l of r) { ok(!l.bad.length, l.id + ': everything stands on floor', l.bad.join(' ')); ok(l.widest <= 3, l.id + ': widest pit is at most 3 tiles', l.widest); }
     await p.context().close();
   });
   jobs.push(async () => { // a simple bot plays the stage with the real keys
     const p = await open(); await play(p);
     const r = await p.evaluate(() => {
       const K = {}; const set = (c, v) => { if (!!K[c] !== v) { K[c] = v; key(c, v); } };
-      const climb = [[132, 8], [128.6, 6], [132, 4], [136, 4]]; let ci = 0, lost = 0, hp = P.hp, falls = [], t = 0;
+      const near = (e, a, b) => (e.x - P.x) > a && (e.x - P.x) < b && Math.abs(e.y - P.y) < 70; const climb = [[132, 8], [128.6, 6], [132, 4], [136, 4]]; let ci = 0; const climbing = () => P.x / T > 126 && P.x / T < 137; let hp = P.hp, falls = [], hits = [], t = 0;
       while (state === 'play' && t < 400) {
         t += 1 / 60; const c = P.x / T; let dir = 1, jump = false;
         if (c > 127 && c < 137 && ci < climb.length) {
@@ -53,14 +53,19 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
           const r = Math.round(P.y / T), wall = L.at(Math.floor(c + 0.75), r - 1) === 1, a = Math.floor((P.x + 22) / T);
           let pit = true; for (let y = r; y < L.h; y++) if (L.at(a, y)) pit = false; jump = wall || pit;
         }
+        // like a careful beginner: stop and shoot what is ahead, aim up at what flies, jump over a running beetle
+        const ahead = foes.filter(e => near(e, 0, 230)), high = foes.some(e => e.y < P.y - 70 && Math.abs(Math.abs(e.x - P.x) - (P.y - 20 - e.y)) < 40 && e.x > P.x);
+        if (ahead.length && P.ground && !climbing()) { dir = 0; jump = ahead.some(e => e.st === 'charge' && e.x - P.x < 95); if (P.face < 0) dir = 1; }
+        set('ArrowUp', high && !ahead.length);
         set('ArrowRight', dir > 0); set('ArrowLeft', dir < 0); set('KeyJ', true);
         if (P.ground) { set('Space', false); if (jump) set('Space', true); } else if (P.vy > 0) set('Space', false);
-        advance(1 / 60); if (P.hp < hp) { falls.push(c.toFixed(1)); } hp = P.hp;
+        advance(1 / 60); if (P.hp < hp) { (P.y > L.h * T ? falls : hits).push(c.toFixed(0)); } hp = P.hp;
       }
-      return { state, t, runT, falls, at: P.x / T, broken };
+      return { state, t, runT, falls, hits, deaths: score.deaths, foes: foes.length, lit: torches.filter(q => q.lit).length, at: P.x / T, broken };
     });
-    ok(r.state === 'clear', 'a bot reaches the gate', `${r.runT.toFixed(0)} s without stopping, column ${r.at.toFixed(0)}`);
+    ok(r.state === 'clear', 'a bot reaches the gate', `${r.runT.toFixed(0)} s, column ${r.at.toFixed(0)}`);
     ok(!r.falls.length, 'the bot never falls', r.falls.join(' '));
+    ok(r.deaths <= 1, 'the stage is gentle: a simple bot loses its flame once at most', `${r.deaths} times, hit at columns ${r.hits.join(' ')}, foes left ${r.foes}, torches ${r.lit}`);
     await p.context().close();
   });
   jobs.push(async () => { // same keys, different screens: same place
@@ -77,7 +82,7 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
   jobs.push(async () => { // jump, aim, sparks, urns, falling, keys
     const p = await open(); await play(p);
     const r = await p.evaluate(() => {
-      const o = {}, jump = hold => { const y = P.y; let top = y; key('Space'); for (let i = 0; i < 90; i++) { if (i === hold) key('Space', false); advance(1 / 60); top = Math.min(top, P.y); } key('Space', false); return (y - top) / T; };
+      foes = []; const o = {}, jump = hold => { const y = P.y; let top = y; key('Space'); for (let i = 0; i < 90; i++) { if (i === hold) key('Space', false); advance(1 / 60); top = Math.min(top, P.y); } key('Space', false); return (y - top) / T; };
       run(0.2); o.high = jump(60); o.low = jump(3);
       const dirs = {}; const aim = (n, ks) => { shots = []; ks.forEach(k => key(k)); key('KeyJ'); run(0.05); key('KeyJ', false); const b = shots.at(-1); dirs[n] = b ? Math.round(Math.atan2(b.vy, b.vx) / (Math.PI / 4)) : null; ks.forEach(k => key(k, false)); run(0.3); };
       aim('r', ['ArrowRight']); aim('ur', ['ArrowRight', 'ArrowUp']); aim('u', ['ArrowUp']); aim('ul', ['KeyA', 'KeyW']); aim('l', ['KeyA']); aim('duck', ['ArrowDown']);
@@ -85,28 +90,67 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
       const u = urns[2]; P.x = u.x - 150; P.y = u.y; P.vx = 0; P.face = 1; key('KeyJ'); run(1); key('KeyJ', false); o.urn = u.hp;
       const l0 = lightR(); P.x = 25 * T; P.y = 11 * T; P.ground = false; P.vy = 0; run(1.5); o.hp = P.hp; o.back = P.x / T; o.dim = lightR() < l0;
       key('Escape'); run(0.1); o.esc = state; key('KeyP'); o.p = state; const x = P.x; key('ArrowRight'); run(0.5); key('ArrowRight', false); o.frozen = P.x === x; key('KeyP'); o.p2 = state;
-      for (let i = 0; i < 6; i++) { P.x = 25 * T; P.y = 13 * T; P.ground = false; run(2); } o.again = P.hp; return o;
+      for (let i = 0; i < 5; i++) { P.x = 25 * T; P.y = 13 * T; P.ground = false; run(2.4); } o.again = P.hp; o.start = P.x / T; o.deaths = score.deaths; return o;
     });
     ok(r.high > 2.4 && r.high < 2.95, 'full jump clears 2 tiles, not 3', r.high.toFixed(2)); ok(r.low < 1.2, 'a short press is a small jump', r.low.toFixed(2));
     for (const k in r.dirs) if (r.dirs[k] === -4) r.dirs[k] = 4;   // -180° and 180° are the same way
     ok(JSON.stringify(r.dirs) === JSON.stringify({ r: 0, ur: -1, u: -2, ul: -3, l: 4, duck: 4, dl: 3, dr: 1, airdown: 2 }), 'eight directions, duck fires level, down in the air', JSON.stringify(r.dirs));
     ok(r.urn <= 0, 'sparks break an urn'); ok(r.hp === 5 && r.back < 24, 'a fall costs one wax and brings you back before the pit', r.back.toFixed(1)); ok(r.dim, 'less wax, less light');
-    ok(r.esc === 'play' && r.p === 'pause' && r.frozen && r.p2 === 'play', 'P pauses, Escape does nothing'); ok(r.again > 0, 'the flame is rekindled at zero wax', r.again);
+    ok(r.esc === 'play' && r.p === 'pause' && r.frozen && r.p2 === 'play', 'P pauses, Escape does nothing'); ok(r.again === 6 && r.deaths === 1 && Math.abs(r.start - 3.5) < 0.2, 'at zero wax you return to the start, full', JSON.stringify([r.again, r.deaths, r.start]));
+    await p.context().close();
+  });
+  jobs.push(async () => { // foes: warn, strike, can be avoided and killed
+    const p = await open(); await play(p);
+    const r = await p.evaluate(() => {
+      const o = {}, arena = (k, x, row, px) => { newGame(0); urns = []; cages = []; picks = []; torches = []; P.x = px * T; P.y = 10 * T; P.safe = { x: P.x, y: P.y }; moveCam(1); foes = [makeFoe([k, x, row], 0)]; return foes[0]; };
+      const watch = (e, sec, each) => { const seen = {}; let hit = null; for (let i = 0; i < sec * 60; i++) { advance(1 / 60); seen[e.st] = (seen[e.st] || 0) + 1 / 60; if (each) each(e); if (P.hp < 6 && hit === null) hit = { ...seen }; } return { seen, hit }; };
+      let e = arena('bat', 74, 6, 71); o.bat = watch(e, 4);
+      e = arena('bat', 74, 6, 71); key('ArrowLeft'); o.batRun = watch(e, 2.6).hit; key('ArrowLeft', false);
+      e = arena('skull', 76, 10, 71); let ball = 0; o.skull = watch(e, 5, () => ball = Math.max(ball, eb.length)); o.ball = ball;
+      e = arena('spider', 77, 3, 77.5); o.spider = watch(e, 5);
+      e = arena('spider', 77, 3, 77.5); key('ArrowDown'); o.under = watch(e, 4).hit; key('ArrowDown', false);
+      e = arena('charger', 76, 10, 71); o.charger = watch(e, 4);
+      e = arena('charger', 76, 10, 71); o.jumped = watch(e, 3, () => { if (e.st === 'charge' && e.x - P.x < 90 && P.ground) key('Space'); if (P.vy > 0) key('Space', false); }).hit; key('Space', false);
+      o.kills = {}; for (const [k, x, row] of [['skull', 75, 10], ['charger', 75, 10]]) { arena(k, x, row, 71); key('KeyJ'); run(1.2); key('KeyJ', false); o.kills[k] = foes.length; }
+      e = arena('skull', 76, 10, 71); P.inv = 0; hurt(1, P.x + 10); hurt(1, P.x + 10); o.inv = P.hp; return o;
+    });
+    const warned = q => q.hit && q.hit.wind >= 0.5;
+    ok(warned(r.bat) && !r.batRun, 'bat: warns, hits if you stand still, misses if you walk', JSON.stringify(r.bat.hit));
+    ok(warned(r.skull) && r.ball > 0, 'skull: warns, then lobs', JSON.stringify(r.skull.hit)); ok(warned(r.spider) && r.spider.seen.climb > 0, 'spider: thread shakes, drops, climbs back', JSON.stringify(r.spider.seen)); ok(!r.under, 'spider: ducking is safe', JSON.stringify(r.under));
+    ok(warned(r.charger) && !r.jumped, 'charger: digs in, runs, can be jumped', JSON.stringify(r.jumped)); ok(!r.kills.skull && !r.kills.charger, 'sparks kill them', JSON.stringify(r.kills)); ok(r.inv === 5, 'a moment of safety after a hit');
+    await p.context().close();
+  });
+  jobs.push(async () => { // flares, relics, cages, torches, coming back
+    const p = await open(); await play(p);
+    const r = await p.evaluate(() => {
+      const o = {}; cages = []; foes = [makeFoe(['charger', 32, 10], 0)]; urns = []; P.x = 28 * T; P.y = 10 * T; moveCam(1); foes[0].cool = 99;
+      key('KeyK'); key('KeyK', false); o.left = P.flares; run(1.4); o.flare = foes.length; o.light = glows.length;
+      cages = [{ x: 32 * T, y: 10 * T, hp: 3, hot: 0, gift: 'triple' }]; key('KeyJ'); run(1); key('KeyJ', false); o.freed = cages.length; o.friend = friends.length;
+      run(1); P.x = 32 * T; run(0.3); o.weapon = P.weapon; o.ammo = P.ammo; shots = []; key('KeyJ'); run(0.05); key('KeyJ', false); o.fan = shots.length; o.used = P.ammo;
+      take('pierce'); const row = [30, 31, 32].map(c => { const e = makeFoe(['skull', c, 10], 0); e.cool = 99; return e; }); foes = row; P.x = 27.5 * T; P.vx = 0; P.face = 1; run(0.3); shots = []; key('KeyJ'); run(0.03); key('KeyJ', false); run(0.6); o.pierced = row.map(e => e.hp);
+      P.ammo = 1; key('KeyJ'); run(0.05); key('KeyJ', false); o.spent = P.weapon;
+      newGame(0); foes = foes.filter(e => e.x < 0); P.hp = 3; P.x = 60.5 * T; P.y = 9 * T; moveCam(1); run(0.1); o.torch = torches[0].lit; o.wax = P.hp;
+      P.x = 70 * T; P.y = 10 * T; const n = L.foes.filter(f => f[1] > 61).length; P.flares = 0; P.inv = 0; P.hp = 1; hurt(1, P.x + 5); run(0.5); o.out = P.warp > 0; run(1.6); o.back = P.x / T; o.full = P.hp; o.foes = foes.length === n; o.fl = P.flares; return o;
+    });
+    ok(r.left === 9 && r.flare === 0 && r.light === 1, 'a flare flies in an arc, kills, and leaves light', JSON.stringify([r.left, r.flare, r.light]));
+    ok(!r.freed && r.friend === 1 && r.weapon === 'triple' && r.ammo === 60, 'a freed candle gives its relic', JSON.stringify([r.freed, r.friend, r.weapon, r.ammo]));
+    ok(r.fan === 3 && r.used === 59, 'Triple Spark throws three for one', JSON.stringify([r.fan, r.used])); ok(r.pierced.every(h => h === 2), 'Piercing Flame goes through all of them', r.pierced.join(' ')); ok(r.spent === null, 'a spent relic returns you to sparks');
+    ok(r.torch && r.wax === 5, 'a torch lights up and gives 2 wax', r.wax); ok(r.out && Math.abs(r.back - 60.5) < 0.2 && r.full === 6 && r.foes && r.fl === 5, 'at zero wax you return to the torch, foes ahead return too', JSON.stringify([r.out, r.back, r.full, r.foes, r.fl]));
     await p.context().close();
   });
   for (const [n, o] of [['iPhone SE sideways', { width: 667, height: 375 }], ['phone sideways', { width: 844, height: 390 }], ['phone upright', { width: 390, height: 844 }]]) jobs.push(async () => { // touch
     const p = await open({ viewport: o, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }); await play(p);
     const r = await p.evaluate(() => {
       const box = i => { const b = document.getElementById(i).getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, r: b.width / 2, in: b.x >= 0 && b.right <= innerWidth && b.bottom <= innerHeight }; };
-      const F = box('bFire'), J = box('bJump'), D = box('dpad'), o = { size: 2 * F.r, gap: Math.hypot(F.x - J.x, F.y - J.y) - F.r - J.r, in: F.in && J.in && D.in, mid: Math.hypot(D.x - J.x, D.y - J.y) - D.r - J.r };
+      const F = box('bFire'), J = box('bJump'), D = box('dpad'), K = box('bFlare'), pz = box('pz'), apart = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r, o = { size: 2 * F.r, flare: 2 * K.r, gap: Math.min(apart(F, J), apart(F, K), apart(J, K), apart(K, pz)), in: F.in && J.in && D.in && K.in, mid: Math.hypot(D.x - J.x, D.y - J.y) - D.r - J.r };
       const L_ = document.getElementById('touch'), ev = (t, id, x, y) => L_.dispatchEvent(new PointerEvent(t, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true }));
       const x0 = P.x; ev('pointerdown', 1, D.x + D.r * 0.7, D.y); run(0.5); o.moved = P.x - x0;
       ev('pointermove', 1, D.x + D.r * 0.5, D.y - D.r * 0.5); run(0.05); o.diag = P.ay < 0 && P.ax > 0;
       ev('pointerdown', 2, F.x, F.y); run(0.3); o.fired = shots.length; ev('pointermove', 2, J.x, J.y); run(0.1); o.both = P.vy < 0 && Input.fire();
-      ev('pointerup', 2, J.x, J.y); ev('pointerup', 1, D.x, D.y); run(1); o.still = P.vx === 0 && !Input.fire(); return o;
+      ev('pointerup', 2, J.x, J.y); ev('pointerdown', 3, K.x, K.y); ev('pointerup', 3, K.x, K.y); o.threw = P.flares === 9; ev('pointerup', 1, D.x, D.y); run(1); o.still = P.vx === 0 && !Input.fire(); return o;
     });
-    ok(r.in && r.size >= 64 && r.gap >= 20 && r.mid >= 20, n + ': buttons are large and apart', `Fire ${r.size.toFixed(0)}px, gap ${r.gap.toFixed(0)}px, pad to Jump ${r.mid.toFixed(0)}px`);
-    ok(r.moved > 60 && r.diag && r.fired > 0 && r.both && r.still, n + ': pad, fire, slide from Fire to Jump, release', JSON.stringify(r));
+    ok(r.in && r.size >= 64 && r.flare >= 64 && r.gap >= 20 && r.mid >= 20, n + ': buttons are large and apart', `Fire ${r.size.toFixed(0)}px, gap ${r.gap.toFixed(0)}px, pad to Jump ${r.mid.toFixed(0)}px`);
+    ok(r.moved > 60 && r.diag && r.fired > 0 && r.both && r.still && r.threw, n + ': pad, fire, slide from Fire to Jump, release', JSON.stringify(r));
     await p.context().close();
   });
   await Promise.all(jobs.map(j => j().catch(e => ok(false, String(e)))));

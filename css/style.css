@@ -31,7 +31,7 @@ body:not(.touch) .fortouch{display:none!important}
 .play #pz{display:flex}
 
 /* ---------- touch controls: direction pad left, Fire in the corner, Jump beside it.
-   The space above Fire is kept for the Flare button. ---------- */
+   Flare sits above Fire. ---------- */
 #touch{position:fixed;inset:0;z-index:3;display:none;touch-action:none;--b:clamp(76px,22vmin,104px)}
 .touch.play #touch{display:block}
 #dpad{position:absolute;left:calc(18px + var(--sl));bottom:calc(16px + var(--sb));width:clamp(150px,44vmin,200px);aspect-ratio:1;border-radius:50%;background:rgba(232,214,240,.1);border:2px solid rgba(232,214,240,.2)}
@@ -40,6 +40,7 @@ body:not(.touch) .fortouch{display:none!important}
 .tb{position:absolute;width:var(--b);height:var(--b);border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 19px/1 "Alegreya SC",Georgia,serif;color:rgba(255,240,220,.85);background:rgba(232,214,240,.12);border:2px solid rgba(232,214,240,.28)}
 #bFire{right:calc(18px + var(--sr));bottom:calc(30px + var(--sb));background:rgba(255,140,40,.2);border-color:rgba(255,177,46,.5)}
 #bJump{right:calc(18px + var(--sr) + var(--b) + 26px);bottom:calc(16px + var(--sb))}
+#bFlare{width:calc(var(--b)*.82);height:calc(var(--b)*.82);font-size:17px;right:calc(18px + var(--sr) + var(--b)*.09);bottom:calc(30px + var(--sb) + var(--b) + 24px);background:rgba(176,48,42,.28);border-color:rgba(255,120,90,.5)}
 .tb.on{background:rgba(255,177,46,.45);border-color:var(--amber)}
-@media (orientation:portrait){#dpad{bottom:calc(9vh + var(--sb))}#bFire{bottom:calc(20vh + var(--sb))}#bJump{right:calc(18px + var(--sr) + var(--b)*.6);bottom:calc(5vh + var(--sb))}}
+@media (orientation:portrait){#dpad{bottom:calc(9vh + var(--sb))}#bFire{bottom:calc(20vh + var(--sb))}#bFlare{bottom:calc(20vh + var(--sb) + var(--b) + 24px)}#bJump{right:calc(18px + var(--sr) + var(--b)*.6);bottom:calc(5vh + var(--sb))}}
 @media (max-height:430px){#ov{gap:9px}#ov p{font-size:15px}}
