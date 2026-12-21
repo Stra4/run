@@ -26,27 +26,29 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
     });
     await p.goto(URL_); await p.evaluate(paint => { if (!paint) window.draw = () => {}; return document.fonts.ready; }, !!(opt.hasTouch || opt.live)); return p;
   }
-  const play = p => p.evaluate(() => { document.querySelector('[data-a=start]').click(); });
+  const play = p => p.evaluate(() => { document.querySelector('.main').click(); });
 
   jobs.push(async () => { // levels: shape of the pits, things stand on something
     const p = await open();
     const r = await p.evaluate(() => LEVELS.map(d => {
       const L = loadLevel(d), bad = [];
-      for (const [x, r] of [...d.urns, ...d.torches, ...d.cages, ...d.relics.map(q => q.slice(1)), ...d.foes.filter(f => f[0] === 'skull' || f[0] === 'charger').map(f => f.slice(1)), d.start, [d.exit, d.ground.at(-1)[2]]]) if (!L.at(x, r) || L.at(x, r - 1) === 1) bad.push('floating ' + [x, r]);
-      let run = 0, widest = 0; for (let x = 0; x < d.w; x++) { let f = false; for (let y = 0; y < d.h; y++) if (L.at(x, y)) { if (y > 7 || L.at(x, y) === 2) f = true; } run = f ? 0 : run + 1; widest = Math.max(widest, run); }
+      for (const [x, r] of [...d.urns, ...d.torches, ...d.cages, ...d.relics.map(q => q.slice(1)), ...d.foes.filter(f => f[0] === 'skull' || f[0] === 'charger').map(f => f.slice(1)), d.start, [d.exit || 5, d.ground.at(-1)[2]]]) if (!L.at(x, r) || L.at(x, r - 1) === 1) bad.push('floating ' + [x, r]);
+      let run = 0, widest = 0; for (let x = 0; x < d.w; x++) { const f = d.ground.some(g => x >= g[0] && x <= g[1]) || d.ledges.some(g => x >= g[0] && x < g[0] + g[2]); run = f ? 0 : run + 1; widest = Math.max(widest, run); }
       return { id: d.id, bad, widest };
     }));
     for (const l of r) { ok(!l.bad.length, l.id + ': everything stands on floor', l.bad.join(' ')); ok(l.widest <= 3, l.id + ': widest pit is at most 3 tiles', l.widest); }
     await p.context().close();
   });
-  jobs.push(async () => { // a simple bot plays the stage with the real keys
-    const p = await open(); await play(p);
-    const r = await p.evaluate(() => {
+  // a simple bot plays each stage with the real keys. climbs: where the way up is a zigzag, [from column, to column, points to reach]
+  for (const [n, name, climbs, most] of [[0, 'stage 1', [[127, 137, [[132, 8], [128.6, 6], [132, 4], [136, 4]]]], 1], [1, 'stage 2', [[155, 165, [[160, 8], [156.6, 6], [160, 4], [164, 4]]]], 2], [2, 'stage 3', [[162, 172, [[167, 9], [163.6, 7], [167, 5], [171, 5]]]], 3]]) jobs.push(async () => {
+    const p = await open(); await p.click(`[data-a=stage][data-i="${n}"]:not(.main)`);
+    const r = await p.evaluate(climbs => {
       const K = {}; const set = (c, v) => { if (!!K[c] !== v) { K[c] = v; key(c, v); } };
-      const near = (e, a, b) => (e.x - P.x) > a && (e.x - P.x) < b && Math.abs(e.y - P.y) < 70; const climb = [[132, 8], [128.6, 6], [132, 4], [136, 4]]; let ci = 0; const climbing = () => P.x / T > 126 && P.x / T < 137; let hp = P.hp, falls = [], hits = [], t = 0;
-      while (state === 'play' && t < 400) {
+      const near = (e, a, b) => (e.x - P.x) > a && (e.x - P.x) < b && Math.abs(e.y - P.y) < 70; const zone = climbs[0], climb = zone[2]; let ci = 0; const climbing = () => P.x / T > zone[0] - 1 && P.x / T < zone[1]; let hp = P.hp, falls = [], hits = [], t = 0;
+      while (state === 'play' && t < 300) {
         t += 1 / 60; const c = P.x / T; let dir = 1, jump = false;
-        if (c > 127 && c < 137 && ci < climb.length) {
+        if (c < zone[0] - 3) ci = 0;
+        if (c > zone[0] && c < zone[1] && ci < climb.length) {
           const [gx, gr] = climb[ci]; if (P.ground && Math.round(P.y / T) === gr && Math.abs(c - gx) < 1.6) ci++;
           const [tx] = climb[Math.min(ci, climb.length - 1)]; dir = Math.abs(tx - c) < 0.15 ? 0 : Math.sign(tx - c); jump = Math.abs(tx - c) < 2.3;
         } else {
@@ -62,10 +64,41 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
         advance(1 / 60); if (P.hp < hp) { (P.y > L.h * T ? falls : hits).push(c.toFixed(0)); } hp = P.hp;
       }
       return { state, t, runT, falls, hits, deaths: score.deaths, foes: foes.length, lit: torches.filter(q => q.lit).length, at: P.x / T, broken };
+    }, climbs);
+    ok(r.state === 'clear', name + ': a bot reaches the gate', `${r.runT.toFixed(0)} s, column ${r.at.toFixed(0)}`);
+    ok(!r.falls.length, name + ': the bot never falls', r.falls.join(' '));
+    ok(r.deaths <= most, name + `: fair, a simple bot loses its flame ${most} times at most`, `${r.deaths} times, hit at columns ${r.hits.join(' ')}, foes left ${r.foes}, torches ${r.lit}`);
+    await p.context().close();
+  });
+  jobs.push(async () => { // the Warden: a bot that heeds the warnings wins, one that ignores them is hit by all three attacks
+    const p = await open(); await p.click('[data-i="3"]');
+    const r = await p.evaluate(() => {
+      const K = {}, set = (c, v) => { if (!!K[c] !== v) { K[c] = v; key(c, v); } }, o = { hits: [] }; P.x = 18 * T; let hp = P.hp, t = 0; const h0 = [];
+      while (state === 'play' && t < 260) {
+        t += 1 / 60; let dir = 1, up = true, jump = false; const c = W.waves.find(v => (P.x - v.x) * v.d > 0 && Math.abs(P.x - v.x) < 75);
+        if (!L.shut) { dir = 1; up = false; }
+        else if (W.st === 'slam' || W.st === 'fall') { up = false; dir = P.x - W.left < 90 ? 1 : W.t < 0.35 ? 0 : -1; if (W.tx - W.left < 100) dir = 1; }
+        else if (W.stones.length) { up = false; let best = P.x, bd = 1e9; for (let x = W.left + 20; x < W.x - 125; x += 8) if (W.stones.every(s => Math.abs(s.x - x) > 48) && Math.abs(x - P.x) < bd) { bd = Math.abs(x - P.x); best = x; } dir = Math.abs(best - P.x) < 9 ? 0 : Math.sign(best - P.x); }
+        else if (W.st === 'stuck') { up = false; dir = P.x > W.fist.x ? -1 : W.fist.x - P.x > 330 ? 1 : P.face > 0 ? 0 : 1; }
+        if (c) jump = true;
+        set('ArrowRight', dir > 0); set('ArrowLeft', dir < 0); set('ArrowUp', up); set('KeyJ', true); if (P.ground) { set('Space', false); if (jump) set('Space', true); } else if (P.vy > 0) set('Space', false);
+        if (L.shut && !o.t0) o.t0 = t; advance(1 / 60); if (P.hp < hp) o.hits.push(W.phase + W.st); hp = P.hp; if (W.phase === 2) o.two = true;
+      }
+      for (const k in K) set(k, false); o.state = state; o.sec = t - o.t0; o.deaths = score.deaths; o.title = ov.querySelector('h2') && ov.querySelector('h2').textContent;
+      // standing still: hurt by each attack, but never without a warning
+      o.each = {}; for (const a of ['slam', 'quake', 'stones']) { newGame(3); show('play'); cages = []; P.x = 21.5 * T; L.shut = true; W.st = 'rest'; W.t = 0; W.n = WARDEN[1].order.indexOf(a); let warned = 0, hit = null; for (let i = 0; i < 400 && hit === null; i++) { advance(1 / 60); if (W.st !== 'rest') warned += 1 / 60; if (P.hp < 6) hit = warned; } o.each[a] = hit; }
+      newGame(3); show('play'); P.x = 6.5 * T; run(0.1); P.x = 18 * T; run(0.1); o.shut = L.shut; P.inv = 0; P.hp = 1; hurt(1, P.x + 5); run(2); o.back = P.x / T; o.open = !L.shut && W.hp === WARDEN.hp && W.st === 'sleep';
+      return o;
     });
-    ok(r.state === 'clear', 'a bot reaches the gate', `${r.runT.toFixed(0)} s, column ${r.at.toFixed(0)}`);
-    ok(!r.falls.length, 'the bot never falls', r.falls.join(' '));
-    ok(r.deaths <= 1, 'the stage is gentle: a simple bot loses its flame once at most', `${r.deaths} times, hit at columns ${r.hits.join(' ')}, foes left ${r.foes}, torches ${r.lit}`);
+    ok(r.state === 'clear' && r.two && r.deaths <= 1, 'the Warden can be beaten by heeding the warnings', `${r.sec.toFixed(0)} s, flame lost ${r.deaths}, hit during ${r.hits.join(' ')}, "${r.title}"`);
+    ok(Object.values(r.each).every(v => v >= 0.9), 'each attack hits who stands still, after 0.9 s of warning or more', JSON.stringify(r.each));
+    ok(r.shut && Math.abs(r.back - 6.5) < 0.2 && r.open, 'the gate shuts; after a defeat you are at the torch and he sleeps again', JSON.stringify([r.shut, r.back, r.open]));
+    await p.context().close();
+  });
+  jobs.push(async () => { // from stage to stage
+    const p = await open(); await play(p);
+    const r = await p.evaluate(() => { const o = []; take('triple'); P.ammo = 33; P.flares = 14; for (let i = 0; i < 3; i++) { P.x = (L.exit + 1) * T; P.y = L.ground.at(-1)[2] * T; run(0.1); o.push(state); ov.querySelector('.main').click(); } return { o, stage, boss: !!W, fl: P.flares, w: P.weapon, am: P.ammo, saved: Save.get('stage'), hp: P.hp }; });
+    ok(r.o.every(s => s === 'clear') && r.stage === 3 && r.boss && r.fl === 14 && r.w === 'triple' && r.am === 33 && r.saved === 3, 'stage 1, 2, 3, Warden: flares and relic come along, progress is saved', JSON.stringify(r));
     await p.context().close();
   });
   jobs.push(async () => { // same keys, different screens: same place
@@ -102,14 +135,16 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
   for (const [n, o] of [['desktop', {}], ['phone', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }]]) jobs.push(async () => { // the real thing: real clock, real painting
     const p = await open({ ...o, live: true }); await p.waitForTimeout(300);
     const look = () => p.evaluate(() => { const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let lit = 0; for (let i = 0; i < d.length; i += 400) if (d[i] + d[i + 1] + d[i + 2] > 90) lit++; return { lit: lit / (d.length / 400), runT, x: P.x }; });
-    const a = await look(); await p.click('[data-a=start]'); await p.keyboard.down('KeyD'); await p.waitForTimeout(1500); const b = await look();
+    const a = await look(); await p.click('.main'); await p.keyboard.down('KeyD'); await p.waitForTimeout(1500); const b = await look();
     ok(a.lit > 0.02 && b.lit > 0.05 && b.runT > 0.2 && b.x > a.x + 20, n + ': live game paints and runs', JSON.stringify([a.lit, b.lit, b.runT, b.x]));
     await p.context().close();
   });
   jobs.push(async () => { // paint every part of the stage once
     const p = await open({ live: true });
-    const bad = await p.evaluate(() => { window.requestAnimationFrame = () => 0; document.querySelector('[data-a=start]').click(); const bad = [];
-      for (let c = 3; c < L.w; c += 9) { P.x = P.px = c * T; moveCam(1); try { draw(0); draw(1); } catch (e) { bad.push(c + ' ' + e.message); } } return bad; });
+    const bad = await p.evaluate(() => { window.requestAnimationFrame = () => 0; document.querySelector('.main').click(); const bad = [];
+      for (let s = 0; s < LEVELS.length; s++) { newGame(s); for (let c = 3; c < L.w; c += 9) { P.x = P.px = c * T; moveCam(1); try { draw(0); draw(1); } catch (e) { bad.push(s + ':' + c + ' ' + e.message); } } }
+      L.shut = true; for (const phase of [1, 2]) for (const st of ['wake', 'rest', 'slam', 'fall', 'stuck', 'quake', 'pound', 'stones', 'die', 'gone']) { W.phase = phase; W.st = st; W.t = 0.3; W.tx = 900; W.waves = []; wave(900, -1, 200); W.stones = [{ x: 950, y: 200, px: 950, py: 200, t: phase, hp: 3, i: 0 }]; try { draw(1); } catch (e) { bad.push(st + ' ' + e.message); } }
+      return bad; });
     ok(!bad.length, 'every part of the stage can be painted', bad.join(' | ')); await p.context().close();
   });
   jobs.push(async () => { // foes: warn, strike, can be avoided and killed

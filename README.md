@@ -17,9 +17,20 @@ js/input.js   Input keyboard and touch
 js/levels.js        the stages, designed by hand
 js/art.js     Art   everything that is drawn
 js/foes.js          the enemies: behaviour and numbers (FOE)
+js/boss.js          The Warden: attacks and numbers (WARDEN)
 js/game.js          physics, weapons, torches, sparks, camera, screens; all feel numbers are in FEEL at the top
 tests/run_all.js    automated tests (not part of the game)
 ```
+
+## Stages
+
+1. The Broken Stairs
+2. The Hanging Galleries
+3. The Warden's Stair
+4. The Warden's Hall (boss)
+
+Flares and the relic weapon come along to the next stage. The title screen lists every stage while
+`ALL_STAGES` in js/game.js is true; set it to false for a release, then only reached stages are listed.
 
 ## Controls
 

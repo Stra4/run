@@ -117,6 +117,64 @@
     if (e.st === 'wind') { const k = 1 + 0.15 * Math.sin(t * 30); c.fillStyle = '#2a0a10'; c.save(); c.translate(x, y - e.r - 21); c.scale(k, k); for (const [g, f] of [[2, '#2a0a10'], [0, '#ff6a4a']]) { c.fillStyle = f; rr(c, -2.5 - g, -10 - g, 5 + 2 * g, 12 + 2 * g, 2); c.fill(); rr(c, -2.5 - g, 5 - g, 5 + 2 * g, 5 + 2 * g, 2); c.fill(); } c.restore(); }
   }
 
+  /* ---------- The Warden: Candle Crypt's stone guardian, grown to fill the hall ---------- */
+  const lump = (c, x, y, w, h, r, f, top) => { c.fillStyle = f; rr(c, x, y, w, h, r); c.fill(); c.fillStyle = top; rr(c, x + w * 0.09, y + h * 0.06, w * 0.82, Math.min(26, h * 0.2), 9); c.fill(); };
+  const cracks = (c, list, w, col) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; for (const p of list) { c.beginPath(); p.forEach(([x, y], i) => c[i ? 'lineTo' : 'moveTo'](x, y)); c.stroke(); } };
+  const CRACKS = [[[-74, -190], [-58, -160], [-70, -132], [-52, -104]], [[62, -120], [78, -92], [66, -66]], [[30, -222], [44, -196], [36, -178]], [[-34, -62], [-14, -48], [-20, -34]]];
+  function warden(c, w, fx, fy, now) {
+    const x = w.x + (w.st === 'die' || (w.st === 'wake' && w.t < 1.4) ? Math.sin(now * 70) * 3 : 0), y = w.y, asleep = w.st === 'sleep', mad = w.phase === 2, up = w.lift * 12, br = asleep ? 0 : Math.sin(w.clock * 2) * 2;
+    c.save(); c.translate(x, y);
+    lump(c, -84, -62, 62, 62, 12, '#4f4856', '#625a6a'); lump(c, 18, -62, 66, 62, 12, '#4a4351', '#5c5464');
+    c.translate(0, -up + br);
+    // far arm
+    lump(c, 78, -196 - up * 5, 42, 116, 18, '#4f4856', '#625a6a');
+    lump(c, -104, -246, 208, 200, 42, w.hot > 0 ? '#9a8a94' : mad ? '#7a5c64' : '#6e6676', mad ? '#94727a' : '#8a8290');
+    lump(c, -116, -232, 66, 58, 24, '#625a6a', '#857c8c'); lump(c, 60, -232, 62, 58, 24, '#5b5362', '#786f80');
+    // brow, eyes, jaw
+    c.fillStyle = '#1a1220'; rr(c, -66, -212, 108, 34, 12); c.fill(); c.fillStyle = mad ? '#8a6a72' : '#7d7486'; rr(c, -74, -222, 124, 16, 8); c.fill();
+    c.fillStyle = '#2b2230'; for (let i = 0; i < 6; i++) c.fillRect(-52 + i * 15, -172, 8, 13);
+    // the burning heart behind an arch of stone
+    const p = 0.5 + 0.5 * Math.sin(now * (mad ? 9 : 5)), g = c.createRadialGradient(-14, -122, 3, -14, -122, 40);
+    circ(c, -14, -122, 40, '#2a1a22'); g.addColorStop(0, asleep ? '#6a3a2a' : '#fff2c0'); g.addColorStop(0.35, asleep ? '#4a261e' : mad ? '#ff6a3a' : '#ffb12e'); g.addColorStop(1, 'rgba(120,30,20,.15)'); circ(c, -14, -122, 31 + (asleep ? 0 : p * 3), g);
+    c.fillStyle = '#4f4856'; for (const i of [-15, 0, 15]) c.fillRect(-16 + i, -160, 4, 76);
+    cracks(c, CRACKS, mad ? 4 : 2.5, 'rgba(0,0,0,.45)'); if (mad) cracks(c, CRACKS, 2, `rgba(255,${110 + p * 60 | 0},50,.9)`);
+    c.restore();
+    // near arm: shoulder, elbow, fist
+    const sx = x - 88, sy = y - 196 - up, ex = (sx + fx) / 2 - 16, ey = (sy + fy) / 2 + 14;
+    for (const [col, wd] of [['#3f3946', 40], ['#5b5362', 32]]) { c.strokeStyle = col; c.lineWidth = wd; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(sx, sy); c.lineTo(ex, ey); c.lineTo(fx, fy - 14); c.stroke(); }
+    circ(c, ex, ey, 20, '#6e6676'); c.save(); c.translate(fx, fy); lump(c, -44, -40, 88, 76, 20, w.st === 'stuck' ? '#8a7278' : '#6e6676', '#938a9a');
+    c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = 3; for (const i of [-20, 2, 24]) { c.beginPath(); c.moveTo(i, 2); c.lineTo(i, 34); c.stroke(); }
+    if (w.st === 'stuck') cracks(c, [[[-30, -22], [-12, -8], [-18, 10]], [[14, -26], [26, -6]]], 2.5, '#ffb12e'); c.restore();
+  }
+  /* above the dark: his eyes, the marks on the floor, waves, falling stones */
+  function wardenSigns(c, w, B, now, a) {
+    const m = (p, q) => p + (q - p) * a;
+    if (w.st !== 'sleep') { const col = w.phase === 2 ? '#ff4d6d' : '#ffcf5a', hot = w.st === 'slam' || w.st === 'quake' || w.st === 'stones', y = w.y - 195 - w.lift * 12; for (const d of [-36, 12]) glowDot(c, w.x + d, y, hot ? 8 : 6, col, hot ? 'rgba(255,120,80,.4)' : 'rgba(255,200,90,.2)'); }
+    const mark = (x, r, k, strong) => {
+      c.fillStyle = `rgba(255,80,50,${strong ? 0.55 : 0.2 + 0.12 * Math.sin(now * 18)})`; c.beginPath(); c.ellipse(x, w.y + 3, r, 8, 0, 0, 7); c.fill(); c.strokeStyle = `rgba(255,190,120,${strong ? 1 : 0.6})`; c.lineWidth = strong ? 3 : 1.8; c.beginPath(); c.ellipse(x, w.y + 3, r * k, 8 * k, 0, 0, 7); c.stroke();
+      const t = w.y - 26 - (strong ? Math.abs(Math.sin(now * 16)) * 5 : 0); c.fillStyle = strong ? '#ff6a4a' : 'rgba(255,140,100,.7)'; c.beginPath(); c.moveTo(x, t + 12); c.lineTo(x - 9, t); c.lineTo(x + 9, t); c.fill();
+    };
+    if (w.st === 'slam') mark(w.tx, B.fist + 6, 1, w.t > B[w.phase].slam - B.lock); if (w.st === 'fall') mark(w.tx, B.fist + 6, 1, true);
+    if (w.st === 'quake') { const k = Math.min(1, w.t / B[w.phase].quake), x1 = w.x - B.half; c.fillStyle = `rgba(255,90,50,${0.18 + 0.2 * k})`; c.fillRect(x1 - (x1 - w.left) * k, w.y - 3, (x1 - w.left) * k, 7); }
+    for (const s of w.stones) {
+      if (s.t < B.stoneWarn + s.i * 0.07 || s.y < w.y) mark(s.x, 25, 1, s.t > B.stoneWarn - 0.3);
+      if (s.t >= B.stoneWarn) { const y = m(s.py, s.y); c.save(); c.translate(s.x, y); c.rotate(s.t * 3 + s.i); c.fillStyle = '#2b2230'; rr(c, -23, -21, 46, 42, 12); c.fill(); lump(c, -20, -18, 40, 36, 10, '#7d7486', '#a59db0'); c.restore(); }
+    }
+    for (const v of w.waves) {
+      const x = m(v.px, v.x); c.save(); c.translate(x, w.y); c.scale(v.d, 1); c.fillStyle = 'rgba(255,120,60,.35)'; c.beginPath(); c.ellipse(-4, 0, 34, 28, 0, Math.PI, 0); c.fill();
+      c.fillStyle = '#b8adc2'; c.beginPath(); c.moveTo(-34, 0); c.quadraticCurveTo(-6, -8, 4, -30); c.quadraticCurveTo(12, -16, 18, 0); c.fill(); c.fillStyle = '#ffb12e'; c.beginPath(); c.moveTo(-8, 0); c.quadraticCurveTo(4, -6, 6, -20); c.quadraticCurveTo(11, -10, 13, 0); c.fill(); c.restore();
+    }
+  }
+  function bars(c, x, y, k) {                      // the gate that drops behind you
+    const h = 230 * k; c.fillStyle = '#2b2430'; c.fillRect(x, y - 236, 48, 8); for (let i = 0; i < 4; i++) { c.fillStyle = '#5a5062'; c.fillRect(x + 4 + i * 12, y - 230, 5, h); c.beginPath(); c.moveTo(x + 2 + i * 12, y - 230 + h - 9); c.lineTo(x + 6.5 + i * 12, y - 230 + h); c.lineTo(x + 11 + i * 12, y - 230 + h - 9); c.fill(); }
+    c.fillStyle = '#4a4150'; for (let i = 0; i < 4; i++) { const yy = y - 215 + i * 56; if (yy < y - 236 + h) c.fillRect(x, yy, 48, 5); }
+  }
+  function bossBar(c, w, max, VW, H) {
+    const n = Math.min(420, VW - 200), x = (VW - n) / 2, y = H - 24; c.fillStyle = 'rgba(0,0,0,.6)'; rr(c, x - 5, y - 5, n + 10, 20, 7); c.fill(); c.fillStyle = '#33242f'; rr(c, x, y, n, 10, 4); c.fill();
+    if (w.hp > 0) { c.fillStyle = w.phase === 2 ? '#ff5a3a' : '#ffb12e'; rr(c, x, y, Math.max(9, n * w.hp / max), 10, 4); c.fill(); } c.fillStyle = '#efe3d0'; c.fillRect(x + n / 2 - 1, y - 2, 2, 14);
+    c.textAlign = 'center'; c.font = '700 18px "Alegreya SC",Georgia,serif'; c.fillStyle = 'rgba(0,0,0,.8)'; c.fillText('The Warden', VW / 2 + 1.5, y - 9.5); c.fillStyle = '#efe3d0'; c.fillText('The Warden', VW / 2, y - 11);
+  }
+
   /* ---------- things of light ---------- */
   function torch(c, x, y, lit, now) {
     c.fillStyle = '#3a3036'; c.fillRect(x - 13, y - 5, 26, 5); c.fillRect(x - 8, y - 9, 16, 5);
@@ -267,5 +325,5 @@
     ell(c, fx, y0 + 8.5, 8 + fl, 5, low ? '#ff5a3a' : '#ff8a1e'); ell(c, fx - 1, y0 + 8.5, 4 + fl * 0.5, 2.4, '#ffe38a');
   }
 
-  window.Art = { T, CRYPT, circ, rr, glowDot, candle, urn, foe, foeSigns, torch, miniCandle, cage, flareStick, pickup, RELIC, slice, gate, far, near, waxBar, hash };
+  window.Art = { T, CRYPT, circ, rr, glowDot, candle, urn, foe, foeSigns, torch, miniCandle, cage, flareStick, pickup, RELIC, warden, wardenSigns, bars, bossBar, slice, gate, far, near, waxBar, hash };
 })();

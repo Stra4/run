@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   const KEY = 'candlecryptrun.save.v1';
-  const DEFAULTS = { bestTimes: {}, settings: { muted: false } };
+  const DEFAULTS = { stage: 0, wins: 0, bestTimes: {}, settings: { muted: false } };
   let data = JSON.parse(JSON.stringify(DEFAULTS));
 
   const Save = window.Save = {

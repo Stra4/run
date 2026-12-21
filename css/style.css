@@ -21,6 +21,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:#07040a;color:var(--in
 #ov button:hover{border-color:var(--amber)}
 #ov button.main{background:var(--amber);border-color:var(--amber);color:#2a1606;padding:0 34px}
 #ov button:focus-visible{outline:2px solid #fff2c0;outline-offset:3px}
+#ov .stages{gap:8px}#ov .stages button{font-size:16px;min-height:44px;padding:0 14px}
 .keys{display:grid;grid-template-columns:auto auto;gap:4px 14px;font-size:14px;color:var(--dim);text-align:left}
 .keys b{color:var(--ink);text-align:right;font-weight:600}
 .touch .keys{display:none}

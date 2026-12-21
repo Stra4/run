@@ -9,6 +9,7 @@
  *   torches [x, row]             checkpoints
  *   cages   [x, row, gift]       a small candle to free; gift: 'triple', 'pierce', 'flares' or 'wax'
  *   relics  [kind, x, row]       a weapon lying in the open
+ *   exit    column of the gate, or null in the boss hall
  *   signs   [x, row, text, touchText]   carved on the wall, readable in the dark
  *   decor   [kind, x, row, size]
  *
@@ -88,5 +89,128 @@ window.LEVELS = [
       ['column', 189, 10, 10], ['grave', 194, 10], ['banner', 206, 1, 3], ['bones', 209, 7], ['coffin', 213, 7], ['grave', 218, 7], ['banner', 223, 2, 3], ['chain', 229, 0, 4], ['bones', 238, 8], ['bones', 243, 10], ['coffin', 247, 10], ['bones', 251, 10], ['web', 253, 0, 2], ['column', 261, 10, 10], ['grave', 266, 10],
       ['column', 271, 10, 10], ['grave', 279, 10], ['banner', 287, 3, 3], ['coffin', 297, 8], ['column', 302, 10, 10], ['bones', 308, 10], ['column', 316, 10, 10], ['column', 322, 10, 10]
     ]
+  },
+  {
+    id: 'crypt-2', name: 'The Hanging Galleries', world: 'The Crypt', w: 300, h: 14,
+    start: [3, 10], exit: 295,
+    ground: [
+      // 1. up to the first balcony
+      [0, 12, 10], [13, 15, 9], [16, 24, 8], [27, 34, 8],
+      // 2. the spiders' corridor
+      [35, 58, 10], [59, 66, 9],
+      // 3. the hanging bridge: up and over (ledges only)
+      // 4. the ossuary
+      [99, 118, 9], [119, 121, 8], [122, 136, 7], [140, 150, 8],
+      // 5. the shaft: climb, then down the far side into a low passage
+      [151, 161, 10], [162, 174, 4], [175, 178, 6], [179, 182, 8], [183, 196, 10],
+      // 6. three islands
+      [199, 201, 10], [204, 206, 9],
+      // 7. the great gallery
+      [210, 228, 10], [229, 231, 9], [232, 234, 8], [235, 250, 7], [253, 262, 8],
+      // 8. last planks, last stand
+      [281, 299, 10]
+    ],
+    ceil: [[37, 56, 6], [186, 195, 7]],
+    ledges: [
+      [67, 9, 4], [72, 8, 3], [77, 7, 3], [82, 6, 4], [87, 7, 3], [92, 8, 3], [96, 9, 3],
+      [102, 7, 4], [107, 5, 5], [113, 7, 4],
+      [159, 8, 2], [154, 6, 4], [159, 4, 3],
+      [213, 8, 4], [218, 6, 5], [224, 8, 4],
+      [263, 8, 4], [268, 7, 3], [273, 7, 3], [277, 8, 4]
+    ],
+    urns: [
+      [8, 10], [9, 10], [21, 8], [29, 8], [40, 10], [45, 10, 'wax'], [50, 10], [64, 9], [65, 9], [88, 7], [103, 7], [108, 5], [111, 5, 'wax'], [118, 9],
+      [127, 7], [128, 7], [148, 8], [156, 10], [157, 10, 'wax'], [167, 4], [181, 8], [191, 10], [200, 10], [214, 8], [221, 6, 'wax'], [222, 6], [230, 9], [244, 7], [259, 8, 'wax'], [274, 7], [284, 10], [285, 10]
+    ],
+    foes: [
+      ['bat', 20, 4], ['charger', 31, 8],
+      ['spider', 42, 7], ['spider', 47, 7], ['spider', 52, 7], ['charger', 56, 10],
+      ['bat', 74, 3], ['bat', 84, 2], ['bat', 93, 4],
+      ['charger', 105, 9], ['skull', 110, 5], ['bat', 113, 3], ['charger', 115, 9],
+      ['spider', 125, 2], ['skull', 134, 7], ['bat', 138, 3], ['charger', 146, 8],
+      ['bat', 157, 3], ['skull', 172, 4], ['bat', 177, 3], ['spider', 188, 8], ['spider', 193, 8],
+      ['bat', 200, 6],
+      ['skull', 215, 8], ['charger', 217, 10], ['skull', 220, 6], ['charger', 226, 10],
+      ['spider', 238, 2], ['charger', 242, 7], ['skull', 248, 7], ['bat', 251, 3], ['bat', 257, 4],
+      ['bat', 270, 3], ['skull', 287, 10], ['bat', 289, 6], ['charger', 291, 10]
+    ],
+    torches: [[36, 10], [61, 9], [100, 9], [141, 8], [164, 4], [184, 10], [211, 10], [254, 8], [282, 10]],
+    cages: [[18, 8, 'flares'], [58, 10, 'triple'], [83, 6, 'wax'], [114, 7, 'pierce'], [169, 4, 'flares'], [205, 9, 'wax'], [225, 8, 'triple'], [261, 8, 'flares']],
+    relics: [['pierce', 39, 10], ['triple', 155, 6], ['pierce', 236, 7]],
+    signs: [[40, 8, 'Duck under the spiders', 'Pad down: duck under the spiders'], [69, 6, 'Mind the gaps', 'Mind the gaps']],
+    decor: [
+      ['web', 0, 0, 2], ['column', 5, 10, 10], ['grave', 11, 10], ['banner', 18, 1, 3], ['bones', 23, 8], ['coffin', 28, 8], ['column', 33, 8, 8],
+      ['bones', 43, 10], ['bones', 49, 10], ['grave', 54, 10], ['web', 57, 0, 2], ['coffin', 63, 9],
+      ['chain', 71, 0, 6], ['chain', 75, 0, 4], ['chain', 80, 0, 5], ['chain', 86, 0, 3], ['chain', 91, 0, 5], ['chain', 95, 0, 6],
+      ['column', 101, 9, 9], ['grave', 104, 9], ['bones', 108, 9], ['banner', 109, 1, 3], ['coffin', 112, 9], ['column', 117, 9, 9], ['grave', 123, 7], ['banner', 130, 1, 3], ['bones', 132, 7], ['coffin', 143, 8], ['chain', 138, 0, 4],
+      ['column', 152, 10, 10], ['bones', 155, 10], ['chain', 158, 0, 3], ['banner', 166, 0, 3], ['grave', 171, 4], ['grave', 180, 8], ['bones', 190, 10], ['web', 196, 0, 2],
+      ['chain', 198, 0, 5], ['chain', 203, 0, 6], ['chain', 208, 0, 4], ['column', 212, 10, 10], ['coffin', 216, 10], ['banner', 219, 1, 3], ['bones', 222, 10], ['column', 227, 10, 10], ['grave', 237, 7], ['banner', 240, 1, 3], ['coffin', 246, 7], ['grave', 256, 8],
+      ['chain', 267, 0, 5], ['chain', 272, 0, 4], ['chain', 276, 0, 5], ['column', 283, 10, 10], ['bones', 288, 10], ['column', 292, 10, 10], ['column', 298, 10, 10]
+    ]
+  },
+  {
+    id: 'crypt-3', name: "The Warden's Stair", world: 'The Crypt', w: 320, h: 20,
+    start: [3, 6], exit: 314,
+    ground: [
+      // 1. stepping stones, down
+      [0, 14, 6], [15, 30, 8], [33, 40, 9], [44, 46, 10], [50, 52, 11],
+      // 2. a corridor, then the stair under fire
+      [56, 72, 12], [73, 75, 11], [76, 78, 10], [79, 81, 9], [82, 84, 8], [85, 98, 7],
+      // 3. planks, then the pillared hall
+      [118, 132, 9], [133, 168, 11],
+      // 4. the tower: up, and a long way down
+      [169, 182, 5], [183, 186, 7], [187, 190, 9], [191, 194, 11], [195, 198, 13], [199, 214, 15],
+      // 5. the deep islands
+      [218, 220, 15], [223, 225, 14], [229, 231, 15],
+      // 6. the barracks
+      [234, 252, 14], [253, 255, 13], [256, 270, 12],
+      // 7. the antechamber
+      [291, 319, 14]
+    ],
+    ceil: [[58, 70, 8], [201, 212, 12]],
+    ledges: [
+      [99, 8, 3], [104, 9, 3], [109, 10, 3], [114, 9, 3],
+      [137, 9, 4], [142, 7, 5], [149, 9, 4], [155, 7, 4],
+      [166, 9, 2], [161, 7, 4], [166, 5, 3],
+      [237, 12, 4], [242, 10, 5], [248, 12, 4],
+      [271, 12, 3], [276, 11, 3], [281, 12, 3], [286, 13, 3],
+      [296, 12, 4], [303, 12, 4]
+    ],
+    urns: [
+      [8, 6], [17, 8], [18, 8], [38, 9, 'wax'], [45, 10], [61, 12], [68, 12, 'wax'], [74, 11], [90, 7], [91, 7], [105, 9], [122, 9], [123, 9, 'wax'], [138, 9], [145, 7], [146, 7, 'wax'], [159, 11], [163, 7],
+      [177, 5], [185, 7], [193, 11], [206, 15, 'wax'], [219, 15], [230, 15], [240, 12], [246, 10, 'wax'], [254, 13], [262, 12], [277, 11, 'wax'], [298, 12], [306, 12], [310, 14, 'wax']
+    ],
+    foes: [
+      ['bat', 11, 2], ['skull', 22, 8], ['charger', 27, 8], ['bat', 37, 5], ['bat', 45, 6], ['bat', 51, 7],
+      ['spider', 60, 9], ['spider', 64, 9], ['spider', 69, 9], ['charger', 71, 12], ['skull', 83, 8], ['charger', 92, 7], ['skull', 97, 7],
+      ['bat', 102, 4], ['bat', 112, 5], ['charger', 126, 9], ['skull', 131, 9],
+      ['charger', 141, 11], ['skull', 144, 7], ['bat', 148, 4], ['charger', 152, 11], ['skull', 157, 7], ['bat', 164, 3],
+      ['charger', 176, 5], ['skull', 181, 5], ['bat', 188, 4], ['bat', 196, 8], ['spider', 204, 13], ['spider', 209, 13],
+      ['bat', 219, 10],
+      ['charger', 240, 14], ['skull', 244, 10], ['charger', 247, 14], ['skull', 250, 12], ['spider', 260, 6], ['charger', 265, 12],
+      ['bat', 273, 7], ['bat', 283, 7], ['skull', 298, 12], ['charger', 301, 14], ['bat', 303, 8], ['charger', 309, 14]
+    ],
+    torches: [[34, 9], [57, 12], [86, 7], [119, 9], [134, 11], [171, 5], [200, 15], [235, 14], [257, 12], [292, 14]],
+    cages: [[20, 8, 'triple'], [66, 12, 'wax'], [94, 7, 'flares'], [110, 10, 'wax'], [151, 9, 'pierce'], [173, 5, 'flares'], [224, 14, 'wax'], [243, 10, 'triple'], [268, 12, 'flares']],
+    relics: [['pierce', 59, 12], ['triple', 162, 7], ['pierce', 238, 12], ['triple', 294, 14]],
+    signs: [[5, 3, 'He never let anyone leave', 'He never let anyone leave'], [288, 10, 'The Warden is near', 'The Warden is near']],
+    decor: [
+      ['web', 0, 0, 2], ['grave', 6, 6], ['banner', 10, 0, 3], ['coffin', 13, 6], ['column', 16, 8, 8], ['bones', 25, 8], ['column', 29, 8, 8], ['chain', 31, 0, 5], ['grave', 36, 9], ['chain', 42, 0, 6], ['chain', 48, 0, 7], ['chain', 54, 0, 8],
+      ['bones', 63, 12], ['bones', 67, 12], ['banner', 88, 1, 3], ['grave', 89, 7], ['banner', 95, 1, 3], ['chain', 103, 0, 5], ['chain', 108, 0, 6], ['chain', 113, 0, 5],
+      ['coffin', 121, 9], ['bones', 128, 9], ['column', 136, 11, 11], ['grave', 139, 11], ['banner', 143, 3, 3], ['column', 148, 11, 11], ['bones', 150, 11], ['coffin', 154, 11], ['column', 160, 11, 11],
+      ['banner', 174, 0, 3], ['grave', 179, 5], ['bones', 189, 9], ['bones', 203, 15], ['grave', 211, 15], ['chain', 216, 0, 11], ['chain', 221, 0, 10], ['chain', 227, 0, 9], ['chain', 232, 0, 10],
+      ['column', 236, 14, 13], ['coffin', 239, 14], ['banner', 243, 6, 3], ['bones', 246, 14], ['column', 251, 14, 13], ['grave', 259, 12], ['banner', 263, 7, 3], ['coffin', 266, 12],
+      ['chain', 274, 0, 9], ['chain', 279, 0, 8], ['chain', 284, 0, 9], ['column', 293, 14, 13], ['banner', 299, 7, 3], ['column', 302, 14, 13], ['banner', 306, 7, 3], ['column', 311, 14, 13], ['column', 318, 14, 13]
+    ]
+  },
+  {
+    // boss: he stands at column x; crossing column `wake` drops the gate at column `gate` behind you
+    id: 'crypt-boss', name: "The Warden's Hall", world: 'The Crypt', w: 36, h: 14,
+    start: [2, 10], exit: null, boss: { x: 32, gate: 14, wake: 17 },
+    ground: [[0, 35, 10]], ceil: [], ledges: [[18, 8, 3], [24, 8, 3]],
+    urns: [[4, 10], [12, 10, 'wax']], foes: [],
+    torches: [[6, 10]], cages: [[9, 10, 'triple'], [11, 10, 'flares']], relics: [],
+    signs: [[10, 7.6, 'Strike the burning heart', 'Strike the burning heart']],
+    decor: [['column', 1, 10, 10], ['banner', 5, 3, 3], ['bones', 7, 10], ['column', 13, 10, 10], ['banner', 17, 2, 3], ['column', 21, 10, 10], ['bones', 23, 10], ['banner', 25, 2, 3], ['column', 28, 10, 10], ['chain', 23, 0, 4], ['bones', 27, 10], ['column', 35, 10, 10]]
   }
 ];

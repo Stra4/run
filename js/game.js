@@ -47,15 +47,18 @@ function loadLevel(def) {
   for (const [a, b, bot] of def.ceil) for (let x = a; x <= b; x++) for (let y = 0; y <= bot; y++) put(x, y, 1);
   for (const [x, y, w] of def.ledges) for (let i = 0; i < w; i++) put(x + i, y, 2);
   // 0 air, 1 stone, 2 plank. The two ends of the level are walls; above and below it is open.
-  const at = (x, y) => x < 0 || x >= def.w ? 1 : y < 0 || y >= def.h ? 0 : g[y * def.w + x];
-  return { ...def, at };
+  const lv = { ...def, shut: false };
+  lv.at = (x, y) => x < 0 || x >= def.w || (lv.shut && x === def.boss.gate) ? 1 : y < 0 || y >= def.h ? 0 : g[y * def.w + x];
+  return lv;
 }
-function newGame(i = 0) {
-  L = loadLevel(LEVELS[i]); slices.clear();
+let stage = 0;                                     // index in LEVELS; the last one is the boss hall
+function newGame(i = 0, keep = null) {             // keep: the hero who comes from the stage before, with flares and relic
+  stage = i; L = loadLevel(LEVELS[i]); slices.clear();
   const x = (L.start[0] + 0.5) * T, y = L.start[1] * T;
   P = { x, y, px: x, py: y, vx: 0, vy: 0, face: 1, ax: 1, ay: 0, hp: FEEL.wax, maxHp: FEEL.wax, ground: true, crouch: 0,
     coy: 0, buf: 0, cut: false, drop: 0, cd: 0, tap: 0, recoil: 0, inv: 0, warp: 0, squash: 0, lean: 0, step: 0, safe: { x, y },
     flares: FEEL.flares, flareCd: 0, weapon: null, ammo: 0, check: { x, y }, out: false };
+  if (keep) { P.flares = Math.max(FEEL.flares, keep.flares); P.weapon = keep.weapon; P.ammo = keep.ammo; }
   shots = []; parts = []; broken = 0; runT = 0; hitStop = 0; shake = 0;
   score = { foes: 0, deaths: 0 }; torches = L.torches.map(([c, r]) => ({ x: (c + 0.5) * T, y: r * T, lit: false }));
   urns = []; foes = []; cages = []; picks = []; fill(-1);
@@ -70,7 +73,7 @@ function fill(x0) {
   cages = put(cages, L.cages.map(([c, r, gift]) => ({ ...spot(c, r), hp: 3, hot: 0, gift })));
   picks = put(picks, L.relics.map(([k, c, r]) => ({ ...spot(c, r), k, vy: 0, rest: true, age: 1 })));
   foes = foes.filter(e => !(e.x0 > x0)).concat(L.foes.map((f, i) => { const e = makeFoe(f, i); e.x0 = e.x; e.open = e.k === 'spider' && !L.at(f[1], f[2] - 1); return e; }).filter(ahead));
-  shots = []; eb = []; flares = []; booms = []; glows = []; friends = []; texts = [];
+  shots = []; eb = []; flares = []; booms = []; glows = []; friends = []; texts = []; W = makeBoss();
 }
 
 /* ---------- effects ---------- */
@@ -92,7 +95,7 @@ function jumpNow() {
 }
 function say(x, y, t, c) { texts.push({ x, y, px: x, py: y, t, c, l: 1.3 }); }
 function hurt(n, fromX) {                          // fromX: who did it (undefined: a fall, which always counts)
-  if (P.warp > 0 || (P.inv > 0 && fromX !== undefined)) return;
+  if ((W && (W.st === 'die' || W.st === 'gone')) || P.warp > 0 || (P.inv > 0 && fromX !== undefined)) return;
   if (fromX !== undefined) { P.vx = (P.x < fromX ? -1 : 1) * 190; P.vy = -210; P.ground = false; P.cut = true; P.coy = 0; }
   P.hp = Math.max(0, P.hp - n); P.inv = FEEL.inv; kick(0.5); hitStop = Math.max(hitStop, 0.07);
   snd(130, 0.3, 'sawtooth', 0.07); puff(P.x, P.y - 20, '#ff4d6d', 12);
@@ -103,10 +106,11 @@ function hurt(n, fromX) {                          // fromX: who did it (undefin
 }
 function movePlayer(dt) {
   if (P.warp > 0) {
-    if (P.out && P.warp > 0.7 && Math.random() < dt * 40) part(P.x + rnd(-5, 5), P.y - 20, rnd(-14, 14), rnd(-70, -30), rnd(0.5, 1), '#8a8090', rnd(3, 6));                                // fell in a pit: fade out, back to the last safe ground, fade in
+    if (P.out && P.warp > 0.7 && Math.random() < dt * 40) part(P.x + rnd(-5, 5), P.y - 20, rnd(-14, 14), rnd(-70, -30), rnd(0.5, 1), '#8a8090', rnd(3, 6));
+    // fell in a pit, or out: fade out, back to safe ground or the torch, fade in
     const was = P.warp; P.warp -= dt;
     if (was > 0.35 && P.warp <= 0.35) {
-if (P.out) { P.out = false; P.hp = P.maxHp; P.flares = Math.max(P.flares, 5); P.safe = { ...P.check }; P.inv = 2; fill(P.check.x + 1); }
+      if (P.out) { P.out = false; P.hp = P.maxHp; P.flares = Math.max(P.flares, 5); P.safe = { ...P.check }; P.inv = 2; fill(P.check.x + 1); }
       P.x = P.px = P.safe.x; P.y = P.py = P.safe.y; P.vx = P.vy = 0; P.ground = true; P.squash = 0;
       moveCam(1); cam.px = cam.x; cam.py = cam.y;
     }
@@ -194,6 +198,7 @@ function moveShots(dt) {
     const took = o => { if (b.k === 'pierce') b.hit.add(o); else b.l = 0; };
     for (const e of foes) if (b.l > 0 && !b.hit.has(e) && Math.hypot(b.x - e.x, b.y - e.y) < e.r + b.r) { took(e); hitFoe(e, b.dmg, b); }
     for (const o of eb) if (b.l > 0 && o.l > 0 && Math.hypot(b.x - o.x, b.y - o.y) < o.r + b.r + 4) { took(o); o.l = 0; puff(o.x, o.y, '#c47dff', 8); snd(620, 0.08, 'square', 0.02); }
+    if (b.l > 0 && bossUp() && !b.hit.has(W) && shotAtBoss(b)) took(W);
     for (const u of urns) if (box(u, 17, 36)) { took(u); hitUrn(u, b); }
     for (const q of cages) if (box(q, 22, 52)) { took(q); hitCage(q, b.dmg, b); }
     if (b.l > 0 && L.at(Math.floor(b.x / T), Math.floor(b.y / T)) === 1) {
@@ -233,7 +238,7 @@ function moveFlares(dt) {
     const y0 = f.y; f.vy += FEEL.flareGravity * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.a += dt * 11 * (f.vx < 0 ? -1 : 1);
     if (Math.random() < dt * 50) part(f.x, f.y, rnd(-20, 20), rnd(-40, 0), 0.3, '#ffb12e', 2.4);
     const c = Math.floor(f.x / T), r = Math.floor(f.y / T), v = L.at(c, r);
-    if (v === 1 || (v === 2 && f.vy > 0 && y0 <= r * T) || foes.some(e => e.hp > 0 && Math.hypot(e.x - f.x, e.y - f.y) < e.r + 8) || cages.some(q => q.hp > 0 && Math.abs(q.x - f.x) < 20 && f.y > q.y - 50 && f.y < q.y)) blast(f, v ? y0 : f.y);
+    if (v === 1 || (bossUp() && bossPart(f.x, f.y, 4)) || (v === 2 && f.vy > 0 && y0 <= r * T) || foes.some(e => e.hp > 0 && Math.hypot(e.x - f.x, e.y - f.y) < e.r + 8) || cages.some(q => q.hp > 0 && Math.abs(q.x - f.x) < 20 && f.y > q.y - 50 && f.y < q.y)) blast(f, v ? y0 : f.y);
     else if (f.y > L.h * T + 80) f.gone = true;
   }
   flares = flares.filter(f => !f.gone);
@@ -245,6 +250,10 @@ function blast(f, y) {
   hitStop = Math.max(hitStop, 0.07); kick(0.6);
   for (const e of foes) if (near(e)) hitFoe(e, FEEL.flareDamage, o); for (const u of urns) if (u.hp > 0 && near(u, 15)) { u.hp = 1; hitUrn(u, o); } for (const q of cages) if (near(q, 22)) hitCage(q, 9, o);
   for (const b of eb) if (near(b)) b.l = 0;
+  if (bossUp()) {
+    const p = bossPart(f.x, y, 46); if (p) hitBoss(p === 'soft' ? WARDEN.flare : WARDEN.flareSkin, 'soft', { x: f.x, y });
+    for (const q of W.stones) if (q.t >= WARDEN.stoneWarn && near(q)) q.hp = 0;
+  }
   for (let i = 0; i < 26; i++) { const a = rnd(0, 6.28), s = rnd(120, 420); part(f.x, y, Math.cos(a) * s, Math.sin(a) * s, rnd(0.3, 0.65), ['#fff2c0', '#ffcf5a', '#ff8a3e'][i % 3], rnd(2, 4)); }
   snd(110, 0.5, 'sawtooth', 0.1, 34); Sound.hiss(0.45, 0.18, 500);
 }
@@ -289,7 +298,8 @@ function hitUrn(u, b) {
 
 /* ---------- camera ---------- */
 function moveCam(k) {
-  const tx = P.x + P.face * 60 + P.vx * 0.18 - VW / 2, ty = P.y - VIEW_H * 0.64 + (P.ay && P.ground ? P.ay * 26 : 0);
+  // in the boss hall the picture leans towards him, but never leaves you behind
+  const tx = bossUp() ? lim((P.x + W.x - 60) / 2, P.x - VW / 2 + 110, P.x + VW / 2 - 110) - VW / 2 : P.x + P.face * 60 + P.vx * 0.18 - VW / 2, ty = P.y - VIEW_H * 0.64 + (P.ay && P.ground ? P.ay * 26 : 0);
   cam.x += (tx - cam.x) * Math.min(1, k * (k === 1 ? 1 : 4.2));
   // up and down it waits for you to land, unless you are about to leave the picture
   const off = P.y - cam.y, urgent = off > VIEW_H * 0.78 || off < VIEW_H * 0.34;
@@ -299,16 +309,17 @@ function moveCam(k) {
 
 /* ---------- one physics step ---------- */
 function update(dt) {
-  for (const o of [P, cam, ...shots, ...parts, ...foes, ...eb, ...flares, ...picks, ...friends, ...texts]) { o.px = o.x; o.py = o.y; }
+  for (const o of [P, cam, ...shots, ...parts, ...foes, ...eb, ...flares, ...picks, ...friends, ...texts, ...(W ? [W.fist, ...W.waves, ...W.stones] : [])]) { o.px = o.x; o.py = o.y; }
   now += dt; shake = Math.max(0, shake - dt * 1.7);
   if (hitStop > 0) { hitStop -= dt; return; }
   runT += dt;
-  movePlayer(dt); shootSparks(dt); moveShots(dt); moveFlares(dt); moveWorld(dt); if (P.warp <= 0) moveCam(dt);
+  movePlayer(dt); shootSparks(dt); moveShots(dt); moveFlares(dt); moveWorld(dt); moveBoss(dt); if (P.warp <= 0) moveCam(dt);
   for (const u of urns) u.hot -= dt;
   for (const p of parts) { p.l -= dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (!p.g) { p.vx *= 1 - 2.2 * dt; p.vy *= 1 - 2.2 * dt; } }
   parts = parts.filter(p => p.l > 0);
   if (banner && (banner.l -= dt) <= 0) banner = null;
-  if (P.x > L.exit * T + 24 && P.ground) clearStage();
+  if (L.exit !== null && P.x > L.exit * T + 24 && P.ground) clearStage();
+  if (W && W.st === 'gone' && (W.end -= dt) <= 0) clearStage();
 }
 
 /* ---------- drawing ---------- */
@@ -325,10 +336,11 @@ function getSlice(i) {
 const lightR = () => (92 + P.hp * 26) * (1 + 0.03 * Math.sin(now * 9) + 0.012 * Math.sin(now * 23));   // less wax, less light
 
 const FARW = 760, NEARW = 420, LAYH = 560;
+const sink = cy => cy * Math.min(0.5, 128 / (L.h * T - VIEW_H));   // how far the backdrop follows up and down
 function backdrop(cx, cy) {
   if (!layers) layers = [[piece(FARW, LAYH, c => Art.far(c, FARW, LAYH)), FARW, 0.3], [piece(NEARW, LAYH, c => Art.near(c, NEARW, LAYH)), NEARW, 0.6]];
   const k = px();
-  for (const [c, w, f] of layers) for (let x = -((cx * f) % w); x < VW; x += w) ctx.drawImage(c, Math.round(x * k) / k, -cy * 0.5, c.width / k, c.height / k);
+  for (const [c, w, f] of layers) for (let x = -((cx * f) % w); x < VW; x += w) ctx.drawImage(c, Math.round(x * k) / k, -sink(cy), c.width / k, c.height / k);
 }
 function darkness(cx, cy, hx, hy, a) {
   const w = Math.ceil(VW / 2), h = VIEW_H / 2; if (lc.width !== w || lc.height !== h) { lc.width = w; lc.height = h; }
@@ -341,7 +353,7 @@ function darkness(cx, cy, hx, hy, a) {
     lx.fillStyle = g; lx.fillRect(x - r, y - r, 2 * r, 2 * r);
   };
   // moonlight around the far windows
-  for (let i = Math.floor(cx * 0.3 / (FARW / 2)) - 1; i < (cx * 0.3 + VW) / (FARW / 2) + 1; i++) hole((i + 0.5) * FARW / 2 - cx * 0.3, 210 - cy * 0.5, 165, 0.2);
+  for (let i = Math.floor(cx * 0.3 / (FARW / 2)) - 1; i < (cx * 0.3 + VW) / (FARW / 2) + 1; i++) hole((i + 0.5) * FARW / 2 - cx * 0.3, 210 - sink(cy), 165, 0.2);
   if (P.warp <= 0) hole(hx - cx, hy - 30 - cy, lightR(), 1);
   for (const q of torches) hole(q.x - cx, q.y - 66 - cy, q.lit ? 215 + Math.sin(now * 7 + q.x) * 6 : 34, q.lit ? 0.95 : 0.6);
   for (const b of booms) hole(b.x - cx, b.y - cy, 330, b.l / 0.35);
@@ -352,7 +364,8 @@ function darkness(cx, cy, hx, hy, a) {
   for (const q of cages) hole(q.x - cx, q.y - 22 - cy, 66, 0.75);
   for (const f of friends) hole(f.x - cx, f.y - 20 - cy, 70, 0.8);
   for (const b of shots) hole(mix(b.px, b.x, a) - cx, mix(b.py, b.y, a) - cy, 62, 0.75);
-  hole(L.exit * T + 24 - cx, exitY() - 70 - cy, 190, 0.95);
+  if (W && W.st !== 'gone') { hole(W.x - 20 - cx, W.y - 130 - cy, 230, W.st === 'sleep' ? 0.3 : 0.8); if (W.st !== 'sleep') hole(W.fist.x - cx, W.fist.y - cy, 90, 0.75); for (const v of W.waves) hole(v.x - cx, v.y - 10 - cy, 80, 0.8); }
+  if (L.exit !== null) hole(L.exit * T + 24 - cx, exitY() - 70 - cy, 190, 0.95);
   ctx.drawImage(lc, 0, 0, VW, VIEW_H);
 }
 const exitY = () => { for (let y = 0; y < L.h; y++) if (L.at(L.exit, y) === 1) return y * T; return 0; };
@@ -367,7 +380,9 @@ function draw(a = 1) {
   ctx.save(); ctx.translate(-cx, -cy);
   const seen = (x, m = 60) => x > cx - m && x < cx + VW + m;
   for (let i = Math.floor(cx / (SL * T)); i <= Math.floor((cx + VW) / (SL * T)); i++) { const c = getSlice(i); ctx.drawImage(c, i * SL * T, 0, c.width / sliceK(), c.height / sliceK()); }
-  if (seen(L.exit * T)) Art.gate(ctx, L.exit * T + 24, exitY(), true, now);
+  if (L.exit !== null && seen(L.exit * T)) Art.gate(ctx, L.exit * T + 24, exitY(), true, now);
+  if (L.boss) Art.bars(ctx, L.boss.gate * T, 10 * T, L.shut ? (W.phase === 1 && W.st === 'wake' ? Math.min(1, 0.12 + W.t * 5) : 1) : 0.12);
+  if (W && W.st !== 'gone') Art.warden(ctx, W, mix(W.fist.px, W.fist.x, a), mix(W.fist.py, W.fist.y, a), now);
   for (const u of urns) if (u.hp > 0 && seen(u.x)) Art.urn(ctx, u.x + (u.hot > 0 ? rnd(-2, 2) : 0), u.y, u.seed, u.hot > 0);
   for (const q of torches) if (seen(q.x)) Art.torch(ctx, q.x, q.y, q.lit, now);
   for (const q of cages) if (seen(q.x)) Art.cage(ctx, q.x + (q.hot > 0 ? rnd(-2, 2) : 0), q.y, now, q.hot > 0);
@@ -393,6 +408,7 @@ function draw(a = 1) {
   ctx.textAlign = 'center'; ctx.font = '700 19px "Alegreya SC",Georgia,serif';
   if (state !== 'title') for (const [x, row, t, tt] of L.signs) if (seen(x * T, 260)) { ctx.fillStyle = 'rgba(0,0,0,.6)'; const s = Input.touchy ? tt : t; ctx.fillText(s, x * T + 1, row * T + 2); ctx.fillStyle = 'rgba(240,205,150,.82)'; ctx.fillText(s, x * T, row * T); }
   for (const e of foes) if (seen(e.x)) Art.foeSigns(ctx, e, mix(e.px, e.x, a), mix(e.py, e.y, a), e.clock);
+  if (W && W.st !== 'gone') Art.wardenSigns(ctx, W, WARDEN, now, a);
   for (const k of picks) Art.pickup(ctx, k.k, k.x, mix(k.py, k.y, a) - 18 + (k.rest ? Math.sin(now * 3 + k.x) * 3 : 0), now);
   for (const b of eb) Art.glowDot(ctx, mix(b.px, b.x, a), mix(b.py, b.y, a), b.r, '#c47dff', 'rgba(160,80,255,.35)');
   for (const b of booms) {
@@ -417,6 +433,7 @@ function hud() {
   const num = (t, x, c) => { ctx.textAlign = 'left'; ctx.font = '700 19px "Alegreya SC",Georgia,serif'; ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillText(t, x + 1.5, 31.5); ctx.fillStyle = c; ctx.fillText(t, x, 30); };
   Art.flareStick(ctx, 170, 26, 0.3); num(P.flares, 182, P.flares ? '#efe3d0' : '#ff6a4a');
   if (P.weapon) { Art.pickup(ctx, P.weapon, 226, 24, now, 0.8); num(P.ammo, 240, P.ammo <= 10 ? '#ff6a4a' : '#efe3d0'); }
+  if (bossUp()) Art.bossBar(ctx, W, WARDEN.hp, VW, VIEW_H);
   if (banner) {
     const k = lim(Math.min(banner.l / 0.5, (banner.ml - banner.l) / 0.25), 0, 1); ctx.globalAlpha = k; ctx.textAlign = 'center';
     ctx.font = '700 40px "Alegreya SC",Georgia,serif'; ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillText(banner.t, VW / 2 + 2, 118); ctx.fillStyle = '#ffb12e'; ctx.fillText(banner.t, VW / 2, 116);
@@ -433,9 +450,14 @@ function show(s, html) {
   state = s; document.body.classList.toggle('play', s === 'play'); ov.hidden = s === 'play'; Input.reset();
   if (html) { ov.innerHTML = html; ov.querySelector('.main').focus({ preventScroll: true }); } else if (document.activeElement) document.activeElement.blur();
 }
+/* TEST BUILDS: every stage can be picked from the title. Set to false before release (CLAUDE.md). */
+const ALL_STAGES = true;
+const stageName = i => LEVELS[i].boss ? 'The Warden' : 'Stage ' + (i + 1);
 function showTitle() {
   newGame(0); banner = null;
-  show('title', `<h1>Candle Crypt: Run</h1><p>The sun is dying. You are the last flame.</p><div class="row"><button class="main" data-a="start">Play</button>${soundBtn()}${fsBtn()}</div>${KEYS}<p class="small fortouch">Best held sideways.</p><p class="small">© 2026 Zengrove Games</p>`);
+  const at = lim(Save.get('stage') || 0, 0, LEVELS.length - 1), last = ALL_STAGES ? LEVELS.length - 1 : at;
+  const pick = last ? `<div class="row stages">${LEVELS.slice(0, last + 1).map((l, i) => `<button data-a="stage" data-i="${i}">${stageName(i)}</button>`).join('')}</div>` : '';
+  show('title', `<h1>Candle Crypt: Run</h1><p>The sun is dying. You are the last flame.</p><div class="row"><button class="main" data-a="stage" data-i="${at}">${at ? 'Continue · ' + stageName(at) : 'Play'}</button>${soundBtn()}${fsBtn()}</div>${pick}${KEYS}<p class="small fortouch">Best held sideways.</p><p class="small">© 2026 Zengrove Games</p>`);
 }
 function togglePause() {
   if (state === 'pause') show('play');
@@ -444,7 +466,11 @@ function togglePause() {
 function clearStage() {
   const bt = { ...Save.get('bestTimes') }, best = Math.min(bt[L.id] || 1e9, runT); bt[L.id] = best; Save.set('bestTimes', bt);
   snd(523, 0.5, 'triangle', 0.06, 784); snd(392, 0.7, 'triangle', 0.05, 587);
-  show('clear', `<h2>Stage clear</h2><p>${L.name}</p><p>Time ${time(runT)} · Best ${time(best)} </p><p>Candles freed ${L.cages.length - cages.length} of ${L.cages.length} · Foes ${L.foes.length - foes.length} of ${L.foes.length} · Flame lost ${score.deaths}</p><div class="row"><button class="main" data-a="start">Play again</button><button data-a="title">Title</button></div>`);
+  const next = stage + 1 < LEVELS.length, freed = L.cages.length - cages.length;
+  if (next) Save.set('stage', Math.max(Save.get('stage') || 0, stage + 1)); else Save.set('wins', (Save.get('wins') || 0) + 1);
+  const facts = `<p>Time ${time(runT)} · Best ${time(best)}</p><p>Candles freed ${freed} of ${L.cages.length}${L.foes.length ? ` · Foes ${L.foes.length - foes.length} of ${L.foes.length}` : ''} · Flame lost ${score.deaths}</p>`;
+  if (next) show('clear', `<h2>Stage clear</h2><p>${L.name}</p>${facts}<div class="row"><button class="main" data-a="next">${LEVELS[stage + 1].boss ? 'Face the Warden' : 'Next stage'}</button><button data-a="start">Play again</button><button data-a="title">Title</button></div>`);
+  else show('clear', `<h2>The crypt is quiet</h2><p>The Warden has fallen. Below his hall, the way down lies open, and your flame still burns.</p>${facts}<div class="row"><button class="main" data-a="title">Title</button><button data-a="start">Fight again</button></div>`);
 }
 async function goFull() {
   const el = document.documentElement;
@@ -453,7 +479,7 @@ async function goFull() {
 }
 ov.addEventListener('click', e => {
   const a = e.target.dataset && e.target.dataset.a; if (!a) return; Sound.init();
-  if (a === 'start') { newGame(0); show('play'); } else if (a === 'resume') togglePause(); else if (a === 'title') showTitle(); else if (a === 'full') goFull();
+  if (a === 'start') { newGame(stage); show('play'); } else if (a === 'next') { newGame(stage + 1, P); show('play'); } else if (a === 'stage') { newGame(+e.target.dataset.i); show('play'); } else if (a === 'resume') togglePause(); else if (a === 'title') showTitle(); else if (a === 'full') goFull();
   else if (a === 'sound') { Sound.setMuted(!Sound.muted); e.target.textContent = 'Sound: ' + (Sound.muted ? 'off' : 'on'); }
 });
 document.getElementById('pz').addEventListener('click', togglePause);
@@ -479,6 +505,6 @@ function advance(dt) {                             // dt: real seconds since the
 function frame(t) {
   requestAnimationFrame(frame);                    // first, so that one bad picture can never freeze the game
   const dt = last ? (t - last) / 1000 : 0; last = t; advance(dt);
-  Sound.music.set({ on: state === 'play', biome: 0, combat: foes.some(e => e.st !== 'idle'), danger: P ? lim((3 - P.hp) / 3, 0, 1) * 0.8 : 0 });
+  Sound.music.set({ on: state === 'play', biome: 0, combat: foes.some(e => e.st !== 'idle'), boss: !!bossUp(), danger: P ? lim((3 - P.hp) / 3, 0, 1) * 0.8 : 0 });
 }
 Save.load(); Sound.load(); resize(); addEventListener('resize', resize); showTitle(); requestAnimationFrame(frame);
