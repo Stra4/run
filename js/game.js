@@ -59,8 +59,9 @@ function loadLevel(def) {
   for (const [a, b, bot] of def.ceil) for (let x = a; x <= b; x++) for (let y = 0; y <= bot; y++) put(x, y, 1);
   for (const [x, y, w] of def.ledges) for (let i = 0; i < w; i++) put(x + i, y, 2);
   // 0 air, 1 stone, 2 plank. The two ends of the level are walls; above and below it is open.
-  const lv = { ...def, shut: false };
-  lv.at = (x, y) => x < 0 || x >= def.w || (lv.shut && x === def.boss.gate) ? 1 : y < 0 || y >= def.h ? 0 : g[y * def.w + x];
+  const lv = { ...def, shut: false, bars: [] };    // bars: columns closed by an ambush
+  lv.tile = (x, y) => x < 0 || x >= def.w ? 1 : y < 0 || y >= def.h ? 0 : g[y * def.w + x];   // the stone alone, for painting
+  lv.at = (x, y) => x < 0 || x >= def.w || (lv.shut && x === def.boss.gate) || lv.bars.includes(x) ? 1 : y < 0 || y >= def.h ? 0 : g[y * def.w + x];
   return lv;
 }
 let stage = 0;                                     // index in LEVELS; the last one is the boss hall
@@ -70,11 +71,11 @@ function newGame(i = 0, keep = null) {             // keep: the hero who comes f
   const x = (L.start[0] + 0.5) * T, y = L.start[1] * T;
   P = { x, y, px: x, py: y, vx: 0, vy: 0, face: 1, ax: 1, ay: 0, hp: FEEL.wax, maxHp: FEEL.wax, ground: true, crouch: 0,
     coy: 0, buf: 0, cut: false, drop: 0, cd: -1, tap: 0, recoil: 0, inv: 0, warp: 0, squash: 0, lean: 0, step: 0, safe: { x, y },
-    flares: FEEL.flares, flareCd: 0, weapon: null, ammo: 0, check: { x, y }, out: false, ouch: 0 };
+    flares: FEEL.flares, flareCd: 0, weapon: null, ammo: 0, check: { x, y }, out: false, ouch: 0, shove: 0 };
   if (keep) { P.flares = Math.max(FEEL.flares, keep.flares); P.weapon = keep.weapon; P.ammo = keep.ammo; }
   shots = []; parts = []; broken = 0; runT = 0; hitStop = 0; shake = 0;
   score = { foes: 0, deaths: 0 }; torches = L.torches.map(([c, r]) => ({ x: (c + 0.5) * T, y: r * T, lit: false }));
-  urns = []; foes = []; cages = []; picks = []; fill(-1);
+  ambushes = (L.ambush || []).map(a => ({ ...a, st: 'wait', k: 0 })); urns = []; foes = []; cages = []; picks = []; fill(-1);
   moveCam(1); cam.px = cam.x; cam.py = cam.y;
   banner = { t: L.name, d: L.world, l: 2.6, ml: 2.6 };
 }
@@ -87,6 +88,30 @@ function fill(x0) {
   picks = put(picks, L.relics.map(([k, c, r]) => ({ ...spot(c, r), k, vy: 0, rest: true, age: 1 })));
   foes = foes.filter(e => !(e.x0 > x0)).concat(L.foes.map((f, i) => { const e = makeFoe(f, i); e.x0 = e.x; e.open = e.k === 'spider' && !L.at(f[1], f[2] - 1); return e; }).filter(ahead));
   shots = []; eb = []; flares = []; booms = []; glows = []; friends = []; texts = []; hint = null; W = makeBoss();
+  L.bars = []; for (const a of ambushes) if (a.x0 * T > x0) a.st = 'wait';
+}
+
+/* ---------- ambushes: bars drop on both sides and stay until every wave is beaten ---------- */
+let ambushes = [];
+const OMEN = 0.9;                                  // s: smoke and eyes show where each foe will stand before it is there
+function nextWave(a) {
+  a.t = 0; a.out = false; a.coming = a.waves[a.n].map((f, i) => { const e = makeFoe(f, i); e.x0 = e.x; e.trap = a; e.cool = 0.4; e.open = e.k === 'spider' && !L.at(f[1], f[2] - 1); return e; });
+}
+function moveAmbush(dt) {
+  for (const a of ambushes) {
+    a.k = lim(a.k + (a.st === 'on' ? 6 : -3) * dt, 0, 1); if (P.warp > 0) continue;
+    if (a.st === 'wait' && P.x > (a.x0 + 2) * T && P.x < (a.x1 - 1) * T) {
+      a.st = 'on'; a.n = 0; L.bars = [a.x0, a.x1]; nextWave(a); kick(0.5); snd(70, 0.7, 'sawtooth', 0.08, 40); Sound.hiss(0.3, 0.14, 500); say(P.x, P.y - 72, 'Ambush!', '#ff8a6a');
+      for (const x of L.bars) dust((x + 0.5) * T, a.y * T, 8);
+    } else if (a.st === 'on') {
+      a.t += dt;
+      if (!a.out) { for (const e of a.coming) if (Math.random() < dt * 26) part(e.x + rnd(-14, 14), e.y + rnd(-12, 12), 0, rnd(-50, -15), rnd(0.3, 0.7), '#6a5a72', rnd(3, 6)); if (a.t >= OMEN) { a.out = true; foes.push(...a.coming); for (const e of a.coming) puff(e.x, e.y, '#8a7a92', 12); a.coming = []; snd(180, 0.2, 'square', 0.04, 90); } }
+      else if (!foes.some(e => e.trap === a)) {
+        if (++a.n < a.waves.length) nextWave(a);
+        else { a.st = 'done'; L.bars = []; snd(392, 0.3, 'triangle', 0.05, 523); snd(120, 0.6, 'sawtooth', 0.04, 240); if (a.gift) drop(a.gift, (a.x0 + a.x1 + 1) / 2 * T, a.y * T - 60); }
+      }
+    }
+  }
 }
 
 /* ---------- effects ---------- */
@@ -139,6 +164,7 @@ function movePlayer(dt) {
   // run
   const want = ix * FEEL.run, rate = ix && Math.sign(P.vx) !== -ix ? (P.ground ? FEEL.accel : FEEL.airAccel) : (P.ground ? FEEL.brake : ix ? FEEL.airAccel * 1.4 : FEEL.airBrake);
   P.vx += lim(want - P.vx, -rate * dt, rate * dt);
+  if (P.shove > 0) { P.shove -= dt; P.vx = -560; }    // the heat of the Warden throws him back
 
   // jump
   P.coy = P.ground ? FEEL.coyote : P.coy - dt; P.buf -= dt; P.drop -= dt;
@@ -264,7 +290,7 @@ function blast(f, y) {
   for (const e of foes) if (near(e)) hitFoe(e, FEEL.flareDamage, o); for (const u of urns) if (u.hp > 0 && near(u, 15)) { u.hp = 1; hitUrn(u, o); } for (const q of cages) if (near(q, 22)) hitCage(q, 9, o);
   for (const b of eb) if (near(b)) b.l = 0;
   if (bossUp()) {
-    const p = bossPart(f.x, y, 46); if (p) hitBoss(p === 'soft' ? WARDEN.flare : WARDEN.flareSkin, 'soft', { x: f.x, y });
+    const p = bossPart(f.x, y, 46); if (p) { const full = p === 'soft' && W.scorch <= 0; if (full) W.scorch = WARDEN.scorch; hitBoss(full ? WARDEN.flare : WARDEN.flareSkin, full ? 'soft' : 'skin', { x: f.x, y }); }
     for (const q of W.stones) if (q.t >= WARDEN.stoneWarn && near(q)) q.hp = 0;
   }
   for (let i = 0; i < 26; i++) { const a = rnd(0, 6.28), s = rnd(120, 420); part(f.x, y, Math.cos(a) * s, Math.sin(a) * s, rnd(0.3, 0.65), ['#fff2c0', '#ffcf5a', '#ff8a3e'][i % 3], rnd(2, 4)); }
@@ -327,7 +353,7 @@ function update(dt) {
   now += dt; shake = Math.max(0, shake - dt * 1.7);
   if (hitStop > 0) { hitStop -= dt; return; }
   runT += dt;
-  movePlayer(dt); shootSparks(dt); moveShots(dt); moveFlares(dt); moveWorld(dt); moveBoss(dt); if (P.warp <= 0) moveCam(dt);
+  movePlayer(dt); shootSparks(dt); moveShots(dt); moveFlares(dt); moveWorld(dt); moveAmbush(dt); moveBoss(dt); if (P.warp <= 0) moveCam(dt);
   for (const u of urns) u.hot -= dt;
   for (const v of vigils) if (v.k || Math.abs(P.x - v.x) < 100) v.k = Math.min(1, v.k + dt * 1.4);     // old candles wake as he passes
   for (const p of parts) { p.l -= dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (!p.g) { p.vx *= 1 - 2.2 * dt; p.vy *= 1 - 2.2 * dt; } }
@@ -383,6 +409,7 @@ function darkness(cx, cy, hx, hy, a) {
   };
   // where the far wall lets some light in
   for (const [x, y, r, q] of place.lights) for (let i = Math.floor(cx * 0.3 / place.farW) - 1; i * place.farW < cx * 0.3 + VW + r; i++) hole(i * place.farW + x - cx * 0.3, y - sink(cy), r, q);
+  for (const a of ambushes) if (a.k > 0) for (const x of [a.x0, a.x1]) hole((x + 0.5) * T - cx, a.y * T - 110 - cy, 170, 0.6 * a.k);
   for (const v of vigils) if (v.k) hole(v.x - cx, v.y - 22 - cy, 80 + Math.sin(now * 8 + v.x) * 2, 0.6 * v.k);
   if (L.boss) hole(L.boss.x * T - cx, 10 * T - 20 - cy, 210 + opened() * 260, 0.45 + opened() * 0.5);
   if (P.warp <= 0) hole(hx - cx, hy - 30 - cy, lightR(), 1);
@@ -422,6 +449,7 @@ function draw(a = 1) {
   for (let i = Math.floor(cx / (SL * T)); i <= Math.floor((cx + VW) / (SL * T)); i++) { const c = getSlice(i); ctx.drawImage(c, i * SL * T, 0, c.width / sliceK(), c.height / sliceK()); }
   if (L.exit !== null && seen(L.exit * T)) Art.gate(ctx, L.exit * T + 24, exitY(), true, now);
   if (L.boss) Art.bars(ctx, L.boss.gate * T, 10 * T, L.shut ? (W.phase === 1 && W.st === 'wake' ? Math.min(1, 0.12 + W.t * 5) : 1) : 0.12);
+  for (const a of ambushes) if (a.k > 0) for (const x of [a.x0, a.x1]) if (seen(x * T)) Art.bars(ctx, x * T, a.y * T, a.k, 380);
   if (W && W.st !== 'gone') Art.warden(ctx, W, mix(W.fist.px, W.fist.x, a), mix(W.fist.py, W.fist.y, a), now);
   for (const v of vigils) if (seen(v.x)) Art.vigil(ctx, v.x, v.y, v.k, now);
   for (const u of urns) if (u.hp > 0 && seen(u.x)) Art.urn(ctx, u.x + (u.hot > 0 ? rnd(-2, 2) : 0), u.y, u.seed, u.hot > 0);
@@ -446,8 +474,13 @@ function draw(a = 1) {
     const v = L.at(tx, ty); if (!v || L.at(tx, ty - 1) === 1) continue;
     ctx.fillStyle = v === 1 ? 'rgba(190,165,215,.2)' : 'rgba(215,160,100,.24)'; ctx.fillRect(tx * T, ty * T, T, 2);
   }
+  if (Art.pal.edge) {                              // the sides of solid walls: never mistaken for the bricks far behind
+    ctx.fillStyle = Art.pal.edge; const x0 = Math.floor(cx / T), y0 = Math.floor(cy / T);
+    for (let ty = y0; ty <= y0 + VIEW_H / T + 1; ty++) for (let tx = x0; tx <= x0 + VW / T + 1; tx++) if (L.tile(tx, ty) === 1) { if (L.tile(tx - 1, ty) !== 1) ctx.fillRect(tx * T, ty * T, 3, T); if (L.tile(tx + 1, ty) !== 1) ctx.fillRect(tx * T + T - 3, ty * T, 3, T); if (L.tile(tx, ty + 1) !== 1 && ty < L.h - 1) ctx.fillRect(tx * T, ty * T + T - 3, T, 3); }
+  }
   for (const e of foes) if (seen(e.x)) Art.foeDark(ctx, e, mix(e.px, e.x, a), mix(e.py, e.y, a), e.clock);
   for (const e of foes) if (seen(e.x)) Art.foeSigns(ctx, e, mix(e.px, e.x, a), mix(e.py, e.y, a), e.clock);
+  for (const q of ambushes) if (q.st === 'on' && !q.out) for (const e of q.coming) Art.omen(ctx, e, q.t / OMEN, now);
   if (W && W.st !== 'gone') Art.wardenSigns(ctx, W, WARDEN, now, a);
   for (const k of picks) Art.pickup(ctx, k.k, k.x, mix(k.py, k.y, a) - 18 + (k.rest ? Math.sin(now * 3 + k.x) * 3 : 0), now);
   for (const b of eb) Art.glowDot(ctx, mix(b.px, b.x, a), mix(b.py, b.y, a), b.r, '#c47dff', 'rgba(160,80,255,.35)');
@@ -510,7 +543,7 @@ function clearStage() {
   snd(523, 0.5, 'triangle', 0.06, 784); snd(392, 0.7, 'triangle', 0.05, 587);
   const next = stage + 1 < LEVELS.length, freed = L.cages.length - cages.length;
   if (next) Save.set('stage', Math.max(Save.get('stage') || 0, stage + 1)); else Save.set('wins', (Save.get('wins') || 0) + 1);
-  const facts = `<p>Time ${time(runT)} · Best ${time(best)}</p><p>Candles freed ${freed} of ${L.cages.length}${L.foes.length ? ` · Foes ${L.foes.length - foes.length} of ${L.foes.length}` : ''} · Flame lost ${score.deaths}</p>`;
+  const met = L.foes.length + (L.ambush || []).reduce((n, a) => n + a.waves.flat().length, 0), facts = `<p>Time ${time(runT)} · Best ${time(best)}</p><p>Candles freed ${freed} of ${L.cages.length}${met ? ` · Foes ${met - foes.length} of ${met}` : ''} · Flame lost ${score.deaths}</p>`;
   if (next) show('clear', `<h2>Stage clear</h2><p>${L.name}</p>${facts}<div class="row"><button class="main" data-a="next">${LEVELS[stage + 1].boss ? 'Face the Warden' : 'Next stage'}</button><button data-a="start">Play again</button><button data-a="title">Title</button></div>`);
   else show('clear', `<h2>The crypt is quiet</h2><p>The Warden has fallen. Below his hall, the way down lies open, and your flame still burns.</p>${facts}<div class="row"><button class="main" data-a="title">Title</button><button data-a="start">Fight again</button></div>`);
 }

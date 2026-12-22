@@ -76,6 +76,7 @@ function moveFoe(e, dt) {
   const F = FOE[e.k], calm = P.warp > 0;                                          // nobody attacks a flame that is out
   if (calm && e.st === 'idle') e.cool = Math.max(e.cool, 0.8);
   ACT[e.k](e, F, dt, P.x - e.x, P.y - 20 - e.y);
+  if (e.trap) e.x = lim(e.x, (e.trap.x0 + 1) * T + e.r, e.trap.x1 * T - e.r);      // an ambush stays between its bars
   if (e.k !== 'charger') e.face = P.x < e.x ? -1 : 1;
   if (touches(e.x, e.y, e.r * 0.78)) hurt(1, e.x);
 }

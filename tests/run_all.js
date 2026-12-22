@@ -58,41 +58,71 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
         // like a careful beginner: stop and shoot what is ahead, aim up at what flies, jump over a running beetle
         const ahead = foes.filter(e => near(e, 0, 230)), high = foes.some(e => e.y < P.y - 70 && Math.abs(Math.abs(e.x - P.x) - (P.y - 20 - e.y)) < 40 && e.x > P.x);
         if (ahead.length && P.ground && !climbing()) { dir = 0; jump = ahead.some(e => e.st === 'charge' && e.x - P.x < 95); if (P.face < 0) dir = 1; }
-        set('ArrowUp', high && !ahead.length);
+        let up = high && !ahead.length; const amb = ambushes.find(a => a.st === 'on');
+        if (amb) {                                 // locked in: go for the nearest one, from below if it is high up
+          jump = false; const e = foes.filter(e => e.trap === amb).sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x))[0]; dir = 0; up = false;
+          if (e) { const dx = e.x - P.x, dy = P.y - 20 - e.y; if (dy < 42) dir = Math.abs(dx) > 230 || Math.sign(dx) !== P.face ? Math.sign(dx) : 0; else { up = Math.abs(dx) < 26; dir = Math.abs(dx) < 14 ? 0 : Math.sign(dx); } }
+          jump = foes.some(e => e.st === 'charge' && Math.abs(e.x - P.x) < 95 && Math.sign(e.x - P.x) !== e.face && Math.abs(e.y - P.y) < 60);
+        }
+        set('ArrowUp', up);
         set('ArrowRight', dir > 0); set('ArrowLeft', dir < 0); set('KeyJ', true);
         if (P.ground) { set('Space', false); if (jump) set('Space', true); } else if (P.vy > 0) set('Space', false);
         advance(1 / 60); if (P.hp < hp) { (P.y > L.h * T ? falls : hits).push(c.toFixed(0)); } hp = P.hp;
       }
-      return { state, t, runT, falls, hits, deaths: score.deaths, foes: foes.length, lit: torches.filter(q => q.lit).length, at: P.x / T, broken };
+      return { state, t, runT, falls, hits, deaths: score.deaths, foes: foes.length, lit: torches.filter(q => q.lit).length, traps: ambushes.filter(a => a.st === 'done').length + '/' + ambushes.length, at: P.x / T, broken };
     }, climbs);
     ok(r.state === 'clear', name + ': a bot reaches the gate', `${r.runT.toFixed(0)} s, column ${r.at.toFixed(0)}`);
     ok(!r.falls.length, name + ': the bot never falls', r.falls.join(' '));
-    ok(r.deaths <= most, name + `: fair, a simple bot loses its flame ${most} times at most`, `${r.deaths} times, hit at columns ${r.hits.join(' ')}, foes left ${r.foes}, torches ${r.lit}`);
+    ok(r.deaths <= most, name + `: fair, a simple bot loses its flame ${most} times at most`, `${r.deaths} times, hit at columns ${r.hits.join(' ')}, foes left ${r.foes}, torches ${r.lit}, ambushes ${r.traps}`);
     await p.context().close();
   });
-  jobs.push(async () => { // the Warden: a bot that heeds the warnings wins, one that ignores them is hit by all three attacks
-    const p = await open(); await p.click('[data-i="3"]');
+  // the Warden: whoever heeds the warnings wins in 60 to 95 seconds, whoever plays blind loses, whatever they carry
+  for (const style of ['near', 'plank']) jobs.push(async () => {
+    const p = await open(); await p.addScriptTag({ path: path.join(__dirname, 'bots.js') });
+    const r = await p.evaluate(style => [[null, 0.15], [null, 0.35], ['triple', 0.35], ['pierce', 0.35]].map(([w, react]) => { newGame(3); show('play'); return fight(style, w, react); }), style);
+    ok(r.every(q => q.won && q.two && !q.deaths && q.hits.length <= 3), `the Warden falls to one who dodges (${style})`, r.map(q => `${q.sec} s, hit ${q.hits.length}`).join(' | ')); ok(r.every(q => q.sec >= 60 && q.sec <= 95), `the fight lasts 60 to 95 s (${style})`);
+    await p.context().close();
+  });
+  for (const w of [null, 'triple', 'pierce']) jobs.push(async () => {
+    const p = await open(); await p.addScriptTag({ path: path.join(__dirname, 'bots.js') });
+    const r = await p.evaluate(w => { const o = []; for (const up of [0, 1]) for (const fl of [0, 1]) for (const e of [0, 0.5, 0.7, 0.9, 1.2, 1.6]) { newGame(3); show('play'); o.push({ ...blind(w, up, fl, e), up, fl, e }); } return o; }, w);
+    ok(r.every(q => !q.won), `blind play never beats the Warden (${w || 'sparks'})`, `${r.filter(q => q.won).length} of ${r.length} won, he had ${Math.min(...r.map(q => q.left)).toFixed(0)} left at best`); await p.context().close();
+  });
+  jobs.push(async () => { // his attacks one by one
+    const p = await open(); await play(p);
     const r = await p.evaluate(() => {
-      const K = {}, set = (c, v) => { if (!!K[c] !== v) { K[c] = v; key(c, v); } }, o = { hits: [] }; P.x = 18 * T; let hp = P.hp, t = 0; const h0 = [];
-      while (state === 'play' && t < 260) {
-        t += 1 / 60; let dir = 1, up = true, jump = false; const c = W.waves.find(v => (P.x - v.x) * v.d > 0 && Math.abs(P.x - v.x) < 75);
-        if (!L.shut) { dir = 1; up = false; }
-        else if (W.st === 'slam' || W.st === 'fall') { up = false; dir = P.x - W.left < 90 ? 1 : W.t < 0.35 ? 0 : -1; if (W.tx - W.left < 100) dir = 1; }
-        else if (W.stones.length) { up = false; let best = P.x, bd = 1e9; for (let x = W.left + 20; x < W.x - 125; x += 8) if (W.stones.every(s => Math.abs(s.x - x) > 48) && Math.abs(x - P.x) < bd) { bd = Math.abs(x - P.x); best = x; } dir = Math.abs(best - P.x) < 9 ? 0 : Math.sign(best - P.x); }
-        else if (W.st === 'stuck') { up = false; dir = P.x > W.fist.x ? -1 : W.fist.x - P.x > 330 ? 1 : P.face > 0 ? 0 : 1; }
-        if (c) jump = true;
-        set('ArrowRight', dir > 0); set('ArrowLeft', dir < 0); set('ArrowUp', up); set('KeyJ', true); if (P.ground) { set('Space', false); if (jump) set('Space', true); } else if (P.vy > 0) set('Space', false);
-        if (L.shut && !o.t0) o.t0 = t; advance(1 / 60); if (P.hp < hp) o.hits.push(W.phase + W.st); hp = P.hp; if (W.phase === 2) o.two = true;
-      }
-      for (const k in K) set(k, false); o.state = state; o.sec = t - o.t0; o.deaths = score.deaths; o.title = ov.querySelector('h2') && ov.querySelector('h2').textContent;
-      // standing still: hurt by each attack, but never without a warning
-      o.each = {}; for (const a of ['slam', 'quake', 'stones']) { newGame(3); show('play'); cages = []; P.x = 21.5 * T; L.shut = true; W.st = 'rest'; W.t = 0; W.n = WARDEN[1].order.indexOf(a); let warned = 0, hit = null; for (let i = 0; i < 400 && hit === null; i++) { advance(1 / 60); if (W.st !== 'rest') warned += 1 / 60; if (P.hp < 6) hit = warned; } o.each[a] = hit; }
-      newGame(3); show('play'); P.x = 6.5 * T; run(0.1); P.x = 18 * T; run(0.1); o.shut = L.shut; P.inv = 0; P.hp = 1; hurt(1, P.x + 5); run(2); o.back = P.x / T; o.open = !L.shut && W.hp === WARDEN.hp && W.st === 'sleep';
+      const o = { each: {} };
+      // standing still: hurt by each attack, but never without a warning. Both phases, and the heat for who stands close
+      for (const ph of [1, 2]) for (const a of ['slam', 'quake', 'stones', 'heat']) { newGame(3); show('play'); cages = []; P.x = (a === 'heat' ? 29 : 21.5) * T; L.shut = true; W.phase = ph; W.st = 'rest'; W.t = 0; W.then = []; W.n = a === 'heat' ? 0 : WARDEN[ph].order.findIndex(q => q[0] === a); if (a === 'heat') W.near = 9; let warned = 0, hit = null; for (let i = 0; i < 500 && hit === null; i++) { advance(1 / 60); if (W.st !== 'rest') warned += 1 / 60; if (P.hp < 6) hit = +warned.toFixed(2); } o.each[a + ph] = hit; }
+      const x0 = P.x; run(0.5); o.thrown = x0 - P.x; o.ground = P.ground;
+      newGame(3); show('play'); P.x = 29 * T; L.shut = true; W.st = 'rest'; W.near = 9; run(0.6); o.heat = W.st; key('ArrowLeft'); run(0.8); key('ArrowLeft', false); o.away = P.hp;
+      // the lids: shut while he prepares, open after the blow
+      newGame(3); show('play'); P.x = 20 * T; L.shut = true; W.st = 'rest'; W.t = 0; W.lid = 1; run(0.4); const hx = W.x - 14, hy = W.y - 122; o.open = bossPart(hx, hy, 4); W.t = 9; run(0.5); o.shutLid = W.st + bossPart(hx, hy, 4);
+      for (const q of [1, 2]) o['s' + q] = WARDEN[q].order.map(x => x.join('+')).join(' ');
+      newGame(3); show('play'); P.x = 6.5 * T; run(0.1); P.x = 18 * T; run(0.1); o.shut = L.shut; P.inv = 0; P.hp = 1; hurt(1, P.x + 5); run(2); o.back = P.x / T; o.again = !L.shut && W.hp === WARDEN.hp && W.st === 'sleep';
       return o;
     });
-    ok(r.state === 'clear' && r.two && r.deaths <= 1, 'the Warden can be beaten by heeding the warnings', `${r.sec.toFixed(0)} s, flame lost ${r.deaths}, hit during ${r.hits.join(' ')}, "${r.title}"`);
     ok(Object.values(r.each).every(v => v >= 0.9), 'each attack hits who stands still, after 0.9 s of warning or more', JSON.stringify(r.each));
-    ok(r.shut && Math.abs(r.back - 6.5) < 0.2 && r.open, 'the gate shuts; after a defeat you are at the torch and he sleeps again', JSON.stringify([r.shut, r.back, r.open]));
+    ok(r.thrown > 120 && r.ground && r.heat === 'heat' && r.away === 6, 'the heat throws back who clings to him, and misses who walks away', JSON.stringify([r.thrown, r.away])); ok(r.open === 'soft' && r.shutLid === 'slamskin', 'the heart is open after a blow and closed before one', JSON.stringify([r.open, r.shutLid]));
+    ok(r.shut && Math.abs(r.back - 6.5) < 0.2 && r.again, 'the gate shuts; after a defeat you are at the torch and he sleeps again', JSON.stringify([r.shut, r.back, r.again]));
+    await p.context().close();
+  });
+  jobs.push(async () => { // ambushes
+    const p = await open(); await play(p);
+    const r = await p.evaluate(() => {
+      const o = { bad: [], n: LEVELS.map(l => (l.ambush || []).length) }; newGame(2); show('play');
+      for (const a of L.ambush) {
+        for (let x = a.x0; x <= a.x1; x++) if (L.at(x, a.y) !== 1 || L.at(x, a.y - 1) === 1) o.bad.push('floor ' + x);
+        if (!L.torches.some(q => q[0] < a.x0 && a.x0 - q[0] < 6)) o.bad.push('torch ' + a.x0); for (const [k, x] of a.waves.flat()) if (x <= a.x0 || x >= a.x1) o.bad.push(k + x); for (const [k, x] of a.waves[0]) if (k !== 'bat' && Math.abs(x - a.x0 - 2) < 2.5) o.bad.push('close ' + k + x);
+        if (new Set(a.waves.flat().map(f => f[0])).size < 3) o.bad.push('kinds');
+      }
+      const a = ambushes[0]; foes = []; P.x = (a.x0 - 1.5) * T; P.y = a.y * T; run(0.2); o.lit = torches.some(q => q.lit); P.x = (a.x0 + 2.2) * T; P.inv = 9; run(0.1); o.on = a.st; o.omen = foes.length; run(0.7); o.still = foes.length; run(0.3); o.out = foes.length;
+      key('ArrowLeft'); P.inv = 9; run(1); key('ArrowLeft', false); o.held = P.x / T > a.x0 + 1; foes = foes.filter(e => e.k !== 'bat'); P.inv = 0; P.hp = 1; hurt(1, P.x + 5); run(2); o.reset = a.st === 'wait' && !L.bars.length && !foes.some(e => e.trap) && P.x / T < a.x0;
+      P.x = (a.x0 + 2.2) * T; run(1.1); for (const e of foes) e.hp = 0; run(0.1); o.done = a.st; o.free = !L.bars.length; o.gift = picks.some(k => k.k === 'wax');
+      const over = LEVELS.slice(1).flatMap(d => { const l = loadLevel(d); return d.foes.filter(f => f[0] === 'bat').filter(f => { for (let y = f[2]; y < l.h; y++) if (l.at(f[1], y)) return false; return true; }).map(f => d.id + f[1]); }); o.over = over; return o;
+    });
+    ok(!r.bad.length && r.n.join() === '0,0,3,0', 'ambushes: stage 3 only, flat floor, a torch before, three kinds of foe', r.bad.join(' ')); ok(r.on === 'on' && r.omen === 0 && r.still === 0 && r.out === 3, 'an ambush shows its foes 0.9 s before they stand there', JSON.stringify([r.omen, r.still, r.out]));
+    ok(r.held && r.lit && r.reset && r.done === 'done' && r.free && r.gift, 'the bars hold, open when all are beaten, and start again after a defeat', JSON.stringify(r)); ok(!r.over.length, 'no bats over pits', r.over.join(' '));
     await p.context().close();
   });
   for (const [n, o] of [['desktop', {}], ['phone', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }], ['iPhone SE', { viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true }], ['upright phone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]]) jobs.push(async () => { // advice: whole, never on the title, the hero or under the thumbs

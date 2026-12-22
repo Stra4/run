@@ -21,6 +21,7 @@ js/foes.js          the enemies: behaviour and numbers (FOE)
 js/boss.js          The Warden: attacks and numbers (WARDEN)
 js/game.js          physics, weapons, torches, sparks, camera, screens; all feel numbers are in FEEL at the top
 tests/run_all.js    automated tests (not part of the game)
+tests/bots.js       careful and blind players for the fight with the Warden
 ```
 
 ## Stages

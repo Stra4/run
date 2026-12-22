@@ -77,10 +77,13 @@
   }
   const capital = (c, x, p) => { c.fillStyle = hsl(21); c.fillRect(x - 4, 240, p + 8, 10); c.fillRect(x, 250, p, 10); };
 
+  // the far wall steps back into the dark, so that the solid stone in front of it reads at once
+  const fade = (c, W, H, k) => { c.globalCompositeOperation = 'source-atop'; c.fillStyle = `rgba(${pal.dark},${k})`; c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'source-over'; };
+
   const PLACES = window.Places = {
     /* 1. the roof has fallen in; the dying sun looks through the cracks */
     chapel: {
-      pal: { wall: [318, 13, 14], rock: [312, 9, 33], bg: '#160c14', dark: '7,3,9', night: 0.945, wax: 0.3 }, farW: 1152, nearW: 832,
+      pal: { wall: [318, 13, 14], rock: [312, 9, 33], bg: '#160c14', dark: '7,3,9', night: 0.945, wax: 0.3, lift: 6, edge: 'rgba(214,176,200,.3)' }, farW: 1152, nearW: 832,
       lights: [[330, 190, 190, 0.42], [500, 170, 170, 0.36], [905, 240, 125, 0.4]],
       sky(c, W, H) {
         const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#2b1526'); g.addColorStop(0.35, '#6b2a2c'); g.addColorStop(0.62, '#98452c'); g.addColorStop(1, '#3a1820'); c.fillStyle = g; c.fillRect(0, 0, W, H);
@@ -94,6 +97,7 @@
         const cut = (f, y0, y1, grow) => { for (let y = y0; y < y1; y += 16) { const [a, b] = f(y), j = Math.floor(hash(y, 3) * 3) * 16, k = Math.floor(hash(y, 4) * 3) * 16; c.fillRect(Math.round(a / 16) * 16 + j - grow, y - grow, Math.max(0, Math.round((b - a) / 16) * 16 - j - k) + 2 * grow, 16 + 2 * grow); } };
         const roof = y => [176 + Math.max(0, y - 90) * 0.72, 650 - Math.max(0, y - 40) * 0.95], crack = y => [872 + Math.sin(y / 30) * 20 + Math.max(0, y - 230) * 0.3, 952 + Math.sin(y / 30) * 20 - Math.max(0, y - 230) * 0.4];
         for (const [f, a, b] of [[roof, 0, 304], [crack, 96, 352]]) { c.fillStyle = '#0d070d'; cut(f, a, b, 7); c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; cut(f, a, b, 0); c.globalCompositeOperation = 'source-over'; }
+        fade(c, W, H, 0.42);
         // what is left of the roof
         c.save(); c.fillStyle = '#25150f'; for (const [x, y, w, a] of [[150, 120, 330, -0.24], [400, 60, 280, 0.5]]) { c.save(); c.translate(x, y); c.rotate(a); c.fillRect(0, 0, w, 15); c.fillStyle = '#3b2519'; c.fillRect(0, 0, w, 4); c.fillStyle = '#25150f'; c.restore(); } c.restore();
         for (let i = 0; i < 7; i++) root(c, 220 + i * 62, i % 2 ? 60 : 100, 80 + hash(i, 9) * 110, 5, i, '#2c1a18'); for (let i = 0; i < 3; i++) root(c, 880 + i * 26, 96, 60 + i * 30, 4, i + 20, '#2c1a18');
@@ -105,7 +109,7 @@
         // the second arch has come down
         pillar(c, h, p, H, 200); poly(c, [[h, 201], [h, 150], [h + 15, 172], [h + 24, 158], [h + 38, 186], [h + 58, 178], [h + 58, 201]], hsl(16)); capital(c, h, p);
         poly(c, [[W - 74, 0], [W, 0], [W, 176], [W - 18, 150], [W - 26, 104], [W - 52, 84], [W - 50, 44]], hsl(12));
-        root(c, W - 40, 60, 130, 6, 3, '#38241f'); root(c, h - 30, 90, 90, 5, 8, '#38241f');
+        root(c, W - 40, 60, 130, 6, 3, '#38241f'); root(c, h - 30, 90, 90, 5, 8, '#38241f'); fade(c, W, H, 0.42);
       },
       moving(c, now, cx, VW, H) {                   // ash
         c.fillStyle = '#b9a39c'; for (let i = 0; i < 34; i++) { const v = 16 + hash(i, 1) * 20, s = 1.4 + hash(i, 2) * 2, d = 0.35 + hash(i, 3) * 0.4; let x = (hash(i, 4) * VW + Math.sin(now * 0.7 + i) * 16 - cx * d) % VW; if (x < 0) x += VW; c.globalAlpha = 0.35 + d * 0.6; c.fillRect(x, (hash(i, 5) * H + now * v) % H, s, s); } c.globalAlpha = 1;
@@ -114,7 +118,7 @@
 
     /* 2. no sky any more: a cold well with no floor, and what they hung in it */
     galleries: {
-      pal: { wall: [226, 17, 14], rock: [224, 12, 33], bg: '#0b0e18', dark: '3,4,11', night: 0.945, wax: 0.2 }, farW: 1152, nearW: 832,
+      pal: { wall: [226, 17, 14], rock: [224, 12, 33], bg: '#0b0e18', dark: '3,4,11', night: 0.945, wax: 0.2, lift: 0, edge: '' }, farW: 1152, nearW: 832,
       lights: [[262, 130, 120, 0.32], [320, 250, 130, 0.3], [380, 370, 130, 0.22], [812, 130, 110, 0.28], [858, 250, 120, 0.26], [904, 370, 120, 0.18]],
       far(c, W, H) {
         const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1d2640'); g.addColorStop(0.5, '#111728'); g.addColorStop(1, '#04050b'); c.fillStyle = g; c.fillRect(0, 0, W, H);
@@ -140,7 +144,7 @@
           c.strokeStyle = '#3d4760'; c.lineWidth = 2.6; c.setLineDash([7, 3]); c.beginPath(); c.moveTo(0, 0); c.lineTo(0, len); c.stroke(); c.setLineDash([]); c.translate(0, len); c.scale(big, big);
           if (hash(i, 15) < 0.55) {
             c.fillStyle = 'rgba(5,7,14,.55)'; c.fillRect(-19, 12, 38, 54); c.fillStyle = '#465069'; c.beginPath(); c.moveTo(-22, 14); c.quadraticCurveTo(0, -12, 22, 14); c.fill(); c.fillRect(-22, 12, 44, 4); c.fillRect(-22, 64, 44, 5); for (let k = -2; k <= 2; k++) c.fillRect(k * 10 - 1.3, 14, 2.6, 52);
-            if (hash(i, 16) < 0.5) skull(c, -5, 64, 0.9, '#6d7488');
+            // always empty: only a caged candle is worth a look
           } else {
             c.strokeStyle = '#3d4760'; c.lineWidth = 2; c.beginPath(); c.moveTo(-15, 20); c.lineTo(0, 0); c.lineTo(15, 20); c.stroke();
             const p = (k, f) => poly(c, [[-11 * k, 96 - 6 * (1 - k)], [-19 * k, 36], [-10 * k, 18 + 14 * (1 - k)], [10 * k, 18 + 14 * (1 - k)], [19 * k, 36], [11 * k, 96 - 6 * (1 - k)]], f); p(1, '#242838'); p(0.78, '#3a3f54'); c.fillStyle = '#59617a'; c.fillRect(-1.6, 34, 3.2, 30); c.fillRect(-7, 42, 14, 3.2);
@@ -152,7 +156,7 @@
 
     /* 3. the dead, and every candle that was ever lit for them */
     catacomb: {
-      pal: { wall: [28, 17, 13], rock: [32, 13, 31], bg: '#130d09', dark: '7,4,3', night: 0.945, wax: 0.85 }, farW: 1152, nearW: 832,
+      pal: { wall: [28, 17, 13], rock: [32, 13, 31], bg: '#130d09', dark: '7,4,3', night: 0.945, wax: 0.85, lift: 7, edge: 'rgba(224,198,150,.3)' }, farW: 1152, nearW: 832,
       lights: [[200, 230, 190, 0.2], [580, 200, 190, 0.2], [960, 260, 190, 0.2]],
       far(c, W, H) {
         c.fillStyle = pal.bg; c.fillRect(0, 0, W, H); bricks(c, 0, 0, W, H, -3);
@@ -167,19 +171,20 @@
           for (let q = 0; q < 2; q++) snuffed(c, x + w + 9 + q * 8, y, 7 + hash(i, r, q) * 9, 5, 1);
           c.fillStyle = '#85775f'; for (let q = 0; q < 6; q++) { const d = 5 + hash(i * 7 + q, r, 4) * 26; rr(c, x - 2 + q * 13, y, 5 + hash(q, i) * 4, d, 2.5); c.fill(); }
         }
-        c.fillStyle = 'rgba(19,12,8,.5)'; c.fillRect(0, 0, W, H);   // far away: foes and caged candles must stand out
+        fade(c, W, H, 0.62);   // far away: foes and caged candles must stand out
       },
       near(c, W, H) {
         const h = W / 2, p = 62; for (const x of [0, h]) {
           arch(c, x, p, h); pillar(c, x, p, H); for (let r = 0; r < 14; r++) for (let q = 0; q < 3; q++) skull(c, x + 12 + q * 19, 282 + r * 21, 1.15, ['#4c4238', '#564b40', '#433a32'][(q + r) % 3]); capital(c, x, p);
           c.fillStyle = '#75684f'; for (let q = 0; q < 13; q++) { const u = q / 12, y = 250 - Math.sin(Math.PI * u) ** 0.45 * 162; rr(c, x + p + 4 + u * (h - p - 14), y - 3, 6, 10 + hash(q, x) * 34, 3); c.fill(); }
         }
+        fade(c, W, H, 0.45);
       }
     },
 
     /* the hall: nothing but him and the gate he keeps shut */
     hall: {
-      pal: { wall: [345, 17, 12], rock: [340, 10, 30], bg: '#14090d', dark: '8,3,6', night: 0.945, wax: 0.15 }, farW: 1152, nearW: 832,
+      pal: { wall: [345, 17, 12], rock: [340, 10, 30], bg: '#14090d', dark: '8,3,6', night: 0.945, wax: 0.15, lift: 0, edge: '' }, farW: 1152, nearW: 832,
       lights: [[190, 260, 180, 0.18], [576, 260, 180, 0.18], [960, 260, 180, 0.18]],
       far(c, W, H) {
         c.fillStyle = pal.bg; c.fillRect(0, 0, W, H); bricks(c, 0, 0, W, H, -4);

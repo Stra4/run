@@ -11,6 +11,8 @@
  *   relics  [kind, x, row]       a weapon lying in the open
  *   exit    column of the gate, or null in the boss hall
  *   hints   [x0, x1, text, touchText]   advice at the bottom of the picture while Candle is between x0 and x1; {Space}, {left}, {padup}... are drawn as keys
+ *   ambush  { x0, x1, y, gift, waves }   bars drop at columns x0 and x1 (floor `y`) once Candle is between them, and rise
+ *                                when every wave (a list of foes) is beaten. Keep a torch just before x0, no pits inside
  *   place   how it looks: chapel, galleries, catacomb or hall (js/places.js)
  *   decor   [kind, x, row, size]      only to look at
  *   vigils  [x, row]             old candles that wake when Candle passes; only to look at
@@ -119,15 +121,15 @@ window.LEVELS = [
       [127, 7], [128, 7], [148, 8], [156, 10], [157, 10, 'wax'], [167, 4], [181, 8], [191, 10], [200, 10], [214, 8], [221, 6, 'wax'], [222, 6], [230, 9], [244, 7], [259, 8, 'wax'], [274, 7], [284, 10], [285, 10]
     ],
     foes: [
-      ['bat', 20, 4], ['charger', 31, 8],
-      ['spider', 42, 7], ['spider', 47, 7], ['spider', 52, 7], ['charger', 56, 10],
+      ['bat', 20, 4], ['charger', 31, 8], ['bat', 29, 4],
+      ['spider', 42, 7], ['spider', 47, 7], ['spider', 52, 7], ['charger', 49, 10], ['charger', 56, 10],
       ['bat', 74, 3], ['bat', 84, 2], ['bat', 93, 4],
       ['charger', 105, 9], ['skull', 110, 5], ['bat', 113, 3], ['charger', 115, 9],
-      ['spider', 125, 2], ['skull', 134, 7], ['bat', 138, 3], ['charger', 146, 8],
-      ['bat', 157, 3], ['skull', 172, 4], ['bat', 177, 3], ['spider', 188, 8], ['spider', 193, 8],
+      ['spider', 125, 2], ['charger', 130, 7], ['skull', 134, 7], ['bat', 143, 4], ['charger', 146, 8],
+      ['bat', 157, 3], ['bat', 167, 0], ['skull', 172, 4], ['bat', 177, 3], ['spider', 188, 8], ['spider', 193, 8], ['charger', 191, 10],
       ['bat', 200, 6],
       ['skull', 215, 8], ['charger', 217, 10], ['skull', 220, 6], ['charger', 226, 10],
-      ['spider', 238, 2], ['charger', 242, 7], ['skull', 248, 7], ['bat', 251, 3], ['bat', 257, 4],
+      ['spider', 238, 2], ['charger', 242, 7], ['skull', 248, 7], ['bat', 246, 3], ['bat', 257, 4], ['skull', 260, 8],
       ['bat', 270, 3], ['skull', 287, 10], ['bat', 289, 6], ['charger', 291, 10]
     ],
     torches: [[36, 10], [61, 9], [100, 9], [141, 8], [164, 4], [184, 10], [211, 10], [254, 8], [282, 10]],
@@ -177,14 +179,19 @@ window.LEVELS = [
       [177, 5], [185, 7], [193, 11], [206, 15, 'wax'], [219, 15], [230, 15], [240, 12], [246, 10, 'wax'], [254, 13], [262, 12], [277, 11, 'wax'], [298, 12], [306, 12], [310, 14, 'wax']
     ],
     foes: [
-      ['bat', 11, 2], ['skull', 22, 8], ['charger', 27, 8], ['bat', 37, 5], ['bat', 45, 6], ['bat', 51, 7],
-      ['spider', 60, 9], ['spider', 64, 9], ['spider', 69, 9], ['charger', 71, 12], ['skull', 83, 8], ['charger', 92, 7], ['skull', 97, 7],
-      ['bat', 102, 4], ['bat', 112, 5], ['charger', 126, 9], ['skull', 131, 9],
-      ['charger', 141, 11], ['skull', 144, 7], ['bat', 148, 4], ['charger', 152, 11], ['skull', 157, 7], ['bat', 164, 3],
-      ['charger', 176, 5], ['skull', 181, 5], ['bat', 188, 4], ['bat', 196, 8], ['spider', 204, 13], ['spider', 209, 13],
+      ['bat', 11, 2], ['skull', 22, 8], ['bat', 25, 3], ['charger', 27, 8], ['bat', 37, 5], ['bat', 45, 6], ['bat', 51, 7],
+      ['spider', 60, 9], ['spider', 64, 9], ['spider', 69, 9], ['charger', 71, 12], ['bat', 79, 4], ['skull', 83, 8], ['bat', 91, 2], ['charger', 92, 7], ['skull', 97, 7],
+      ['bat', 100, 4], ['bat', 110, 5], ['bat', 125, 4], ['charger', 126, 9], ['skull', 131, 9],
+      ['skull', 157, 7], ['bat', 164, 3],
+      ['bat', 175, 1], ['charger', 176, 5], ['skull', 181, 5], ['bat', 188, 4], ['skull', 193, 11], ['bat', 196, 8], ['spider', 204, 13], ['spider', 209, 13], ['charger', 212, 15],
       ['bat', 219, 10],
-      ['charger', 240, 14], ['skull', 244, 10], ['charger', 247, 14], ['skull', 250, 12], ['spider', 260, 6], ['charger', 265, 12],
-      ['bat', 273, 7], ['bat', 283, 7], ['skull', 298, 12], ['charger', 301, 14], ['bat', 303, 8], ['charger', 309, 14]
+      ['spider', 260, 6], ['bat', 263, 7], ['charger', 265, 12], ['skull', 269, 12],
+      ['bat', 273, 7], ['bat', 283, 7]
+    ],
+    ambush: [
+      { x0: 136, x1: 153, y: 11, gift: 'wax', waves: [[['charger', 150, 11], ['skull', 144, 7], ['bat', 147, 4]]] },
+      { x0: 236, x1: 252, y: 14, gift: 'wax', waves: [[['charger', 249, 14], ['skull', 244, 10], ['bat', 241, 8]], [['charger', 239, 14], ['skull', 250, 12], ['bat', 246, 7]]] },
+      { x0: 293, x1: 311, y: 14, gift: 'wax', waves: [[['charger', 308, 14], ['skull', 298, 12], ['bat', 302, 9]], [['charger', 296, 14], ['skull', 305, 12], ['spider', 301, 8], ['bat', 299, 8]]] }
     ],
     torches: [[34, 9], [57, 12], [86, 7], [119, 9], [134, 11], [171, 5], [200, 15], [235, 14], [257, 12], [292, 14]],
     cages: [[20, 8, 'triple'], [66, 12, 'wax'], [94, 7, 'flares'], [110, 10, 'wax'], [151, 9, 'pierce'], [173, 5, 'flares'], [224, 14, 'wax'], [243, 10, 'triple'], [268, 12, 'flares']],
@@ -207,7 +214,7 @@ window.LEVELS = [
     ground: [[0, 35, 10]], ceil: [], ledges: [[18, 8, 3], [24, 8, 3]],
     urns: [[4, 10], [12, 10, 'wax']], foes: [],
     torches: [[6, 10]], cages: [[9, 10, 'triple'], [11, 10, 'flares']], relics: [],
-    hints: [[6, 15, 'Strike the burning heart', 'Strike the burning heart']],
+    hints: [[6, 15, 'Strike the heart when it opens', 'Strike the heart when it opens']],
     decor: [['column', 1, 10, 10], ['banner', 5, 3, 3], ['bones', 7, 10], ['column', 13, 10, 10], ['banner', 17, 2, 3], ['column', 21, 10, 10], ['bones', 23, 10], ['banner', 25, 2, 3], ['column', 28, 10, 10], ['chain', 23, 0, 4], ['bones', 27, 10], ['column', 35, 10, 10]]
   }
 ];

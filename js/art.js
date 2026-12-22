@@ -7,7 +7,7 @@
   'use strict';
   const T = 48;
   // colours of the place we are in (js/places.js): Object.assign(pal, place.pal)
-  const pal = { wall: [285, 13, 14], rock: [285, 9, 33], bg: '#140c17', dark: '6,3,10', night: 0.945, wax: 0.3 };
+  const pal = { wall: [285, 13, 14], rock: [285, 9, 33], bg: '#140c17', dark: '6,3,10', night: 0.945, wax: 0.3, lift: 0, edge: '' };
 
   const hash = (x, y = 0, k = 0) => { const s = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
   function rr(c, x, y, w, h, r) {
@@ -151,6 +151,8 @@
     // the burning heart behind an arch of stone
     const p = 0.5 + 0.5 * Math.sin(now * (mad ? 9 : 5)), g = c.createRadialGradient(-14, -122, 3, -14, -122, 40);
     circ(c, -14, -122, 40, '#2a1a22'); g.addColorStop(0, asleep ? '#6a3a2a' : '#fff2c0'); g.addColorStop(0.35, asleep ? '#4a261e' : mad ? '#ff6a3a' : '#ffb12e'); g.addColorStop(1, 'rgba(120,30,20,.15)'); circ(c, -14, -122, 31 + (asleep ? 0 : p * 3), g);
+    if (w.st === 'heat' && w.t < 1) { const k = w.t; circ(c, -14, -122, 40 + k * 26, `rgba(255,120,50,${0.18 + k * 0.25})`); circ(c, -14, -122, 30 + k * 16, '#ffb12e'); circ(c, -14, -122, 14 + k * 16, '#fff2c0'); }
+    else if (w.lid > 0.02) { c.save(); c.beginPath(); c.arc(-14, -122, 37, 0, 7); c.clip(); const d = 38 * (1 - w.lid); c.fillStyle = mad ? '#6b4f58' : '#5b5362'; c.fillRect(-54, -162 - d, 80, 39); c.fillRect(-54, -121 + d, 80, 41); c.fillStyle = mad ? '#8a6a72' : '#7d7486'; c.fillRect(-54, -127 - d, 80, 4); c.fillRect(-54, -121 + d, 80, 4); c.restore(); }
     c.fillStyle = '#4f4856'; for (const i of [-15, 0, 15]) c.fillRect(-16 + i, -160, 4, 76);
     cracks(c, CRACKS, mad ? 4 : 2.5, 'rgba(0,0,0,.45)'); if (mad) cracks(c, CRACKS, 2, `rgba(255,${110 + p * 60 | 0},50,.9)`);
     c.restore();
@@ -164,25 +166,39 @@
   /* above the dark: his eyes, the marks on the floor, waves, falling stones */
   function wardenSigns(c, w, B, now, a) {
     const m = (p, q) => p + (q - p) * a;
-    if (w.st !== 'sleep') { const col = w.phase === 2 ? '#ff4d6d' : '#ffcf5a', hot = w.st === 'slam' || w.st === 'quake' || w.st === 'stones', y = w.y - 195 - w.lift * 12; for (const d of [-36, 12]) glowDot(c, w.x + d, y, hot ? 8 : 6, col, hot ? 'rgba(255,120,80,.4)' : 'rgba(255,200,90,.2)'); }
+    if (w.st !== 'sleep') { const col = w.phase === 2 ? '#ff4d6d' : '#ffcf5a', hot = w.st === 'slam' || w.st === 'quake' || w.st === 'stones' || w.st === 'heat', y = w.y - 195 - w.lift * 12; for (const d of [-36, 12]) glowDot(c, w.x + d, y, hot ? 8 : 6, col, hot ? 'rgba(255,120,80,.4)' : 'rgba(255,200,90,.2)'); }
     const mark = (x, r, k, strong) => {
       c.fillStyle = `rgba(255,80,50,${strong ? 0.55 : 0.2 + 0.12 * Math.sin(now * 18)})`; c.beginPath(); c.ellipse(x, w.y + 3, r, 8, 0, 0, 7); c.fill(); c.strokeStyle = `rgba(255,190,120,${strong ? 1 : 0.6})`; c.lineWidth = strong ? 3 : 1.8; c.beginPath(); c.ellipse(x, w.y + 3, r * k, 8 * k, 0, 0, 7); c.stroke();
       const t = w.y - 26 - (strong ? Math.abs(Math.sin(now * 16)) * 5 : 0); c.fillStyle = strong ? '#ff6a4a' : 'rgba(255,140,100,.7)'; c.beginPath(); c.moveTo(x, t + 12); c.lineTo(x - 9, t); c.lineTo(x + 9, t); c.fill();
     };
+    // the heat: how far it will reach, then the burst itself
+    const x1 = w.x - B.half, R = B.heat.reach;
+    if (w.st === 'heat' && w.t < B.heat.warn) {
+      const k = w.t / B.heat.warn, g = c.createLinearGradient(x1 - R, 0, x1, 0); g.addColorStop(0, `rgba(255,120,50,${0.12 + k * 0.2})`); g.addColorStop(1, `rgba(255,90,40,${0.25 + k * 0.3})`); c.fillStyle = g; c.fillRect(x1 - R, w.y - 210, R, 213);
+      c.fillStyle = `rgba(255,205,120,${0.6 + 0.4 * Math.sin(now * 24)})`; c.fillRect(x1 - R, w.y - 2, R, 5); c.fillRect(x1 - R, w.y - 210, 3, 212);
+      for (let i = 0; i < 3; i++) { const x = x1 - R + 24 + i * 50 - (now * 60 % 20), y = w.y - 26; c.beginPath(); c.moveTo(x - 9, y); c.lineTo(x + 5, y - 10); c.lineTo(x + 5, y + 10); c.fill(); }
+    }
+    if (w.burst > 0) { const u = 1 - w.burst / 0.45; c.save(); c.beginPath(); c.rect(x1 - R - 60, w.y - 400, R + 460, 403); c.clip(); for (const [q, col] of [[1, '#ff6a2a'], [0.8, '#ffb12e'], [0.55, '#fff2c0']]) circ(c, w.x - 14, w.y - 110, (60 + u * (R + 75)) * q, col + Math.round(150 * (1 - u)).toString(16).padStart(2, '0')); c.restore(); }
     if (w.st === 'slam') mark(w.tx, B.fist + 6, 1, w.t > B[w.phase].slam - B.lock); if (w.st === 'fall') mark(w.tx, B.fist + 6, 1, true);
-    if (w.st === 'quake') { const k = Math.min(1, w.t / B[w.phase].quake), x1 = w.x - B.half; c.fillStyle = `rgba(255,90,50,${0.18 + 0.2 * k})`; c.fillRect(x1 - (x1 - w.left) * k, w.y - 3, (x1 - w.left) * k, 7); }
+    if (w.st === 'quake') { const k = Math.min(1, w.t / B[w.phase].quake); c.fillStyle = `rgba(255,90,50,${0.18 + 0.2 * k})`; c.fillRect(x1 - (x1 - w.left) * k, w.y - 3, (x1 - w.left) * k, 7); }
     for (const s of w.stones) {
       if (s.t < B.stoneWarn + s.i * 0.07 || s.y < w.y) mark(s.x, 25, 1, s.t > B.stoneWarn - 0.3);
       if (s.t >= B.stoneWarn) { const y = m(s.py, s.y); c.save(); c.translate(s.x, y); c.rotate(s.t * 3 + s.i); c.fillStyle = '#2b2230'; rr(c, -23, -21, 46, 42, 12); c.fill(); lump(c, -20, -18, 40, 36, 10, '#7d7486', '#a59db0'); c.restore(); }
     }
     for (const v of w.waves) {
-      const x = m(v.px, v.x); c.save(); c.translate(x, w.y); c.scale(v.d, 1); c.fillStyle = 'rgba(255,120,60,.35)'; c.beginPath(); c.ellipse(-4, 0, 34, 28, 0, Math.PI, 0); c.fill();
+      const x = m(v.px, v.x), z = v.wait > 0 ? 0.3 : 1; c.save(); c.translate(x, w.y); c.scale(v.d * z, z); c.fillStyle = 'rgba(255,120,60,.35)'; c.beginPath(); c.ellipse(-4, 0, 34, 28, 0, Math.PI, 0); c.fill();
       c.fillStyle = '#b8adc2'; c.beginPath(); c.moveTo(-34, 0); c.quadraticCurveTo(-6, -8, 4, -30); c.quadraticCurveTo(12, -16, 18, 0); c.fill(); c.fillStyle = '#ffb12e'; c.beginPath(); c.moveTo(-8, 0); c.quadraticCurveTo(4, -6, 6, -20); c.quadraticCurveTo(11, -10, 13, 0); c.fill(); c.restore();
     }
   }
-  function bars(c, x, y, k) {                      // the gate that drops behind you
-    const h = 230 * k; c.fillStyle = '#2b2430'; c.fillRect(x, y - 236, 48, 8); for (let i = 0; i < 4; i++) { c.fillStyle = '#5a5062'; c.fillRect(x + 4 + i * 12, y - 230, 5, h); c.beginPath(); c.moveTo(x + 2 + i * 12, y - 230 + h - 9); c.lineTo(x + 6.5 + i * 12, y - 230 + h); c.lineTo(x + 11 + i * 12, y - 230 + h - 9); c.fill(); }
-    c.fillStyle = '#4a4150'; for (let i = 0; i < 4; i++) { const yy = y - 215 + i * 56; if (yy < y - 236 + h) c.fillRect(x, yy, 48, 5); }
+  function bars(c, x, y, k, H = 230) {             // the gate that drops behind you, and the bars of an ambush
+    const h = H * k, top = y - H; c.fillStyle = '#2b2430'; c.fillRect(x, top - 6, 48, 8); for (let i = 0; i < 4; i++) { c.fillStyle = '#5a5062'; c.fillRect(x + 4 + i * 12, top, 5, h); c.beginPath(); c.moveTo(x + 2 + i * 12, top + h - 9); c.lineTo(x + 6.5 + i * 12, top + h); c.lineTo(x + 11 + i * 12, top + h - 9); c.fill(); }
+    c.fillStyle = '#4a4150'; for (let yy = top + 15; yy < top - 6 + h; yy += 56) c.fillRect(x, yy, 48, 5);
+  }
+  // where a foe of an ambush is about to stand. u: 0..1
+  function omen(c, e, u, now) {
+    for (let i = 0; i < 5; i++) { const a = now * 1.6 + i * 1.26; circ(c, e.x + Math.cos(a) * 11 * u, e.y + Math.sin(a) * 8 * u, 5 + 7 * u, 'rgba(96,82,108,.5)'); }
+    const r = 1.2 + 1.8 * u; circ(c, e.x - 5, e.y - 2, r, '#ff4d6d'); circ(c, e.x + 5, e.y - 2, r, '#ff4d6d');
+    c.fillStyle = '#ff6a4a'; const y = e.y - 44 - Math.abs(Math.sin(now * 12)) * 4; rr(c, e.x - 2.5, y, 5, 13, 2); c.fill(); circ(c, e.x, y + 18, 3, '#ff6a4a');
   }
   function bossBar(c, w, max, VW, H) {
     const n = Math.min(420, VW - 200), x = (VW - n) / 2, y = H - 24; c.fillStyle = 'rgba(0,0,0,.6)'; rr(c, x - 5, y - 5, n + 10, 20, 7); c.fill(); c.fillStyle = '#33242f'; rr(c, x, y, n, 10, 4); c.fill();
@@ -269,19 +285,22 @@
   /* ---------- the level, painted once per 12-tile slice ---------- */
   function drips(c, tx, ty, y) { if (pal.wax > 0.5) for (let i = 0; i < 4; i++) if (hash(tx * 5 + i, ty) < 0.55) { c.fillStyle = i % 2 ? '#94866c' : '#83765e'; rr(c, tx * T + 3 + i * 12, y, 5, 8 + hash(tx * 5 + i, ty, 2) * 17, 2.5); c.fill(); } }
   function slice(c, L, i, N) {
-    const x0 = i * N * T, at = L.at;
+    const x0 = i * N * T, at = L.tile;
     c.translate(-x0, 0);
     for (const [k, x, row, n] of L.decor) if (x > i * N - 5 && x < i * N + N + 4) DECOR[k](c, x * T, row * T, n);
     for (let ty = 0; ty < L.h; ty++) for (let tx = i * N; tx <= i * N + N; tx++) {
       const v = at(tx, ty), x = tx * T, y = ty * T;
       if (v === 1) {
-        c.fillStyle = pal.bg; c.fillRect(x, y, T, T); c.save(); c.beginPath(); c.rect(x, y, T, T); c.clip(); bricks(c, x, y, T, T, 5); c.restore();
+        c.fillStyle = pal.bg; c.fillRect(x, y, T, T); c.save(); c.beginPath(); c.rect(x, y, T, T); c.clip(); bricks(c, x, y, T, T, 5 + pal.lift); c.restore();
         // deeper stone is darker
         let d = 0; while (d < 4 && at(tx, ty - 1 - d) === 1) d++;
         c.fillStyle = `rgba(8,4,12,${0.12 * d})`; c.fillRect(x, y, T, T);
         c.fillStyle = 'rgba(0,0,0,.5)';
         if (at(tx - 1, ty) !== 1) c.fillRect(x, y, 3, T); if (at(tx + 1, ty) !== 1) c.fillRect(x + T - 3, y, 3, T);
-        if (at(tx, ty + 1) !== 1) { c.fillRect(x, y + T - 4, T, 4); drips(c, tx, ty, y + T - 4); }
+        if (pal.lift) {                            // a bright, worn edge all around the solid stone
+          c.fillStyle = `hsl(${pal.rock[0]},${pal.rock[1]}%,${pal.rock[2] + 9}%)`; if (at(tx - 1, ty) !== 1) c.fillRect(x, y, 5, T); if (at(tx + 1, ty) !== 1) c.fillRect(x + T - 5, y, 5, T);
+          if (at(tx, ty + 1) !== 1 && ty < L.h - 1) c.fillRect(x, y + T - 5, T, 5); c.fillStyle = 'rgba(0,0,0,.5)'; if (at(tx, ty + 1) !== 1) drips(c, tx, ty, y + T - 4);
+        } else if (at(tx, ty + 1) !== 1) { c.fillRect(x, y + T - 4, T, 4); drips(c, tx, ty, y + T - 4); }
         if (at(tx, ty - 1) !== 1 && ty > 0) {   // walkable top: worn, lighter slabs
           for (const [a, w] of [[0, 24], [24, 24]]) {
             const l = pal.rock[2] + hash(tx, ty, a) * 6; c.fillStyle = `hsl(${pal.rock[0]},${pal.rock[1]}%,${l}%)`; rr(c, x + a + 0.5, y, w - 1, 13, 3); c.fill();
@@ -339,5 +358,5 @@
     c.restore(); return all * z;
   }
 
-  window.Art = { hint, T, pal, circ, rr, glowDot, candle, urn, foe, foeDark, foeSigns, torch, miniCandle, cage, flareStick, pickup, RELIC, warden, wardenSigns, bars, bossBar, slice, gate, DECOR, bricks, ell, lim, waxBar, hash };
+  window.Art = { omen, hint, T, pal, circ, rr, glowDot, candle, urn, foe, foeDark, foeSigns, torch, miniCandle, cage, flareStick, pickup, RELIC, warden, wardenSigns, bars, bossBar, slice, gate, DECOR, bricks, ell, lim, waxBar, hash };
 })();
