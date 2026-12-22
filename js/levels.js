@@ -7,8 +7,9 @@
  *   urns    [x, row, gift]       breakable, standing on the floor whose top is `row`; gift: 'wax' or nothing
  *   foes    [kind, x, row]       skull, charger: floor whose top is `row` · bat: height it hovers at · spider: ceiling it hangs from
  *   torches [x, row]             checkpoints
- *   cages   [x, row, gift]       a small candle to free; gift: 'triple', 'pierce', 'flares' or 'wax'
- *   relics  [kind, x, row]       a weapon lying in the open
+ *   cages   [x, row, gift]       a small candle to free; gift: a relic, 'flares', 'wax', or 'friend': it stays and fights beside Candle (js/allies.js)
+ *   relics  [kind, x, row]       a weapon lying in the open: 'triple', 'pierce', 'bounce' or 'blaze'
+ *   chandeliers [x, row, top]    the ring hangs at `row` from a chain that begins at row `top`; a spark brings it down on the foes below
  *   exit    column of the gate, or null in the boss hall
  *   hints   [x0, x1, text, touchText]   advice at the bottom of the picture while Candle is between x0 and x1; {Space}, {left}, {padup}... are drawn as keys
  *   coffins [x, row]             two tiles high and solid until two sparks break them; a jump clears them too
@@ -74,11 +75,14 @@ window.LEVELS = [
       [60, 9], [94, 10], [135, 4], [155, 10], [165, 38], [221, 37], [262, 36], [286, 38], [339, 38]
     ],
     cages: [
-      [33, 10, 'flares'], [73, 6, 'triple'], [124, 10, 'wax'], [153, 10, 'pierce'], [204, 34, 'wax'], [235, 35, 'pierce'], [280, 37, 'wax'],
+      [33, 10, 'flares'], [73, 6, 'friend'], [124, 10, 'wax'], [153, 10, 'pierce'], [204, 34, 'friend'], [235, 35, 'blaze'], [280, 37, 'friend'],
       [300, 36, 'triple'], [336, 36, 'flares']
     ],
     relics: [
-      ['triple', 46, 5], ['pierce', 311, 35]
+      ['triple', 46, 5], ['bounce', 311, 35]
+    ],
+    chandeliers: [
+      [56, 3, 0], [254, 31, 28], [323, 31, 28]
     ],
     decor: [
       ['web', 0, 0, 2], ['grave', 8, 10], ['bones', 11, 10], ['roots', 15, 0, 7], ['beam', 27, 10, 3], ['roots', 32, 0, 5], ['rubble', 37, 9],
@@ -139,11 +143,14 @@ window.LEVELS = [
       [34, 9], [57, 12], [72, 7], [101, 11], [138, 5], [167, 15], [183, 14], [205, 12], [221, 12], [360, 14]
     ],
     cages: [
-      [20, 8, 'triple'], [80, 7, 'flares'], [118, 9, 'pierce'], [140, 5, 'flares'], [191, 10, 'triple'], [216, 12, 'flares'], [363, 14, 'triple'],
+      [20, 8, 'bounce'], [80, 7, 'friend'], [118, 9, 'pierce'], [140, 5, 'friend'], [191, 10, 'triple'], [216, 12, 'friend'], [363, 14, 'triple'],
       [365, 14, 'flares']
     ],
     relics: [
-      ['triple', 129, 7], ['pierce', 186, 12]
+      ['triple', 129, 7], ['blaze', 186, 12]
+    ],
+    chandeliers: [
+      [23, 4, 0], [97, 4, 0]
     ],
     vigils: [
       [22, 8], [51, 11], [66, 9], [82, 7], [92, 9], [108, 11], [123, 11], [132, 11], [142, 5], [163, 13], [175, 15], [196, 14], [212, 12], [349, 14],

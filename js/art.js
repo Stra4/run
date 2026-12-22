@@ -306,10 +306,21 @@
     c.fillStyle = hot ? '#fff2d8' : '#6a6070'; c.fillRect(x - 20, y - 5, 40, 5); c.fillRect(x - 20, y - 46, 40, 5); for (let i = -2; i <= 2; i++) c.fillRect(x + i * 9 - 1.2, y - 44, 2.4, 42);
     c.strokeStyle = hot ? '#fff2d8' : '#6a6070'; c.lineWidth = 2.5; c.beginPath(); c.arc(x, y - 50, 5, 0, 7); c.stroke();
   }
+  /* an iron ring with five candles; (x, y): the middle of the ring, top: where its chain begins (null: it is falling) */
+  function chandelier(c, x, y, top, now) {
+    const w = top === null ? 0 : Math.sin(now * 1.3 + x) * 0.035; c.save();
+    if (top !== null) { c.translate(x, top); c.rotate(w); c.translate(-x, -top); c.strokeStyle = '#6a6070'; c.lineWidth = 2.6; c.setLineDash([7, 4]); c.beginPath(); c.moveTo(x, top); c.lineTo(x, y - 34); c.stroke(); c.setLineDash([]); }
+    c.strokeStyle = '#5c5262'; c.lineWidth = 2.5; for (const d of [-36, 36]) { c.beginPath(); c.moveTo(x, y - 34); c.lineTo(x + d, y); c.stroke(); } circ(c, x, y - 34, 4, '#8a8090');
+    for (let i = -2; i <= 2; i++) { c.fillStyle = '#f3e6cc'; rr(c, x + i * 19 - 4, y - 14, 8, 14, 2); c.fill(); flame(c, x + i * 19, y - 18, 0.42, now + i + x, 0); }
+    c.fillStyle = '#4b424d'; rr(c, x - 46, y - 2, 92, 8, 4); c.fill(); c.fillStyle = '#756a78'; rr(c, x - 44, y - 2, 88, 3, 1.5); c.fill(); c.fillStyle = '#4b424d'; c.beginPath(); c.moveTo(x - 7, y + 6); c.lineTo(x + 7, y + 6); c.lineTo(x, y + 15); c.fill(); c.restore();
+  }
+  function wreck(c, x, y, now) {                   // what is left of it burns for a while
+    c.fillStyle = '#4b424d'; rr(c, x - 42, y - 8, 84, 8, 4); c.fill(); c.fillStyle = '#756a78'; rr(c, x - 40, y - 8, 80, 3, 1.5); c.fill(); for (const [d, s] of [[-28, 0.5], [-6, 0.8], [19, 0.6]]) flame(c, x + d, y - 13, s, now + d, 0);
+  }
   function flareStick(c, x, y, a, s = 1) {
     c.save(); c.translate(x, y); c.rotate(a); c.scale(s, s); c.fillStyle = '#b0302a'; rr(c, -3.5, -8, 7, 16, 2); c.fill(); c.fillStyle = '#e8d6c0'; c.fillRect(-3.5, 3, 7, 3); circ(c, 0, -10, 4, 'rgba(255,90,40,.85)'); circ(c, 0, -10, 2, '#fff2a8'); c.restore();
   }
-  const RELIC = { triple: { n: 'Triple Spark', c: '#ff9b3e' }, pierce: { n: 'Piercing Flame', c: '#ff5ad1' }, flares: { n: '+5 flares', c: '#ff7a5a' }, wax: { n: '+2 wax', c: '#fff2d8' } };
+  const RELIC = { triple: { n: 'Triple Spark', c: '#ff9b3e' }, pierce: { n: 'Piercing Flame', c: '#ff5ad1' }, bounce: { n: 'Crystal Prism', c: '#7fe0f0' }, blaze: { n: 'Ember Breath', c: '#ff5a1a' }, flares: { n: '+5 flares', c: '#ff7a5a' }, wax: { n: '+2 wax', c: '#fff2d8' } };
   function pickup(c, k, x, y, now, s = 1) {
     const col = RELIC[k].c, g = c.createRadialGradient(x, y, 2, x, y, 30 * s); g.addColorStop(0, col + '88'); g.addColorStop(1, col + '00'); c.fillStyle = g; c.fillRect(x - 30 * s, y - 30 * s, 60 * s, 60 * s);
     if (k === 'flares') { flareStick(c, x - 4 * s, y, -0.35, s); flareStick(c, x + 5 * s, y, 0.35, s); }
@@ -317,7 +328,10 @@
     else {
       c.fillStyle = col; c.beginPath(); c.moveTo(x, y - 14 * s); c.lineTo(x + 10 * s, y); c.lineTo(x, y + 14 * s); c.lineTo(x - 10 * s, y); c.fill();
       c.strokeStyle = 'rgba(40,12,20,.85)'; c.lineWidth = 1.8 * s; c.beginPath();
-      if (k === 'triple') for (const a of [-0.6, 0, 0.6]) { c.moveTo(x - 4 * s, y); c.lineTo(x - 4 * s + Math.cos(a) * 9 * s, y + Math.sin(a) * 9 * s); } else { c.moveTo(x - 6 * s, y); c.lineTo(x + 6 * s, y); c.lineTo(x + 2 * s, y - 4 * s); c.moveTo(x + 6 * s, y); c.lineTo(x + 2 * s, y + 4 * s); }
+      if (k === 'triple') for (const a of [-0.6, 0, 0.6]) { c.moveTo(x - 4 * s, y); c.lineTo(x - 4 * s + Math.cos(a) * 9 * s, y + Math.sin(a) * 9 * s); }
+      else if (k === 'bounce') { c.moveTo(x - 6 * s, y - 3 * s); c.lineTo(x - 1 * s, y + 5 * s); c.lineTo(x + 6 * s, y - 4 * s); }
+      else if (k === 'blaze') { c.moveTo(x, y - 8 * s); c.quadraticCurveTo(x + 7 * s, y + 1 * s, x, y + 6 * s); c.quadraticCurveTo(x - 7 * s, y + 1 * s, x, y - 8 * s); }
+      else { c.moveTo(x - 6 * s, y); c.lineTo(x + 6 * s, y); c.lineTo(x + 2 * s, y - 4 * s); c.moveTo(x + 6 * s, y); c.lineTo(x + 2 * s, y + 4 * s); }
       c.stroke();
     }
   }
@@ -447,5 +461,5 @@
     c.restore(); return all * z;
   }
 
-  window.Art = { snuffer, snufferSigns, debris, crackedFloor, coffin, darkWall, hush, slab, omen, hint, T, pal, circ, rr, glowDot, candle, urn, foe, foeDark, foeSigns, torch, miniCandle, cage, flareStick, pickup, RELIC, warden, wardenSigns, bars, bossBar, slice, gate, DECOR, bricks, ell, lim, waxBar, hash };
+  window.Art = { chandelier, wreck, snuffer, snufferSigns, debris, crackedFloor, coffin, darkWall, hush, slab, omen, hint, T, pal, circ, rr, glowDot, candle, urn, foe, foeDark, foeSigns, torch, miniCandle, cage, flareStick, pickup, RELIC, warden, wardenSigns, bars, bossBar, slice, gate, DECOR, bricks, ell, lim, waxBar, hash };
 })();

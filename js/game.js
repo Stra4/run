@@ -15,6 +15,8 @@ const FEEL = {
   wax: 6, inv: 1.6,
   flares: 10, flareVx: 310, flareVy: 430, flareGravity: 1150, flareRadius: 100, flareDamage: 8, flareWait: 0.35,
   triple: 60, tripleFan: 0.21, pierce: 50, pierceDamage: 2,           // shots in a relic
+  bounce: 50, bounceDamage: 1.5, bounces: 4, bounceSpeed: 560, bounceLife: 1.5,      // Crystal Prism: off walls, floor and ceiling
+  blaze: 110, blazeDamage: 2, blazeRate: 0.07, blazeSpeed: 540, blazeLife: 0.2,      // Ember Breath: about 130 px, through everybody
   torchWax: 2
 };
 
@@ -67,16 +69,18 @@ function loadLevel(def) {
 }
 let stage = 0;                                     // index in LEVELS
 function newGame(i = 0, keep = null, from = 0) {   // keep: the hero who comes from the stage before, with flares and relic. from: start at the torch of this column
+  const with_ = keep ? pals.length : 0;            // friends come along to the next stage
   stage = i; L = loadLevel(LEVELS[i]); setPlaces();
   vigils = (L.vigils || []).map(([c, r]) => ({ x: (c + 0.5) * T, y: r * T, k: 0 }));
   const at = L.torches.find(q => q[0] === from) || L.start, x = (at[0] + 0.5) * T, y = at[1] * T;
   P = { x, y, px: x, py: y, vx: 0, vy: 0, face: 1, ax: 1, ay: 0, hp: FEEL.wax, maxHp: FEEL.wax, ground: true, crouch: 0,
     coy: 0, buf: 0, cut: false, drop: 0, cd: -1, tap: 0, recoil: 0, inv: 0, warp: 0, squash: 0, lean: 0, step: 0, safe: { x, y },
-    flares: FEEL.flares, flareCd: 0, weapon: null, ammo: 0, check: { x, y }, out: false, ouch: 0, shove: 0 };
+    flares: FEEL.flares, flareCd: 0, weapon: null, ammo: 0, check: { x, y, pals: with_ }, out: false, ouch: 0, shove: 0 };
+  setPals(with_);
   if (keep) { P.flares = Math.max(FEEL.flares, keep.flares); P.weapon = keep.weapon; P.ammo = keep.ammo; }
   shots = []; parts = []; broken = 0; runT = 0; hitStop = 0; shake = 0;
   score = { foes: 0, deaths: 0 }; torches = L.torches.map(([c, r]) => ({ x: (c + 0.5) * T, y: r * T, lit: false })); setMoments();
-  ambushes = (L.ambush || []).map(a => ({ ...a, st: 'wait', k: 0 })); urns = []; foes = []; cages = []; picks = []; fill(-1);
+  ambushes = (L.ambush || []).map(a => ({ ...a, st: 'wait', k: 0 })); urns = []; foes = []; cages = []; picks = []; chands = []; fill(-1);
   if (from) { for (const q of torches) if (q.x <= x) q.lit = true; foes = foes.filter(e => e.x > x); }
   moveCam(1); cam.px = cam.x; cam.py = cam.y;
   banner = { t: L.name, d: L.world, l: 2.6, ml: 2.6 };
@@ -87,6 +91,7 @@ function fill(x0) {
   const ahead = o => o.x > x0, spot = (c, r) => ({ x: (c + 0.5) * T, y: r * T, px: (c + 0.5) * T, py: r * T }), put = (list, fresh) => list.filter(o => !ahead(o)).concat(fresh.filter(ahead));
   urns = put(urns, L.urns.map(([c, r, gift], i) => ({ ...spot(c, r), hp: 2, hot: 0, seed: i, gift })));
   cages = put(cages, L.cages.map(([c, r, gift]) => ({ ...spot(c, r), hp: 3, hot: 0, gift })));
+  chands = put(chands, makeChands());
   picks = put(picks, L.relics.map(([k, c, r]) => ({ ...spot(c, r), k, vy: 0, rest: true, age: 1 })));
   foes = foes.filter(e => !(e.x0 > x0)).concat(L.foes.map((f, i) => { const e = makeFoe(f, i); e.x0 = e.x; e.open = e.k === 'spider' && !L.at(f[1], f[2] - 1); return e; }).filter(ahead));
   shots = []; eb = []; flares = []; booms = []; glows = []; friends = []; texts = []; hint = null; W = makeBoss();
@@ -136,6 +141,7 @@ function jumpNow() {
 function say(x, y, t, c) { texts.push({ x, y, px: x, py: y, t, c, l: 1.3 }); }
 function hurt(n, fromX) {                          // fromX: who did it (undefined: a fall, which always counts)
   if ((W && (W.st === 'die' || W.st === 'gone')) || (G && (G.st === 'die' || G.st === 'gone')) || P.warp > 0 || (P.inv > 0 && fromX !== undefined)) return;
+  if (fromX !== undefined && pals.length) { losePal(fromX); return; }
   if (fromX !== undefined) P.vx = (P.x < fromX ? -1 : 1) * 190;   // a nudge along the floor, never a hop: he blinks at once and stays in your hands
   P.hp = Math.max(0, P.hp - n); P.inv = FEEL.inv; P.ouch = 0.42; kick(0.5); hitStop = Math.max(hitStop, 0.07);
   snd(130, 0.3, 'sawtooth', 0.07); puff(P.x, P.y - 20, '#ff4d6d', 12);
@@ -151,7 +157,7 @@ function movePlayer(dt) {
     const was = P.warp; P.warp -= dt;
     if (was > 0.35 && P.warp <= 0.35) {
       if (P.back && !P.out) { P.back = false; P.safe = { ...P.check }; P.inv = 2; fill(P.check.x + 1); }   // the dark caught him: back to the torch
-      if (P.out) { P.out = P.back = false; P.hp = P.maxHp; P.flares = Math.max(P.flares, 5); P.safe = { ...P.check }; P.inv = 2; fill(P.check.x + 1); }
+      if (P.out) { P.out = P.back = false; P.hp = P.maxHp; P.flares = Math.max(P.flares, 5); P.safe = { ...P.check }; P.inv = 2; setPals(P.check.pals); fill(P.check.x + 1); }
       P.x = P.px = P.safe.x; P.y = P.py = P.safe.y; P.vx = P.vy = 0; P.ground = true; P.squash = 0;
       moveCam(1); cam.px = cam.x; cam.py = cam.y;
     }
@@ -223,31 +229,41 @@ function land(y) {
 function shootSparks(dt) {
   P.cd -= dt; P.tap -= dt; P.recoil = Math.max(0, P.recoil - dt * 9); P.inv = Math.max(0, P.inv - dt);
   if (P.cd > 0 || P.warp > 0 || !(Input.fire() || P.tap > 0)) return;
-  P.cd = FEEL.fireRate; P.tap = 0; P.recoil = 1;
+  P.cd = P.weapon === 'blaze' ? FEEL.blazeRate : FEEL.fireRate; P.tap = 0; P.recoil = 1;
   const w = P.weapon, x = P.x + P.ax * 22, y = P.y - 16 + P.crouch * 5 + P.ay * 22, base = Math.atan2(P.ay, P.ax);
-  for (const f of w === 'triple' ? [-FEEL.tripleFan, 0, FEEL.tripleFan] : [0]) {
-    const a = base + f + (w ? 0 : rnd(-FEEL.spread, FEEL.spread)), dx = Math.cos(a), dy = Math.sin(a), v = FEEL.shotSpeed * (w === 'pierce' ? 1.2 : 1);
-    shots.push({ x, y, px: x, py: y, vx: dx * v, vy: dy * v, l: FEEL.shotLife, k: w, dmg: w === 'pierce' ? FEEL.pierceDamage : 1, r: w === 'pierce' ? 6.5 : 4.6, hit: new Set() });
-    for (let i = 0; i < 3; i++) part(x, y, dx * rnd(60, 190) + rnd(-50, 50), dy * rnd(60, 190) + rnd(-50, 50), rnd(0.1, 0.22), w === 'pierce' ? '#ff9be6' : '#ffe08a', rnd(1.5, 3));
+  const own = { pierce: { v: FEEL.shotSpeed * 1.2, dmg: FEEL.pierceDamage, r: 6.5 }, bounce: { v: FEEL.bounceSpeed, dmg: FEEL.bounceDamage, r: 6, l: FEEL.bounceLife, n: FEEL.bounces }, blaze: { v: FEEL.blazeSpeed, dmg: FEEL.blazeDamage, r: 13, l: FEEL.blazeLife } }[w] || { v: FEEL.shotSpeed, dmg: 1, r: 4.6 };
+  palsShoot();
+  for (const f of w === 'triple' ? [-FEEL.tripleFan, 0, FEEL.tripleFan] : w === 'blaze' ? [rnd(-0.12, 0.12)] : [0]) {
+    const a = base + f + (w ? 0 : rnd(-FEEL.spread, FEEL.spread)), dx = Math.cos(a), dy = Math.sin(a);
+    shots.push({ x, y, px: x, py: y, vx: dx * own.v, vy: dy * own.v, l: own.l || FEEL.shotLife, k: w, dmg: own.dmg, r: own.r, n: own.n, hit: new Set() });
+    for (let i = 0; i < 3; i++) part(x, y, dx * rnd(60, 190) + rnd(-50, 50), dy * rnd(60, 190) + rnd(-50, 50), rnd(0.1, 0.22), w === 'pierce' ? '#ff9be6' : w === 'bounce' ? '#d6fbff' : '#ffe08a', rnd(1.5, 3));
   }
   if (w && --P.ammo <= 0) { P.weapon = null; say(P.x, P.y - 70, 'Relic spent', '#d8c8bd'); }
+  if (w === 'blaze') { snd(rnd(95, 130), 0.09, 'sawtooth', 0.03, 70); Sound.hiss(0.1, 0.06, 900); return; }
+  if (w === 'bounce') { snd(1250, 0.12, 'triangle', 0.04, 1700); return; }
   snd(w === 'pierce' ? 1100 : rnd(760, 860), w ? 0.1 : 0.07, w === 'pierce' ? 'sawtooth' : 'triangle', w === 'pierce' ? 0.02 : 0.035, 300); Sound.hiss(0.04, 0.03, 4000);
 }
 function moveShots(dt) {
   for (const b of shots) {
     b.x += b.vx * dt; b.y += b.vy * dt; b.l -= dt;
     const box = (o, w, h) => o.hp > 0 && b.l > 0 && !b.hit.has(o) && Math.abs(b.x - o.x) < w && b.y > o.y - h && b.y < o.y + 3;
-    const took = o => { if (b.k === 'pierce') b.hit.add(o); else b.l = 0; };
+    const took = o => { if (b.k === 'pierce' || b.k === 'blaze') b.hit.add(o); else b.l = 0; };
     for (const e of foes) if (b.l > 0 && !b.hit.has(e) && Math.hypot(b.x - e.x, b.y - e.y) < e.r + b.r) { took(e); hitFoe(e, b.dmg, b); }
     for (const o of eb) if (b.l > 0 && o.l > 0 && Math.hypot(b.x - o.x, b.y - o.y) < o.r + b.r + 4) { took(o); o.l = 0; puff(o.x, o.y, '#c47dff', 8); snd(620, 0.08, 'square', 0.02); }
     if (b.l > 0 && bossUp() && !b.hit.has(W) && shotAtBoss(b)) took(W);
     if (b.l > 0 && G && !b.hit.has(G) && shotAtSnuffer(b)) took(G);
     for (const o of coffins) if (o.hp > 0 && b.l > 0 && !b.hit.has(o) && Math.abs(b.x - o.x) < 24 + b.r && b.y > o.y - 96 && b.y < o.y) { took(o); hitCoffin(o, b.dmg, b); }
     for (const o of debris) if (o.k === 'stone' && b.l > 0 && Math.hypot(b.x - o.x, b.y - o.y) < o.s + b.r) { b.l = 0; breakDebris(o); }
+    for (const o of chands) if (b.l > 0 && shotAtChand(o, b)) { cutChand(o); took(o); }
     for (const u of urns) if (box(u, 17, 36)) { took(u); hitUrn(u, b); }
     for (const q of cages) if (box(q, 22, 52)) { took(q); hitCage(q, b.dmg, b); }
     if (b.l > 0 && L.at(Math.floor(b.x / T), Math.floor(b.y / T)) === 1) {
-      b.l = 0; for (let i = 0; i < 6; i++) part(b.x - b.vx * dt, b.y - b.vy * dt, -b.vx * rnd(0, 0.3) + rnd(-90, 90), -b.vy * rnd(0, 0.3) + rnd(-90, 90), rnd(0.12, 0.32), i % 2 ? '#ffcf5a' : '#fff2c0', rnd(1.5, 3), 300);
+      if (b.n > 0) {                               // the prism: back the way it came, on the side it struck
+        b.n--; const x0 = b.x - b.vx * dt, y0 = b.y - b.vy * dt, side = L.at(Math.floor(b.x / T), Math.floor(y0 / T)) === 1, flat = L.at(Math.floor(x0 / T), Math.floor(b.y / T)) === 1;
+        if (side || !flat) b.vx *= -1; if (flat || !side) b.vy *= -1; b.x = x0; b.y = y0; puff(x0, y0, '#7fe0f0', 4, 90); snd(1900, 0.05, 'triangle', 0.014, 1500); continue;
+      }
+      b.l = 0; if (b.k === 'blaze') continue;
+      for (let i = 0; i < 6; i++) part(b.x - b.vx * dt, b.y - b.vy * dt, -b.vx * rnd(0, 0.3) + rnd(-90, 90), -b.vy * rnd(0, 0.3) + rnd(-90, 90), rnd(0.12, 0.32), i % 2 ? '#ffcf5a' : '#fff2c0', rnd(1.5, 3), 300);
       snd(1500, 0.03, 'square', 0.008);
     }
   }
@@ -255,7 +271,7 @@ function moveShots(dt) {
 }
 function hitFoe(e, n, b) {
   if (e.hp <= 0) return; e.hp -= n; e.hot = 0.07; puff(b.x, b.y, '#ffcf5a', 4);
-  if (e.hp > 0) { hitStop = Math.max(hitStop, 0.014); snd(340, 0.06, 'square', 0.025, 200); return; }
+  if (e.hp > 0) { if (b.k !== 'blaze' && b.k !== 'pal') hitStop = Math.max(hitStop, 0.014); snd(340, 0.06, 'square', 0.025, 200); return; }
   score.foes++; hitStop = Math.max(hitStop, FEEL.hitStop); kick(0.3);
   puff(e.x, e.y, { bat: '#bfae8a', skull: '#8a8090', spider: '#6a5a66', charger: '#7a6248' }[e.k], 16, 210); puff(e.x, e.y, '#ffb12e', 8, 160);
   for (let i = 0; i < 7; i++) part(e.x, e.y, b.vx * 0.2 + rnd(-140, 140), rnd(-240, -60), rnd(0.4, 0.8), '#3a3038', rnd(3, 6), 900);
@@ -264,7 +280,7 @@ function hitFoe(e, n, b) {
 function hitCage(q, n, b) {
   if (q.hp <= 0) return; q.hp -= n; q.hot = 0.07; snd(900, 0.08, 'square', 0.02, 700); if (q.hp > 0) return;
   kick(0.2); hitStop = Math.max(hitStop, FEEL.hitStop); for (let i = 0; i < 12; i++) part(q.x + rnd(-16, 16), q.y - rnd(4, 44), rnd(-170, 170), rnd(-280, -60), rnd(0.4, 0.8), '#8a8090', rnd(2, 5), 900);
-  friends.push({ x: q.x, y: q.y, px: q.x, py: q.y, t: 0 }); drop(q.gift, q.x, q.y - 24); say(q.x, q.y - 62, 'Thank you!', '#ffe38a');
+  if (q.gift === 'friend') joinPal(q); else { friends.push({ x: q.x, y: q.y, px: q.x, py: q.y, t: 0 }); drop(q.gift, q.x, q.y - 24); say(q.x, q.y - 62, 'Thank you!', '#ffe38a'); }
   snd(660, 0.14, 'triangle', 0.05, 880); snd(880, 0.3, 'triangle', 0.04, 1320);
 }
 function drop(k, x, y) { picks.push({ k, x, y, px: x, py: y, vy: -330, rest: false, age: 0 }); }
@@ -293,7 +309,7 @@ function blast(f, y) {
   f.gone = true; const R = FEEL.flareRadius, o = { x: f.x, y, vx: 0 }, near = (e, h = 0) => Math.hypot(e.x - f.x, e.y - h - y) < R + 10;
   booms.push({ x: f.x, y, l: 0.35 }); glows.push({ x: f.x, y: y - 6, l: 5 });   // the flash, then light that stays a while
   hitStop = Math.max(hitStop, 0.07); kick(0.6);
-  for (const e of foes) if (near(e)) hitFoe(e, FEEL.flareDamage, o); for (const u of urns) if (u.hp > 0 && near(u, 15)) { u.hp = 1; hitUrn(u, o); } for (const q of cages) if (near(q, 22)) hitCage(q, 9, o);
+  for (const e of foes) if (near(e)) hitFoe(e, FEEL.flareDamage, o); for (const u of urns) if (u.hp > 0 && near(u, 15)) { u.hp = 1; hitUrn(u, o); } for (const q of cages) if (near(q, 22)) hitCage(q, 9, o); for (const q of chands) if (near(q)) cutChand(q);
   for (const b of eb) if (near(b)) b.l = 0;
   if (bossUp()) {
     const p = bossPart(f.x, y, 46); if (p) { const full = p === 'soft' && W.scorch <= 0; if (full) W.scorch = WARDEN.scorch; hitBoss(full ? WARDEN.flare : WARDEN.flareSkin, full ? 'soft' : 'skin', { x: f.x, y }); }
@@ -325,7 +341,7 @@ function moveWorld(dt) {
   for (const t of texts) { t.l -= dt; t.y -= 26 * dt; } texts = texts.filter(t => t.l > 0);
 }
 function lightTorch(q) {
-  q.lit = true; P.check = { x: q.x, y: q.y }; heal(FEEL.torchWax); say(q.x, q.y - 108, 'Torch lit', '#ffcf5a');
+  q.lit = true; P.check = { x: q.x, y: q.y, pals: pals.length }; heal(FEEL.torchWax); say(q.x, q.y - 108, 'Torch lit', '#ffcf5a');
   puff(q.x, q.y - 66, '#ffb12e', 22, 200); snd(440, 0.3, 'triangle', 0.05, 880); Sound.hiss(0.35, 0.08, 1800);
 }
 function heal(n) { P.hp = Math.min(P.maxHp, P.hp + n); }
@@ -358,11 +374,11 @@ function moveCam(k) {
 
 /* ---------- one physics step ---------- */
 function update(dt) {
-  for (const o of [P, cam, ...shots, ...parts, ...foes, ...eb, ...flares, ...picks, ...friends, ...texts, ...debris, ...(G ? [G, G.cap] : []), ...(chase ? [chase] : []), ...(W ? [W.fist, ...W.waves, ...W.stones] : [])]) { o.px = o.x; o.py = o.y; }
+  for (const o of [P, cam, ...shots, ...parts, ...foes, ...eb, ...flares, ...picks, ...friends, ...pals, ...chands, ...texts, ...debris, ...(G ? [G, G.cap] : []), ...(chase ? [chase] : []), ...(W ? [W.fist, ...W.waves, ...W.stones] : [])]) { o.px = o.x; o.py = o.y; }
   now += dt; shake = Math.max(0, shake - dt * 1.7);
   if (hitStop > 0) { hitStop -= dt; return; }
   runT += dt;
-  movePlayer(dt); shootSparks(dt); moveShots(dt); moveFlares(dt); moveWorld(dt); moveAmbush(dt); moveBoss(dt); moveSnuffer(dt); moveMoments(dt); if (P.warp <= 0) moveCam(dt);
+  movePlayer(dt); movePals(dt); shootSparks(dt); moveShots(dt); moveFlares(dt); moveWorld(dt); moveChands(dt); moveAmbush(dt); moveBoss(dt); moveSnuffer(dt); moveMoments(dt); if (P.warp <= 0) moveCam(dt);
   for (const u of urns) u.hot -= dt;
   for (const v of vigils) if (v.dark) v.k = Math.max(0, v.k - dt * 5); else if (v.k || Math.abs(P.x - v.x) < 100) v.k = Math.min(1, v.k + dt * 1.4);     // old candles wake as he passes
   for (const p of parts) { p.l -= dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (!p.g) { p.vx *= 1 - 2.2 * dt; p.vy *= 1 - 2.2 * dt; } }
@@ -405,7 +421,7 @@ function paintAhead() {
 }
 let slabPic = null;                                // the floor that will give way: painted alone, so that it can fall in pieces
 const getSlab = () => slabPic || (slabPic = withPal(placeAt(L.collapse.x0, 0), () => piece((L.collapse.x1 - L.collapse.x0 + 1) * T, L.collapse.thick * T, x => Art.slab(x, L), sliceK())));
-const lightR = () => (92 + P.hp * 26) * (1 + 0.03 * Math.sin(now * 9) + 0.012 * Math.sin(now * 23));   // less wax, less light
+const lightR = () => (92 + P.hp * 26 + pals.length * PAL.light) * (1 + 0.03 * Math.sin(now * 9) + 0.012 * Math.sin(now * 23));   // less wax, less light
 
 /* the places of the stage. Between two of them the backdrops melt into each other: { a, b, f }, f: how much of b */
 const LAYH = 560; let vigils = [], mixed = null;
@@ -457,8 +473,10 @@ function darkness(cx, cy, hx, hy, a) {
   for (const f of eb) hole(f.x - cx, f.y - cy, 44, 0.6);
   for (const k of picks) hole(k.x - cx, k.y - 18 - cy, 62, 0.8);
   for (const q of cages) hole(q.x - cx, q.y - 22 - cy, 66, 0.75);
+  for (const f of pals) hole(f.x - cx, f.y - 20 - cy, 80, 0.8);
+  for (const o of chands) hole(o.x - cx, o.y - 14 - cy, 150 + Math.sin(now * 6 + o.x) * 4, 0.85);
   for (const f of friends) hole(f.x - cx, f.y - 20 - cy, 70, 0.8);
-  for (const b of shots) hole(mix(b.px, b.x, a) - cx, mix(b.py, b.y, a) - cy, 62, 0.75);
+  for (const b of shots) if (b.k !== 'pal') hole(mix(b.px, b.x, a) - cx, mix(b.py, b.y, a) - cy, 62, 0.75);
   if (W && W.st !== 'gone') { hole(W.x - 20 - cx, W.y - 130 - cy, 230, W.st === 'sleep' ? 0.3 : 0.8); if (W.st !== 'sleep') hole(W.fist.x - cx, W.fist.y - cy, 90, 0.75); for (const v of W.waves) hole(v.x - cx, v.y - 10 - cy, 80, 0.8); }
   if (L.exit !== null) hole(L.exit * T + 24 - cx, exitY() - 70 - cy, 190, 0.95);
   ctx.drawImage(lc, 0, 0, VW, VIEW_H);
@@ -495,7 +513,9 @@ function draw(a = 1) {
   for (const u of urns) if (u.hp > 0 && seen(u.x)) Art.urn(ctx, u.x + (u.hot > 0 ? rnd(-2, 2) : 0), u.y, u.seed, u.hot > 0);
   for (const q of torches) if (seen(q.x)) Art.torch(ctx, q.x, q.y, q.lit, now);
   for (const q of cages) if (seen(q.x)) Art.cage(ctx, q.x + (q.hot > 0 ? rnd(-2, 2) : 0), q.y, now, q.hot > 0);
-  for (const g of glows) { ctx.globalAlpha = Math.min(1, g.l); Art.flareStick(ctx, g.x, g.y, 1.5); Art.glowDot(ctx, g.x + 9, g.y - 2, 3 + Math.random() * 1.5, '#fff6d8', 'rgba(255,120,60,.5)'); ctx.globalAlpha = 1; }
+  for (const g of glows) { ctx.globalAlpha = Math.min(1, g.l); if (g.bare) Art.wreck(ctx, g.x, g.y + 6, now); else Art.flareStick(ctx, g.x, g.y, 1.5); if (!g.bare) Art.glowDot(ctx, g.x + 9, g.y - 2, 3 + Math.random() * 1.5, '#fff6d8', 'rgba(255,120,60,.5)'); ctx.globalAlpha = 1; }
+  for (const o of chands) if (seen(o.x, 90)) Art.chandelier(ctx, mix(o.px, o.x, a), mix(o.py, o.y, a), o.st === 'hang' ? Math.max(o.top, cy - 20) : null, now);
+  for (const f of [...pals].reverse()) Art.miniCandle(ctx, mix(f.px, f.x, a), mix(f.py, f.y, a) - Math.abs(Math.sin(f.t * 11)) * 5 * Math.min(1, f.go / 120), now, false);
   for (const f of friends) Art.miniCandle(ctx, mix(f.px, f.x, a), f.y - Math.abs(Math.sin(f.t * 9)) * 9, now, f.t < 1.3);
   for (const e of foes) if (seen(e.x)) Art.foe(ctx, e, mix(e.px, e.x, a), mix(e.py, e.y, a), e.clock);
   for (const f of flares) Art.flareStick(ctx, mix(f.px, f.x, a), mix(f.py, f.y, a), f.a);
@@ -531,6 +551,8 @@ function draw(a = 1) {
   }
   for (const b of shots) {
     const x = mix(b.px, b.x, a), y = mix(b.py, b.y, a), n = Math.hypot(b.vx, b.vy);
+    if (b.k === 'blaze') { const u = lim(1 - b.l / FEEL.blazeLife, 0, 1), r = 6 + u * 14; ctx.globalAlpha = 1 - u * 0.75; Art.circ(ctx, x, y, r, u < 0.5 ? '#ff8a2e' : '#e0481a'); if (u < 0.7) Art.circ(ctx, x, y, r * 0.55, '#ffe38a'); ctx.globalAlpha = 1; continue; }
+    if (b.k === 'bounce') { ctx.strokeStyle = 'rgba(127,224,240,.5)'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - b.vx / n * 22, y - b.vy / n * 22); ctx.stroke(); Art.glowDot(ctx, x, y, b.r, '#7fe0f0', 'rgba(127,224,240,.3)'); continue; }
     ctx.strokeStyle = b.k === 'pierce' ? 'rgba(255,90,209,.55)' : 'rgba(255,150,40,.45)'; ctx.lineWidth = b.r + 0.4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - b.vx / n * (b.k === 'pierce' ? 34 : 17), y - b.vy / n * (b.k === 'pierce' ? 34 : 17)); ctx.stroke();
     Art.glowDot(ctx, x, y, b.r, b.k === 'pierce' ? '#ff9be6' : '#ffcf5a', b.k === 'pierce' ? 'rgba(255,90,209,.3)' : 'rgba(255,160,40,.3)');
   }

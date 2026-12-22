@@ -13,7 +13,7 @@
 const WARDEN = {
   hp: 105, skin: 0.2, heart: { dx: -14, dy: -122, r: 38 }, half: 104, tall: 246, fist: 42,
   flare: 8, flareSkin: 2, scorch: 2.5,             // a flare burns him in full once every `scorch` seconds, others count as flareSkin
-  relic: { triple: 0.55, pierce: 0.7 },            // relics are made for crowds: each of their sparks does this part to him
+  relic: { triple: 0.55, pierce: 0.7, bounce: 0.65, blaze: 0.3, pal: 0.2 },            // relics are made for crowds: each of their sparks does this part to him
   1: { rest: 1.25, slam: 1.15, quake: 1.0, waves: 1, waveV: 285, stones: 4, order: [['slam'], ['quake'], ['stones'], ['slam'], ['stones'], ['quake']] },
   2: { rest: 1.05, slam: 0.95, quake: 0.95, waves: 2, waveV: 310, stones: 5, order: [['slam', 'stones'], ['quake', 'slam'], ['stones', 'quake'], ['slam', 'slam', 'stones']] },
   heat: { reach: 115, after: 1.2, warn: 1.0, shove: 0.4 },   // px from his body, s near him before it starts, s of warning, s of being pushed

@@ -38,9 +38,9 @@ function snufferMove(react) {
   return { dir, up, jump };
 }
 const BOSS = { warden: { i: 1, from: 360, up: () => W.st !== 'die', left: () => W.hp, enter: () => (L.boss.x - 14) * T, two: () => W.phase === 2 }, snuffer: { i: 0, from: 339, up: () => G.st !== 'die' && G.st !== 'gone', left: () => G.hp, enter: () => (L.snuffer.x0 + 3.7) * T, two: () => G.phase === 2 } };
-const enter = (who, wp) => { const B = BOSS[who]; newGame(B.i, null, B.from); show('play'); if (wp) { P.weapon = wp; P.ammo = FEEL[wp]; } P.x = B.enter(); return B; };
-window.fight = (who, style, wp, react = 0.2) => {
-  const B = enter(who, wp), o = { hits: [], two: false }; let hp = P.hp, t = 0; seen = '';
+const enter = (who, wp, n = 0) => { const B = BOSS[who]; newGame(B.i, null, B.from); show('play'); if (wp) { P.weapon = wp; P.ammo = FEEL[wp]; } P.x = B.enter(); setPals(n); return B; };
+window.fight = (who, style, wp, react = 0.2, n = 0) => {     // n: friends beside him
+  const B = enter(who, wp, n), o = { hits: [], two: false }; let hp = P.hp, t = 0; seen = '';
   while (state === 'play' && t < 200 && B.up()) {
     t += 1 / 60; steer(who === 'warden' ? wardenMove(style, react) : snufferMove(react)); advance(1 / 60);
     if (P.hp < hp) o.hits.push(who === 'warden' ? W.phase + W.st : G.phase + G.st); hp = P.hp; o.two = o.two || B.two(); if (score.deaths) break;
@@ -48,8 +48,8 @@ window.fight = (who, style, wp, react = 0.2) => {
   release(); o.won = !B.up(); o.sec = +t.toFixed(0); o.deaths = score.deaths; o.left = +B.left().toFixed(0); return o;
 };
 // Plays blind: always right and fire, a jump every `every` seconds, sometimes aiming up or throwing every flare. Looks at nothing. dir: -1 goes left, 0 turns around every 2 s
-window.blind = (who, wp, up, fl, every, way = 1) => {
-  const B = enter(who, wp); let t = 0, j = 0; hold('KeyJ', true); if (up) hold('ArrowUp', true);
+window.blind = (who, wp, up, fl, every, way = 1, n = 0) => {
+  const B = enter(who, wp, n); let t = 0, j = 0; hold('KeyJ', true); if (up) hold('ArrowUp', true);
   while (state === 'play' && t < 150 && !score.deaths && B.up()) {
     const d = way || (Math.floor(t / 2) % 2 ? -1 : 1); hold('ArrowRight', d > 0); hold('ArrowLeft', d < 0);
     if (every && (j += 1 / 60) > every) { j = 0; key('Space', false); key('Space'); } if (fl) { key('KeyK'); key('KeyK', false); } advance(1 / 60); t += 1 / 60;

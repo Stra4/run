@@ -12,7 +12,7 @@
  */
 'use strict';
 const SNUFFER = {
-  hp: 90, half: 34, tall: 104, speed: 285, snuff: 0.55, glow: 3.4, back: 0.35, relic: { triple: 0.38, pierce: 0.55 }, flare: 6, scorch: 2.5,
+  hp: 90, half: 34, tall: 104, speed: 285, snuff: 0.55, glow: 3.4, back: 0.35, relic: { triple: 0.38, pierce: 0.55, bounce: 0.7, blaze: 0.25, pal: 0.25 }, flare: 6, scorch: 2.5,
   1: { rest: 0.75, leap: 1.15, dash: 1.1, order: ['steal', 'leap', 'steal', 'dash'] },
   2: { rest: 0.5, leap: 1.0, dash: 0.95, order: ['steal', 'leap', 'leap', 'steal', 'dash', 'dash'] },
   lock: 0.35, lead: 0.85, air: 0.75, high: 200, reach: 62, above: 140, run: 540, low: 74, stuck: 1.0, dizzy: 1.5, wake: 2.0, die: 2.6
