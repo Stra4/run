@@ -16,23 +16,23 @@ js/audio.js   Sound synthesized effects and music
 js/input.js   Input keyboard and touch
 js/levels.js        the stages, designed by hand
 js/art.js     Art   characters, props, the Warden, the HUD
-js/places.js        what each stage looks like: palette, backdrop, the way down between stages
+js/places.js        the four places of the crypt: palette, backdrop, the way down between stages
 js/foes.js          the enemies: behaviour and numbers (FOE)
 js/boss.js          The Warden: attacks and numbers (WARDEN)
+js/snuffer.js       The Great Snuffer: attacks and numbers (SNUFFER)
+js/moments.js       the floor that gives way (CAVE), the chase (CHASE), coffins in the way
 js/game.js          physics, weapons, torches, sparks, camera, screens; all feel numbers are in FEEL at the top
 tests/run_all.js    automated tests (not part of the game)
-tests/bots.js       careful and blind players for the fight with the Warden
+tests/bots.js       the players: whole stages, careful and blind for the two bosses, the chase
 ```
 
 ## Stages
 
-1. The Broken Stairs
-2. The Hanging Galleries
-3. The Warden's Stair
-4. The Warden's Hall (boss)
+1. The Broken Stairs: chapel, the floor gives way, hanging galleries, The Great Snuffer
+2. The Warden's Stair: catacomb, the chase, The Warden
 
-Flares and the relic weapon come along to the next stage. The title screen lists every stage while
-`ALL_STAGES` in js/game.js is true; set it to false for a release, then only reached stages are listed.
+Flares and the relic weapon come along to the next stage. The title screen lists every stage, with shortcuts
+to the great moments (`jumps` in js/levels.js), while `ALL_STAGES` in js/game.js is true; set it to false for a release, then only reached stages are listed.
 
 ## Controls
 

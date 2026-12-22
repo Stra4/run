@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   const KEY = 'candlecryptrun.save.v1';
-  const DEFAULTS = { stage: 0, wins: 0, bestTimes: {}, settings: { muted: false } };
+  const DEFAULTS = { stage: 0, map: 2, wins: 0, bestTimes: {}, settings: { muted: false } };
   let data = JSON.parse(JSON.stringify(DEFAULTS));
 
   const Save = window.Save = {
@@ -16,8 +16,11 @@
     },
     load() {
       let p = {};
-      try { p = JSON.parse(Save.backend.getItem(KEY)) || {}; } catch (e) { p = {}; }
+      try { p = JSON.parse(Save.backend.getItem(KEY)) || {}; if (typeof p !== 'object') p = {}; } catch (e) { p = {}; }
       data = { ...JSON.parse(JSON.stringify(DEFAULTS)), ...p, settings: { ...DEFAULTS.settings, ...p.settings } };
+      // map 2 (build 10): two stages instead of four. The third and the hall of the Warden are now the second
+      const n = Number.isInteger(data.stage) && data.stage > 0 ? data.stage : 0; data.stage = p.map === 2 ? n : n >= 2 ? 1 : 0; data.map = 2;
+      if (!data.bestTimes || typeof data.bestTimes !== 'object') data.bestTimes = {};
     },
     get(k) { return data[k]; },
     set(k, v) { data[k] = v; Save.backend.setItem(KEY, JSON.stringify(data)); },

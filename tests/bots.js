@@ -1,32 +1,105 @@
-// Two ways to fight the Warden, for tests/run_all.js. Both use the real keys.
-// A careful player who reacts after `react` seconds. style 'near': steps in to strike when the heart opens, steps out again. 'plank': strikes from the planks
-window.fight = (style, wp, react = 0.2) => {
-  const K = {}, set = (c, v) => { if (!!K[c] !== v) { K[c] = v; key(c, v); } }, o = { hits: [], two: false }; if (wp) { P.weapon = wp; P.ammo = FEEL[wp]; } P.x = 18 * T; let hp = P.hp, t = 0, seen = '', since = 0;
-  const front = W.x - WARDEN.half;
-  while (state === 'play' && t < 260 && W.st !== 'die') {
-    t += 1 / 60; if (W.st !== seen) { seen = W.st; since = 0; } since += 1 / 60;
-    let to = style === 'near' ? (heartOpen() && W.near < 0.9 ? front - 14 : front - 200) : 25.2 * T, up = style === 'near' && P.x > front - 60, jump = false, down = false;
-    const v = W.waves.find(v => (P.x - v.x) * v.d > 0 && Math.abs(P.x - v.x) < 70);
-    if (!L.shut) to = P.x + 50;
-    else if (since > react || W.stones.length) {
-      if (W.st === 'heat') { if (P.x > front - 150) to = front - 200; up = false; }
-      else if (W.st === 'slam' && W.t > 0.4 || W.st === 'fall') { to = W.tx - W.left < 170 ? W.tx + 90 : W.tx - 90; up = false; }
-      if (W.stones.length) { let bd = 1e9, best = P.x; for (let x = W.left + 20; x < front - 12; x += 6) if (W.stones.every(s => Math.abs(s.x - x) > 46) && Math.abs(x - P.x) < bd) { bd = Math.abs(x - P.x); best = x; } to = best; up = up && Math.abs(best - P.x) < 9; }
-    }
-    if (v && P.ground && P.y > 9.5 * T) jump = true;
-    if (style === 'plank' && P.ground && P.y > 9.5 * T && Math.abs(to - P.x) < 40 && !W.stones.length && W.st !== 'slam' && W.st !== 'fall') jump = true;
-    if (style === 'near' && heartOpen() && P.ground && !up && P.x < front - 60 && P.x > front - 330 && Math.abs(to - P.x) < 12) jump = true;
-    let dir = Math.abs(to - P.x) < 9 ? 0 : Math.sign(to - P.x); if (!dir && P.face < 0) dir = 1;
-    if (dir < 0) up = false;
-    set('ArrowRight', dir > 0 || up); set('ArrowLeft', dir < 0); set('ArrowUp', up); set('KeyJ', true);
-    if (P.ground) { set('Space', false); if (jump) set('Space', true); } else if (P.vy > 0) set('Space', false);
-    if (L.shut && !o.t0) o.t0 = t; advance(1 / 60); if (P.hp < hp) o.hits.push(W.phase + W.st + (W.waves.length ? '~' : '') + (W.stones.length ? 'o' : '')); hp = P.hp; if (W.phase === 2) o.two = true;
+// The players of tests/run_all.js. All of them use the real keys. Time is driven by hand, 60 pictures a second.
+const HELD = {}, hold = (c, v) => { if (!!HELD[c] !== !!v) { HELD[c] = !!v; key(c, !!v); } };
+window.release = () => { for (const c in HELD) hold(c, false); };
+const steer = ({ dir = 0, up = false, jump = false }) => {
+  hold('ArrowRight', dir > 0); hold('ArrowLeft', dir < 0); hold('ArrowUp', up); hold('KeyJ', true);
+  if (P.ground) { hold('Space', false); if (jump) hold('Space', true); } else if (P.vy > 0) hold('Space', false);
+};
+
+// Against the Warden, reacting after `react` seconds. style 'near': steps in to strike when the heart opens, steps out again. 'plank': strikes from the planks
+let seen = '', since = 0;
+function wardenMove(style, react) {
+  if (W.st !== seen) { seen = W.st; since = 0; } since += 1 / 60;
+  const front = W.x - WARDEN.half, floor = W.y - 0.5 * T;
+  let to = style === 'near' ? (heartOpen() && W.near < 0.9 ? front - 14 : front - 200) : W.x - 6.8 * T, up = style === 'near' && P.x > front - 60, jump = false;
+  const v = W.waves.find(v => (P.x - v.x) * v.d > 0 && Math.abs(P.x - v.x) < 70);
+  if (!L.shut) to = P.x + 50;
+  else if (since > react || W.stones.length) {
+    if (W.st === 'heat') { if (P.x > front - 150) to = front - 200; up = false; }
+    else if (W.st === 'slam' && W.t > 0.4 || W.st === 'fall') { to = W.tx - W.left < 170 ? W.tx + 90 : W.tx - 90; up = false; }
+    if (W.stones.length) { let bd = 1e9, best = P.x; for (let x = W.left + 20; x < front - 12; x += 6) if (W.stones.every(s => Math.abs(s.x - x) > 46) && Math.abs(x - P.x) < bd) { bd = Math.abs(x - P.x); best = x; } to = best; up = up && Math.abs(best - P.x) < 9; }
   }
-  for (const k in K) set(k, false); o.won = W.st === 'die'; o.sec = +(t - o.t0).toFixed(0); o.deaths = score.deaths; o.left = +W.hp.toFixed(0); return o;
+  if (v && P.ground && P.y > floor) jump = true;
+  if (style === 'plank' && P.ground && P.y > floor && Math.abs(to - P.x) < 40 && !W.stones.length && W.st !== 'slam' && W.st !== 'fall') jump = true;
+  if (style === 'near' && heartOpen() && P.ground && !up && P.x < front - 60 && P.x > front - 330 && Math.abs(to - P.x) < 12) jump = true;
+  let dir = Math.abs(to - P.x) < 9 ? 0 : Math.sign(to - P.x); if (!dir && P.face < 0) dir = 1; if (dir < 0) up = false; if (up) dir = 1;
+  return { dir, up, jump };
+}
+// Against the Great Snuffer: out of the mark, over the dash, strikes while he glows or shows his back, lights the torches again
+function snufferMove(react) {
+  if (G.st !== seen) { seen = G.st; since = 0; } since += 1 / 60;
+  const mid = (G.lo + G.hi) / 2, dx = G.x - P.x; let to = P.x, up = false, jump = false; const late = since < react;
+  if (G.st === 'gone') return null;
+  if ((G.st === 'crouch' && G.t > 0.4 || G.st === 'air') && !late) { if (Math.abs(P.x - G.tx) < 105) to = G.tx + (G.tx - G.lo < 150 ? 1 : G.hi - G.tx < 150 ? -1 : Math.sign(P.x - G.tx) || 1) * 125; }
+  else if (G.st === 'dash') { if (Math.abs(dx) < 175 && Math.sign(dx) !== G.face) jump = true; }
+  else if (G.glow > 0 || G.st === 'dizzy' || G.st === 'aim') to = Math.abs(dx) > 240 ? P.x + Math.sign(dx) * 40 : Math.abs(dx) < 90 ? P.x - (Math.sign(dx) || 1) * 40 : P.x;
+  else { const q = G.lamps.filter(q => !q.lit).sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x))[0]; if (q) { to = q.x; up = Math.abs(q.x - P.x) < 14; } }
+  let dir = Math.abs(to - P.x) < 9 ? 0 : Math.sign(to - P.x); if (!dir && !up && Math.sign(dx) !== P.face) dir = Math.sign(dx);
+  return { dir, up, jump };
+}
+const BOSS = { warden: { i: 1, from: 360, up: () => W.st !== 'die', left: () => W.hp, enter: () => (L.boss.x - 14) * T, two: () => W.phase === 2 }, snuffer: { i: 0, from: 339, up: () => G.st !== 'die' && G.st !== 'gone', left: () => G.hp, enter: () => (L.snuffer.x0 + 3.7) * T, two: () => G.phase === 2 } };
+const enter = (who, wp) => { const B = BOSS[who]; newGame(B.i, null, B.from); show('play'); if (wp) { P.weapon = wp; P.ammo = FEEL[wp]; } P.x = B.enter(); return B; };
+window.fight = (who, style, wp, react = 0.2) => {
+  const B = enter(who, wp), o = { hits: [], two: false }; let hp = P.hp, t = 0; seen = '';
+  while (state === 'play' && t < 200 && B.up()) {
+    t += 1 / 60; steer(who === 'warden' ? wardenMove(style, react) : snufferMove(react)); advance(1 / 60);
+    if (P.hp < hp) o.hits.push(who === 'warden' ? W.phase + W.st : G.phase + G.st); hp = P.hp; o.two = o.two || B.two(); if (score.deaths) break;
+  }
+  release(); o.won = !B.up(); o.sec = +t.toFixed(0); o.deaths = score.deaths; o.left = +B.left().toFixed(0); return o;
 };
-// Plays blind: always right and fire, a jump every `every` seconds, sometimes aiming up or throwing every flare. Looks at nothing.
-window.blind = (wp, up, fl, every) => {
-  if (wp) { P.weapon = wp; P.ammo = FEEL[wp]; } P.x = 16.5 * T; let t = 0, j = 0; key('ArrowRight'); key('KeyJ'); if (up) key('ArrowUp');
-  while (state === 'play' && t < 150 && !score.deaths && W.st !== 'die') { if (every && (j += 1 / 60) > every) { j = 0; key('Space', false); key('Space'); } if (fl) { key('KeyK'); key('KeyK', false); } advance(1 / 60); t += 1 / 60; }
-  for (const c of ['ArrowRight', 'KeyJ', 'ArrowUp', 'Space']) key(c, false); return { won: W.st === 'die', left: W.hp };
+// Plays blind: always right and fire, a jump every `every` seconds, sometimes aiming up or throwing every flare. Looks at nothing. dir: -1 goes left, 0 turns around every 2 s
+window.blind = (who, wp, up, fl, every, way = 1) => {
+  const B = enter(who, wp); let t = 0, j = 0; hold('KeyJ', true); if (up) hold('ArrowUp', true);
+  while (state === 'play' && t < 150 && !score.deaths && B.up()) {
+    const d = way || (Math.floor(t / 2) % 2 ? -1 : 1); hold('ArrowRight', d > 0); hold('ArrowLeft', d < 0);
+    if (every && (j += 1 / 60) > every) { j = 0; key('Space', false); key('Space'); } if (fl) { key('KeyK'); key('KeyK', false); } advance(1 / 60); t += 1 / 60;
+  }
+  release(); key('Space', false); return { won: !B.up(), left: B.left(), t };
 };
+
+// A simple player of whole stages. climbs: where the way up is a zigzag, [from column, to column, points to reach].
+// o.stop: [[column, seconds], ...] places where he stands still for a while (mistakes in the chase). o.until: stop when it is true
+window.playStage = (climbs, o = {}) => {
+  const near = (e, a, b) => (e.x - P.x) > a && (e.x - P.x) < b && Math.abs(e.y - P.y) < 70, zone = climbs[0], climb = zone[2], climbing = () => P.x / T > zone[0] - 1 && P.x / T < zone[1];
+  const falls = [], hits = [], when = {}, stop = (o.stop || []).map(q => [...q]); let ci = 0, hp = P.hp, t = 0; seen = '';
+  while (state === 'play' && t < (o.max || 420) && !(o.until && o.until())) {
+    t += 1 / 60; const c = P.x / T, run = chasing(); let dir = 1, jump = false, up = false, move = null;
+    if (bossUp()) move = W.st === 'die' ? {} : wardenMove('plank', 0.25); else if (snufferUp()) move = G.st === 'die' ? {} : snufferMove(0.25);
+    if (!move) {
+      if (c < zone[0] - 3) ci = 0;
+      if (c > zone[0] && c < zone[1] && ci < climb.length) {
+        const [gx, gr] = climb[ci]; if (P.ground && Math.round(P.y / T) === gr && Math.abs(c - gx) < 1.6) ci++;
+        const [tx] = climb[Math.min(ci, climb.length - 1)]; dir = Math.abs(tx - c) < 0.15 ? 0 : Math.sign(tx - c); jump = Math.abs(tx - c) < 2.3;
+      } else {
+        const r = Math.round(P.y / T), wall = L.at(Math.floor(c + 0.75), r - 1) === 1, a = Math.floor((P.x + 22) / T);
+        let pit = true; for (let y = r; y < L.h; y++) if (L.at(a, y)) pit = false; jump = (wall && !L.solid.has((r - 1) * L.w + Math.floor(c + 0.75))) || pit;
+      }
+      // like a careful beginner: stop and shoot what is ahead, aim up at what flies, jump over a running beetle
+      const ahead = foes.filter(e => near(e, 0, 230)), high = foes.some(e => e.y < P.y - 70 && Math.abs(Math.abs(e.x - P.x) - (P.y - 20 - e.y)) < 40 && e.x > P.x);
+      if (ahead.length && P.ground && !climbing() && !run) { dir = 0; jump = ahead.some(e => e.st === 'charge' && e.x - P.x < 95) || (L.at(Math.floor(c + 0.75), Math.round(P.y / T) - 1) === 1); if (P.face < 0) dir = 1; }
+      up = high && !ahead.length && !run; const amb = ambushes.find(a => a.st === 'on');
+      if (amb) {                                   // locked in: go for the nearest one, from below if it is high up
+        const e = foes.filter(e => e.trap === amb).sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x))[0]; dir = 0; up = false;
+        if (e) { const dx = e.x - P.x, dy = P.y - 20 - e.y; if (dy < 42) dir = Math.abs(dx) > 230 || Math.sign(dx) !== P.face ? Math.sign(dx) : 0; else { up = Math.abs(dx) < 26; dir = Math.abs(dx) < 14 ? 0 : Math.sign(dx); } }
+        jump = foes.some(e => e.st === 'charge' && Math.abs(e.x - P.x) < 95 && Math.sign(e.x - P.x) !== e.face && Math.abs(e.y - P.y) < 60);
+      }
+      const s = stop.find(q => q[1] > 0 && c > q[0] && P.ground); if (s) { s[1] -= 1 / 60; dir = 0; jump = false; }
+      move = { dir, up, jump };
+    }
+    if (o.still) move = {};
+    steer(move); const st = [cave && cave.st, chase && chase.st, G && G.st, W && W.st].join(); advance(1 / 60);
+    if (cave && !when.fall && L.fell) when.fall = t; if (chase && !when.chase && chasing()) when.chase = t; if (chase && !when.gate && chase.st === 'shut') when.gate = t; if (G && !when.boss && snufferUp() || W && !when.boss && bossUp()) when.boss = t;
+    if (P.hp < hp) (P.y > camBottom() * T ? falls : hits).push(c.toFixed(0) + (G && snufferUp() ? 'S' : W && bossUp() ? 'W' : '')); hp = P.hp;
+  }
+  release(); for (const k in when) when[k] = +when[k].toFixed(0);
+  return { state, t, runT, falls, hits, when, deaths: score.deaths, foes: foes.length, lit: torches.filter(q => q.lit).length, traps: ambushes.filter(a => a.st === 'done').length + '/' + ambushes.length, at: P.x / T, chase: chase && chase.st, back: P.back };
+};
+window.CLIMBS = [[[127, 137, [[132, 8], [128.6, 6], [132, 4], [136, 4]]]], [[129, 139, [[134, 9], [130.6, 7], [134, 5], [138, 5]]]]];
+// Puts Candle on the floor of column c of stage s, as if he had come there from the torch before it
+window.put = (s, c) => {
+  newGame(s, null, (LEVELS[s].torches.filter(q => q[0] <= c).sort((a, b) => b[0] - a[0])[0] || [0])[0]); show('play'); const top = camTop(); let r = top; const x = Math.floor(c);
+  while (r < L.h && L.at(x, r) === 1) r++; while (r < L.h && !L.at(x, r)) r++; if (r >= L.h || r >= camBottom()) return false;
+  P.x = P.px = c * T; P.y = P.py = r * T; P.vx = P.vy = 0; P.ground = true; moveCam(1); cam.px = cam.x; cam.py = cam.y; return true;
+};
+// The chase from its torch, until the gate or the dark
+window.runChase = (stop, o = {}) => { newGame(1, null, 221); show('play'); return playStage(CLIMBS[1], { stop, max: 60, until: () => chase.st === 'shut' || chase.st === 'ate', ...o }); };

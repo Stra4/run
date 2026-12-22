@@ -2,7 +2,7 @@
 // Needs Playwright with Chromium. Time is driven by hand, so results never depend on the machine.
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium, devices } = require('playwright');
-const ROOT = path.dirname(__dirname), PORT = 8766, URL_ = `http://localhost:${PORT}/`;
+const ROOT = path.dirname(__dirname), BOTS = path.join(__dirname, 'bots.js'); let URL_;
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
 const srv = http.createServer((q, r) => {
   const f = path.join(ROOT, q.url === '/' ? 'index.html' : decodeURIComponent(q.url.split('?')[0]));
@@ -13,7 +13,7 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
 
 (async () => {
   const jobs = [];                                // independent tests, all at once
-  await new Promise(r => srv.listen(PORT, r));
+  await new Promise(r => srv.listen(0, r)); URL_ = `http://localhost:${srv.address().port}/`;
   const br = await chromium.launch(); const problems = [];
   async function open(opt = {}) {
     const c = await br.newContext({ viewport: { width: 960, height: 600 }, ...opt }), p = await c.newPage();
@@ -24,7 +24,7 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
       window.key = (code, on = true) => dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code, bubbles: true, cancelable: true }));
       window.run = (sec, hz = 60) => { for (let i = 0; i < Math.round(sec * hz); i++) advance(1 / hz); };
     });
-    await p.goto(URL_); await p.evaluate(paint => { if (!paint) window.draw = () => {}; return document.fonts.ready; }, !!(opt.hasTouch || opt.live)); return p;
+    await p.goto(URL_); await p.addScriptTag({ path: BOTS }); await p.evaluate(paint => { if (!paint) window.draw = () => {}; return document.fonts.ready; }, !!(opt.hasTouch || opt.live)); return p;
   }
   const play = p => p.evaluate(() => { document.querySelector('.main').click(); });
 
@@ -32,96 +32,110 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
     const p = await open();
     const r = await p.evaluate(() => LEVELS.map(d => {
       const L = loadLevel(d), bad = [];
-      for (const [x, r] of [...d.urns, ...d.torches, ...d.cages, ...d.relics.map(q => q.slice(1)), ...d.foes.filter(f => f[0] === 'skull' || f[0] === 'charger').map(f => f.slice(1)), d.start, [d.exit || 5, d.ground.at(-1)[2]]]) if (!L.at(x, r) || L.at(x, r - 1) === 1) bad.push('floating ' + [x, r]);
+      for (const [x, r] of [...d.urns, ...d.torches, ...d.cages, ...d.relics.map(q => q.slice(1)), ...d.foes.filter(f => f[0] === 'skull' || f[0] === 'charger').map(f => f.slice(1)), d.start, [d.exit || 5, d.exit ? d.ground.at(-1)[2] : d.start[1]]]) if (!L.at(x, r) || L.at(x, r - 1) === 1) bad.push('floating ' + [x, r]);
       let run = 0, widest = 0; for (let x = 0; x < d.w; x++) { const f = d.ground.some(g => x >= g[0] && x <= g[1]) || d.ledges.some(g => x >= g[0] && x < g[0] + g[2]); run = f ? 0 : run + 1; widest = Math.max(widest, run); }
       return { id: d.id, bad, widest };
     }));
     for (const l of r) { ok(!l.bad.length, l.id + ': everything stands on floor', l.bad.join(' ')); ok(l.widest <= 3, l.id + ': widest pit is at most 3 tiles', l.widest); }
     await p.context().close();
   });
-  // a simple bot plays each stage with the real keys. climbs: where the way up is a zigzag, [from column, to column, points to reach]
-  for (const [n, name, climbs, most] of [[0, 'stage 1', [[127, 137, [[132, 8], [128.6, 6], [132, 4], [136, 4]]]], 1], [1, 'stage 2', [[155, 165, [[160, 8], [156.6, 6], [160, 4], [164, 4]]]], 2], [2, 'stage 3', [[162, 172, [[167, 9], [163.6, 7], [167, 5], [171, 5]]]], 3]]) jobs.push(async () => {
-    const p = await open(); await p.click(`[data-a=stage][data-i="${n}"]:not(.main)`);
-    const r = await p.evaluate(climbs => {
-      const K = {}; const set = (c, v) => { if (!!K[c] !== v) { K[c] = v; key(c, v); } };
-      const near = (e, a, b) => (e.x - P.x) > a && (e.x - P.x) < b && Math.abs(e.y - P.y) < 70; const zone = climbs[0], climb = zone[2]; let ci = 0; const climbing = () => P.x / T > zone[0] - 1 && P.x / T < zone[1]; let hp = P.hp, falls = [], hits = [], t = 0;
-      while (state === 'play' && t < 300) {
-        t += 1 / 60; const c = P.x / T; let dir = 1, jump = false;
-        if (c < zone[0] - 3) ci = 0;
-        if (c > zone[0] && c < zone[1] && ci < climb.length) {
-          const [gx, gr] = climb[ci]; if (P.ground && Math.round(P.y / T) === gr && Math.abs(c - gx) < 1.6) ci++;
-          const [tx] = climb[Math.min(ci, climb.length - 1)]; dir = Math.abs(tx - c) < 0.15 ? 0 : Math.sign(tx - c); jump = Math.abs(tx - c) < 2.3;
-        } else {
-          const r = Math.round(P.y / T), wall = L.at(Math.floor(c + 0.75), r - 1) === 1, a = Math.floor((P.x + 22) / T);
-          let pit = true; for (let y = r; y < L.h; y++) if (L.at(a, y)) pit = false; jump = wall || pit;
-        }
-        // like a careful beginner: stop and shoot what is ahead, aim up at what flies, jump over a running beetle
-        const ahead = foes.filter(e => near(e, 0, 230)), high = foes.some(e => e.y < P.y - 70 && Math.abs(Math.abs(e.x - P.x) - (P.y - 20 - e.y)) < 40 && e.x > P.x);
-        if (ahead.length && P.ground && !climbing()) { dir = 0; jump = ahead.some(e => e.st === 'charge' && e.x - P.x < 95); if (P.face < 0) dir = 1; }
-        let up = high && !ahead.length; const amb = ambushes.find(a => a.st === 'on');
-        if (amb) {                                 // locked in: go for the nearest one, from below if it is high up
-          jump = false; const e = foes.filter(e => e.trap === amb).sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x))[0]; dir = 0; up = false;
-          if (e) { const dx = e.x - P.x, dy = P.y - 20 - e.y; if (dy < 42) dir = Math.abs(dx) > 230 || Math.sign(dx) !== P.face ? Math.sign(dx) : 0; else { up = Math.abs(dx) < 26; dir = Math.abs(dx) < 14 ? 0 : Math.sign(dx); } }
-          jump = foes.some(e => e.st === 'charge' && Math.abs(e.x - P.x) < 95 && Math.sign(e.x - P.x) !== e.face && Math.abs(e.y - P.y) < 60);
-        }
-        set('ArrowUp', up);
-        set('ArrowRight', dir > 0); set('ArrowLeft', dir < 0); set('KeyJ', true);
-        if (P.ground) { set('Space', false); if (jump) set('Space', true); } else if (P.vy > 0) set('Space', false);
-        advance(1 / 60); if (P.hp < hp) { (P.y > L.h * T ? falls : hits).push(c.toFixed(0)); } hp = P.hp;
+  // a simple bot (tests/bots.js) plays each stage with the real keys, its great moments and its boss
+  for (const [n, name] of [[0, 'stage 1'], [1, 'stage 2']]) jobs.push(async () => {
+    const p = await open(); await p.click(`[data-a=stage][data-i="${n}"]:not(.main):not([data-x])`); const r = await p.evaluate(n => playStage(CLIMBS[n]), n);
+    ok(r.state === 'clear', name + ': a bot reaches the end', `${r.runT.toFixed(0)} s, column ${r.at.toFixed(0)}, ${JSON.stringify(r.when)}`); ok(!r.falls.length, name + ': the bot never falls', r.falls.join(' '));
+    ok(r.deaths <= n + 1, name + `: fair, a simple bot loses its flame ${n + 1} times at most`, `${r.deaths} times, hit at columns ${r.hits.join(' ')}, foes left ${r.foes}, torches ${r.lit}, ambushes ${r.traps}`); await p.context().close();
+  });
+  // the two bosses: whoever heeds the warnings wins, whoever plays blind loses, whatever they carry
+  for (const [who, name, style, lo, hi] of [['warden', 'the Warden', 'near', 60, 95], ['warden', 'the Warden', 'plank', 60, 95], ['snuffer', 'the Great Snuffer', '', 35, 62]]) for (const half of [[[null, 0.15], [null, 0.35]], [['triple', 0.35], ['pierce', 0.35]]]) jobs.push(async () => {
+    const p = await open(), r = await p.evaluate(([who, style, half]) => half.map(([w, react]) => fight(who, style, w, react)), [who, style, half]), n = `${name} (${style || 'all'}, ${half[0][0] || 'sparks'})`;
+    ok(r.every(q => q.won && q.two && !q.deaths && q.hits.length <= 3), n + ' falls to one who dodges', r.map(q => `${q.sec} s, hit ${q.hits.length}`).join(' | ')); ok(r.every(q => q.sec >= lo && q.sec <= hi), `${n}: the fight lasts ${lo} to ${hi} s`); await p.context().close();
+  });
+  for (const [who, way] of [['warden', 1], ['snuffer', 1], ['snuffer', -1]]) for (const w of [null, 'triple', 'pierce']) jobs.push(async () => {
+    const p = await open(), r = await p.evaluate(([who, w, way]) => { const o = []; for (const up of [0, 1]) for (const fl of [0, 1]) for (const e of [0, 0.5, 0.7, 0.9, 1.2, 1.6]) o.push(blind(who, w, up, fl, e, way)); return o; }, [who, w, way]);
+    ok(r.every(q => !q.won), `blind play never beats the ${who} (${w || 'sparks'}, ${way > 0 ? 'right' : 'left'})`, `${r.filter(q => q.won).length} of ${r.length} won, ${Math.min(...r.map(q => q.left)).toFixed(0)} left at best`); await p.context().close();
+  });
+  for (const w of [null, 'triple', 'pierce']) jobs.push(async () => {   // to and fro across the hall: luck may win once in a while, no more
+    const p = await open(), r = await p.evaluate(w => { const o = []; for (const f of [0, 1]) for (const e of [0.5, 0.9, 1.6]) o.push(blind('snuffer', w, 0, f, e, 0)); return o.filter(q => q.won).length; }, w); ok(r <= 1, `running to and fro blindly does not beat the snuffer (${w || 'sparks'})`, `${r} of 6 won`); await p.context().close();
+  });
+  jobs.push(async () => { // the Great Snuffer step by step
+    const p = await open(), r = await p.evaluate(() => {
+      const o = { each: {} }, B = SNUFFER, start = () => { newGame(0, null, 339); show('play'); P.x = 349 * T; run(0.1); o.up = snufferUp() && L.bars.length === 2; snuffGo('rest'); G.y = G.floor; G.x = 356 * T; };
+      const until = (f, s = 12) => { let t = 0; while (!f() && t < s) { advance(1 / 60); t += 1 / 60; } return t; }, spark = (dx, k = 'spark') => ({ x: G.x + dx, y: G.floor - 40, vx: -Math.sign(dx) * 600, vy: 0, r: 5, dmg: 1, k, hit: new Set(), l: 1 });
+      for (const ph of [1, 2]) for (const a of ['leap', 'dash']) { start(); G.phase = ph; G.n = B[ph].order.indexOf(a); let warned = 0, hit = null; for (let i = 0; i < 400 && hit === null; i++) { advance(1 / 60); if (G.st !== 'rest') warned += 1 / 60; if (P.hp < 6) hit = +warned.toFixed(2); } o.each[a + ph] = hit; }
+      start(); until(() => G.lamps.some(q => !q.lit)); o.stole = [G.glow > 0, P.hp, G.lamps.filter(q => q.lit).length]; let h = G.hp; G.face = -1; shotAtSnuffer(spark(-20)); o.lit = h - G.hp;
+      G.glow = 0; h = G.hp; shotAtSnuffer(spark(-20)); o.front = h - G.hp; h = G.hp; shotAtSnuffer(spark(20)); o.behind = h - G.hp;
+      const q = G.lamps.find(q => !q.lit); shotAtSnuffer({ x: q.x, y: q.y - 90, vx: 0, vy: -600, r: 5, dmg: 1, hit: new Set() }); o.relit = q.lit;
+      start(); P.inv = 0; P.hp = 1; hurt(1, P.x + 5); run(2.2); o.again = G.st === 'sleep' && G.hp === B.hp && G.lamps.every(q => q.lit) && !L.bars.length && Math.abs(P.x / T - 339.5) < 0.2;
+      start(); for (const q of G.lamps) q.lit = false; G.glow = 1; G.hp = 0.5; shotAtSnuffer(spark(-20)); o.die = G.st; run(3); o.end = [G.st, G.lamps.every(q => q.lit), L.bars.length, flood()]; return o;
+    });
+    ok(r.up && Object.values(r.each).every(v => v >= 0.9), 'snuffer: the bars drop; each attack hits who stands still, after 0.9 s of warning or more', JSON.stringify(r.each)); ok(r.stole.join() === 'true,6,3' && r.relit, 'snuffer: he takes the light of a torch and hurts nobody; a spark lights it again', r.stole.join());
+    ok(r.lit === 1 && r.front === 0 && r.behind > 0 && r.behind < 0.5, 'snuffer: full damage while he glows, none from the front in the dark, a little from behind', JSON.stringify([r.lit, r.front, r.behind])); ok(r.again, 'snuffer: after a defeat you are at the torch and all begins again'); ok(r.die === 'die' && r.end.join() === 'gone,true,0,1', 'snuffer: at the end all the light is free and the way is open', r.end.join()); await p.context().close();
+  });
+  for (const part of [0, 1]) jobs.push(async () => { // the floor gives way: from every place on it, whatever he does, he lands below, whole, and can go on
+    const p = await open(), r = await p.evaluate(part => {
+      const o = { bad: [], n: 0 }, q = LEVELS[0].collapse, keys = [[], ['ArrowLeft'], ['ArrowRight'], ['Space'], ['ArrowLeft', 'Space'], ['ArrowRight', 'KeyJ', 'Space'], ['ArrowDown', 'Space']];
+      for (let i = part; i < 15; i += 2) for (const ks of keys) {
+        newGame(0, null, 155); show('play'); foes = []; P.x = (q.at + 0.3) * T; P.y = q.y * T; run(0.05); P.x = (q.x0 + 0.1 + i * (q.x1 - q.x0 + 0.5) / 14) * T; o.n++; const hp = P.hp; ks.forEach(k => key(k)); let t = 0;
+        while (cave.st !== 'done' && t < 7) { advance(1 / 60); t += 1 / 60; if (ks.includes('Space') && Math.floor(t * 60) % 40 === 0) { key('Space', false); key('Space'); } }
+        ks.forEach(k => key(k, false)); if (cave.st !== 'done') { key('ArrowRight'); while (cave.st !== 'done' && t < 20) { if (P.ground) { key('Space', false); if (Math.floor(t * 60) % 20 === 0) key('Space'); } advance(1 / 60); t += 1 / 60; } key('ArrowRight', false); key('Space', false); }     // he ran back, or stood on the edge: he walks on
+        const name = i + ks.join('+'); if (cave.st !== 'done' || !P.ground || P.hp !== hp || score.deaths) { o.bad.push(name + ' ' + cave.st + P.hp); continue; }
+        run(0.3); if (!torches.find(t => t.x === (q.torch + 0.5) * T).lit) o.bad.push('torch ' + name); let far = 0; key('ArrowRight'); for (let k = 0; k < 900 && P.x < 188 * T; k++) { if (P.ground) { key('Space', false); if (k % 20 === 0) key('Space'); } advance(1 / 60); } key('ArrowRight', false); key('Space', false); if (P.x < 188 * T) o.bad.push('stuck ' + name + ' ' + (P.x / T).toFixed(1));
       }
-      return { state, t, runT, falls, hits, deaths: score.deaths, foes: foes.length, lit: torches.filter(q => q.lit).length, traps: ambushes.filter(a => a.st === 'done').length + '/' + ambushes.length, at: P.x / T, broken };
-    }, climbs);
-    ok(r.state === 'clear', name + ': a bot reaches the gate', `${r.runT.toFixed(0)} s, column ${r.at.toFixed(0)}`);
-    ok(!r.falls.length, name + ': the bot never falls', r.falls.join(' '));
-    ok(r.deaths <= most, name + `: fair, a simple bot loses its flame ${most} times at most`, `${r.deaths} times, hit at columns ${r.hits.join(' ')}, foes left ${r.foes}, torches ${r.lit}, ambushes ${r.traps}`);
-    await p.context().close();
+      newGame(0, null, 155); show('play'); P.x = 164 * T; P.y = q.y * T; let t = 0; while (!falling() && t < 5) { advance(1 / 60); t += 1 / 60; } o.warned = t; run(0.2); const x = P.x; key('ArrowLeft'); key('KeyJ'); run(0.3); key('ArrowLeft', false); key('KeyJ', false); o.moved = x - P.x; o.shots = shots.length; o.air = !P.ground; run(3); o.pal = [cave.st, mixed && mixed.b.place];
+      P.hp = 1; P.inv = 0; hurt(1, P.x); run(2.2); o.back = Math.abs(P.x / T - q.torch - 0.5) < 0.2 && P.y === q.land * T && L.fell; return o;
+    }, part);
+    ok(!r.bad.length, `the fall: never stuck, never a wax lost (${part + 1}/2)`, `${r.n} falls ${r.bad.slice(0, 6).join(' | ')}`); if (!part) { ok(r.warned > 1.2 && r.air && r.moved > 30 && r.shots > 0, 'the fall: a warning first; he can move and fire on the way down', JSON.stringify(r)); ok(r.back, 'the fall: a defeat afterwards brings him back to the torch below'); } await p.context().close();
   });
-  // the Warden: whoever heeds the warnings wins in 60 to 95 seconds, whoever plays blind loses, whatever they carry
-  for (const style of ['near', 'plank']) jobs.push(async () => {
-    const p = await open(); await p.addScriptTag({ path: path.join(__dirname, 'bots.js') });
-    const r = await p.evaluate(style => [[null, 0.15], [null, 0.35], ['triple', 0.35], ['pierce', 0.35]].map(([w, react]) => { newGame(3); show('play'); return fight(style, w, react); }), style);
-    ok(r.every(q => q.won && q.two && !q.deaths && q.hits.length <= 3), `the Warden falls to one who dodges (${style})`, r.map(q => `${q.sec} s, hit ${q.hits.length}`).join(' | ')); ok(r.every(q => q.sec >= 60 && q.sec <= 95), `the fight lasts 60 to 95 s (${style})`);
-    await p.context().close();
+  for (const part of [0, 1, 2]) jobs.push(async () => { // the chase
+    const p = await open(), r = await p.evaluate(part => {
+      const o = {}; if (part === 0) { const q = runChase([]); o.clean = [q.chase, +(q.when.gate - q.when.chase).toFixed(0), P.hp]; run(4); o.after = [chase.st, L.bars.join(), foes.filter(e => e.x > 224 * T && e.x < P.x).length]; P.hp = 1; P.inv = 0; P.x = 361 * T; run(0.2); hurt(1, P.x); run(2.2); o.shut = L.bars.join() + (P.x / T > 346) + chase.st;
+        newGame(1, null, 221); show('play'); P.x = 224.6 * T; const s = playStage(CLIMBS[1], { still: true, max: 60, until: () => chase.st === 'ate' }); o.still = [s.chase, P.hp]; for (const c of coffins) c.hp = 0; run(2); o.back = [(P.x / T).toFixed(1), chase.st, P.hp, coffins.length, score.deaths]; }
+      if (part === 1) o.one = [226, 246, 260, 272, 285, 300, 315, 328, 338].map(x => runChase([[x, 1.5]]).chase + x); if (part === 2) o.two = [226, 246, 272, 300, 320].map(x => runChase([[x, 1.5], [x + 10, 1.5]]).chase + x); return o;
+    }, part);
+    if (part === 0) { ok(r.clean[0] === 'shut' && r.clean[1] >= 25 && r.clean[1] <= 35 && r.clean[2] === 6, 'the chase lasts 25 to 35 s for who keeps running', JSON.stringify(r.clean)); ok(r.after.join() === 'done,346,0' && r.shut === '346truedone', 'the gate shuts behind him and stays shut', JSON.stringify([r.after, r.shut])); ok(r.still.join() === 'ate,4' && r.back.join() === '221.5,wait,4,6,0', 'standing still: 2 wax lost, back at the torch, all begins again', JSON.stringify([r.still, r.back])); }
+    if (part === 1) ok(r.one.every(q => q.startsWith('shut')), 'the chase forgives one mistake, wherever it is', r.one.join(' ')); if (part === 2) ok(r.two.every(q => q.startsWith('ate')), 'the chase does not forgive two', r.two.join(' ')); await p.context().close();
   });
-  for (const w of [null, 'triple', 'pierce']) jobs.push(async () => {
-    const p = await open(); await p.addScriptTag({ path: path.join(__dirname, 'bots.js') });
-    const r = await p.evaluate(w => { const o = []; for (const up of [0, 1]) for (const fl of [0, 1]) for (const e of [0, 0.5, 0.7, 0.9, 1.2, 1.6]) { newGame(3); show('play'); o.push({ ...blind(w, up, fl, e), up, fl, e }); } return o; }, w);
-    ok(r.every(q => !q.won), `blind play never beats the Warden (${w || 'sparks'})`, `${r.filter(q => q.won).length} of ${r.length} won, he had ${Math.min(...r.map(q => q.left)).toFixed(0)} left at best`); await p.context().close();
+  jobs.push(async () => { // old saves: four stages, or nonsense
+    const p = await open(), out = [];
+    for (const [raw, want] of [['{"stage":3,"bestTimes":{"crypt-3":70}}', 1], ['{"stage":2}', 1], ['{"stage":1}', 0], ['{"stage":1,"map":2}', 1], ['{"stage":99,"map":2}', 1], ['{"stage":"x","bestTimes":5}', 0], ['{"stage":-4}', 0], ['null', 0], ['7', 0], ['{broken', 0]]) {
+      await p.evaluate(raw => localStorage.setItem('candlecryptrun.save.v1', raw), raw); await p.reload(); out.push(await p.evaluate(([raw, want]) => { document.querySelector('.main').click(); run(0.2); return stage === want && state === 'play' ? '' : raw + ' -> ' + stage + state; }, [raw, want]));
+    }
+    ok(out.every(q => !q), 'old and broken saves open the right stage', out.filter(q => q).join(' | ')); await p.context().close();
   });
   jobs.push(async () => { // his attacks one by one
     const p = await open(); await play(p);
     const r = await p.evaluate(() => {
-      const o = { each: {} };
+      const o = { each: {} }, H = LEVELS[1].boss.x - 32, hall = () => { newGame(1, null, 360); show('play'); };
       // standing still: hurt by each attack, but never without a warning. Both phases, and the heat for who stands close
-      for (const ph of [1, 2]) for (const a of ['slam', 'quake', 'stones', 'heat']) { newGame(3); show('play'); cages = []; P.x = (a === 'heat' ? 29 : 21.5) * T; L.shut = true; W.phase = ph; W.st = 'rest'; W.t = 0; W.then = []; W.n = a === 'heat' ? 0 : WARDEN[ph].order.findIndex(q => q[0] === a); if (a === 'heat') W.near = 9; let warned = 0, hit = null; for (let i = 0; i < 500 && hit === null; i++) { advance(1 / 60); if (W.st !== 'rest') warned += 1 / 60; if (P.hp < 6) hit = +warned.toFixed(2); } o.each[a + ph] = hit; }
+      for (const ph of [1, 2]) for (const a of ['slam', 'quake', 'stones', 'heat']) { hall(); cages = []; P.x = (H + (a === 'heat' ? 29 : 21.5)) * T; L.shut = true; W.phase = ph; W.st = 'rest'; W.t = 0; W.then = []; W.n = a === 'heat' ? 0 : WARDEN[ph].order.findIndex(q => q[0] === a); if (a === 'heat') W.near = 9; let warned = 0, hit = null; for (let i = 0; i < 500 && hit === null; i++) { advance(1 / 60); if (W.st !== 'rest') warned += 1 / 60; if (P.hp < 6) hit = +warned.toFixed(2); } o.each[a + ph] = hit; }
       const x0 = P.x; run(0.5); o.thrown = x0 - P.x; o.ground = P.ground;
-      newGame(3); show('play'); P.x = 29 * T; L.shut = true; W.st = 'rest'; W.near = 9; run(0.6); o.heat = W.st; key('ArrowLeft'); run(0.8); key('ArrowLeft', false); o.away = P.hp;
+      hall(); P.x = (H + 29) * T; L.shut = true; W.st = 'rest'; W.near = 9; run(0.6); o.heat = W.st; key('ArrowLeft'); run(0.8); key('ArrowLeft', false); o.away = P.hp;
       // the lids: shut while he prepares, open after the blow
-      newGame(3); show('play'); P.x = 20 * T; L.shut = true; W.st = 'rest'; W.t = 0; W.lid = 1; run(0.4); const hx = W.x - 14, hy = W.y - 122; o.open = bossPart(hx, hy, 4); W.t = 9; run(0.5); o.shutLid = W.st + bossPart(hx, hy, 4);
+      hall(); P.x = (H + 20) * T; L.shut = true; W.st = 'rest'; W.t = 0; W.lid = 1; run(0.4); const hx = W.x - 14, hy = W.y - 122; o.open = bossPart(hx, hy, 4); W.t = 9; run(0.5); o.shutLid = W.st + bossPart(hx, hy, 4);
       for (const q of [1, 2]) o['s' + q] = WARDEN[q].order.map(x => x.join('+')).join(' ');
-      newGame(3); show('play'); P.x = 6.5 * T; run(0.1); P.x = 18 * T; run(0.1); o.shut = L.shut; P.inv = 0; P.hp = 1; hurt(1, P.x + 5); run(2); o.back = P.x / T; o.again = !L.shut && W.hp === WARDEN.hp && W.st === 'sleep';
+      hall(); run(0.1); P.x = (H + 18) * T; run(0.1); o.shut = L.shut; P.inv = 0; P.hp = 1; hurt(1, P.x + 5); run(2); o.back = P.x / T; o.again = !L.shut && W.hp === WARDEN.hp && W.st === 'sleep';
       return o;
     });
     ok(Object.values(r.each).every(v => v >= 0.9), 'each attack hits who stands still, after 0.9 s of warning or more', JSON.stringify(r.each));
     ok(r.thrown > 120 && r.ground && r.heat === 'heat' && r.away === 6, 'the heat throws back who clings to him, and misses who walks away', JSON.stringify([r.thrown, r.away])); ok(r.open === 'soft' && r.shutLid === 'slamskin', 'the heart is open after a blow and closed before one', JSON.stringify([r.open, r.shutLid]));
-    ok(r.shut && Math.abs(r.back - 6.5) < 0.2 && r.again, 'the gate shuts; after a defeat you are at the torch and he sleeps again', JSON.stringify([r.shut, r.back, r.again]));
+    ok(r.shut && Math.abs(r.back - 360.5) < 0.2 && r.again, 'the gate shuts; after a defeat you are at the torch and he sleeps again', JSON.stringify([r.shut, r.back, r.again]));
     await p.context().close();
   });
   jobs.push(async () => { // ambushes
     const p = await open(); await play(p);
     const r = await p.evaluate(() => {
-      const o = { bad: [], n: LEVELS.map(l => (l.ambush || []).length) }; newGame(2); show('play');
-      for (const a of L.ambush) {
+      const o = { bad: [], n: LEVELS.map(l => (l.ambush || []).length) }; 
+      for (const s of [0, 1]) { newGame(s); for (const a of L.ambush) {
         for (let x = a.x0; x <= a.x1; x++) if (L.at(x, a.y) !== 1 || L.at(x, a.y - 1) === 1) o.bad.push('floor ' + x);
         if (!L.torches.some(q => q[0] < a.x0 && a.x0 - q[0] < 6)) o.bad.push('torch ' + a.x0); for (const [k, x] of a.waves.flat()) if (x <= a.x0 || x >= a.x1) o.bad.push(k + x); for (const [k, x] of a.waves[0]) if (k !== 'bat' && Math.abs(x - a.x0 - 2) < 2.5) o.bad.push('close ' + k + x);
         if (new Set(a.waves.flat().map(f => f[0])).size < 3) o.bad.push('kinds');
-      }
+      } }
       const a = ambushes[0]; foes = []; P.x = (a.x0 - 1.5) * T; P.y = a.y * T; run(0.2); o.lit = torches.some(q => q.lit); P.x = (a.x0 + 2.2) * T; P.inv = 9; run(0.1); o.on = a.st; o.omen = foes.length; run(0.7); o.still = foes.length; run(0.3); o.out = foes.length;
       key('ArrowLeft'); P.inv = 9; run(1); key('ArrowLeft', false); o.held = P.x / T > a.x0 + 1; foes = foes.filter(e => e.k !== 'bat'); P.inv = 0; P.hp = 1; hurt(1, P.x + 5); run(2); o.reset = a.st === 'wait' && !L.bars.length && !foes.some(e => e.trap) && P.x / T < a.x0;
       P.x = (a.x0 + 2.2) * T; run(1.1); for (const e of foes) e.hp = 0; run(0.1); o.done = a.st; o.free = !L.bars.length; o.gift = picks.some(k => k.k === 'wax');
-      const over = LEVELS.slice(1).flatMap(d => { const l = loadLevel(d); return d.foes.filter(f => f[0] === 'bat').filter(f => { for (let y = f[2]; y < l.h; y++) if (l.at(f[1], y)) return false; return true; }).map(f => d.id + f[1]); }); o.over = over; return o;
+      const over = LEVELS.flatMap(d => { const l = loadLevel(d); return d.foes.filter(f => f[0] === 'bat').filter(f => { for (let y = f[2]; y < l.h; y++) if (l.at(f[1], y)) return false; return true; }).map(f => d.id + f[1]); }); o.over = over; return o;
     });
-    ok(!r.bad.length && r.n.join() === '0,0,3,0', 'ambushes: stage 3 only, flat floor, a torch before, three kinds of foe', r.bad.join(' ')); ok(r.on === 'on' && r.omen === 0 && r.still === 0 && r.out === 3, 'an ambush shows its foes 0.9 s before they stand there', JSON.stringify([r.omen, r.still, r.out]));
+    ok(!r.bad.length && r.n.join() === '1,2', 'ambushes: one in stage 1, two in stage 2, flat floor, a torch before, three kinds of foe', r.bad.join(' ')); ok(r.on === 'on' && r.omen === 0 && r.still === 0 && r.out === 3, 'an ambush shows its foes 0.9 s before they stand there', JSON.stringify([r.omen, r.still, r.out]));
     ok(r.held && r.lit && r.reset && r.done === 'done' && r.free && r.gift, 'the bars hold, open when all are beaten, and start again after a defeat', JSON.stringify(r)); ok(!r.over.length, 'no bats over pits', r.over.join(' '));
     await p.context().close();
   });
@@ -132,13 +146,12 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
       Art.hint = (c, t, cx, y, w) => { const a = c.globalAlpha, W1 = real(c, t, cx, y, w); if (a > 0.05) box = [cx - W1 / 2, cx + W1 / 2, y - 20, y + 20]; return W1; };
       document.querySelector('.main').click(); const start = (P.x - 20 - cam.x), pad = freeSpace();
       for (let s = 0; s < LEVELS.length; s++) for (const h of LEVELS[s].hints) for (const at of [h[0] + 0.6, (h[0] + h[1]) / 2]) {
-        newGame(s); foes = []; let row = 0; const c = Math.floor(at); while (row < L.h && !L.at(c, row)) row++; if (row >= L.h) continue; if (L.at(c, 0) === 1) { while (L.at(c, row) === 1) row++; while (!L.at(c, row)) row++; }
-        P.x = P.px = at * T; P.y = P.py = row * T; moveCam(1); step(0.2); step(0.5); box = null; draw(1); if (!box) { bad.push('not shown ' + h[2]); continue; } shown++;
+        if (!put(s, at)) continue; foes = []; step(0.2); step(0.5); box = null; draw(1); if (!box) { bad.push('not shown ' + h[2]); continue; } shown++;
         const hx = P.x - cam.x, hy = P.y - cam.y; if (box[0] < pad.l || box[1] > pad.r) bad.push('cut ' + h[2]); if (banner && box[2] < 150) bad.push('on title'); if (hx > box[0] - 22 && hx < box[1] + 22 && hy > box[2]) bad.push('on hero ' + h[2]);
       }
       return { bad, shown, start, padR: pad.l, first: LEVELS[0].hints.length };
     });
-    ok(!r.bad.length && r.shown > 10 && r.first <= 4, n + ': advice is whole and in nobody\'s way', `${r.shown} shown ${r.bad.join(' | ')}`); ok(r.start > r.padR, n + ': the hero does not start under the direction pad', `${r.start.toFixed(0)} > ${r.padR.toFixed(0)}`);
+    ok(!r.bad.length && r.shown > 8 && r.first <= 5, n + ': advice is whole and in nobody\'s way', `${r.shown} shown ${r.bad.join(' | ')}`); ok(r.start > r.padR, n + ': the hero does not start under the direction pad', `${r.start.toFixed(0)} > ${r.padR.toFixed(0)}`);
     await p.context().close();
   });
   jobs.push(async () => { // Candle: larger only as a picture, two eyes that blink, aim and narrow, a flame that answers
@@ -157,8 +170,8 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
   });
   jobs.push(async () => { // from stage to stage
     const p = await open(); await play(p);
-    const r = await p.evaluate(() => { const o = []; take('triple'); P.ammo = 33; P.flares = 14; for (let i = 0; i < 3; i++) { P.x = (L.exit + 1) * T; P.y = L.ground.at(-1)[2] * T; run(0.1); o.push(state); ov.querySelector('.main').click(); key('KeyJ'); key('KeyJ', false); } return { o, stage, boss: !!W, fl: P.flares, w: P.weapon, am: P.ammo, saved: Save.get('stage'), hp: P.hp }; });
-    ok(r.o.every(s => s === 'clear') && r.stage === 3 && r.boss && r.fl === 14 && r.w === 'triple' && r.am === 33 && r.saved === 3, 'stage 1, 2, 3, Warden: flares and relic come along, progress is saved', JSON.stringify(r));
+    const r = await p.evaluate(() => { const o = []; newGame(0, null, 339); show('play'); take('triple'); P.ammo = 33; P.flares = 14; G.st = 'gone'; P.x = (L.exit + 1) * T; run(0.1); o.push(state); ov.querySelector('.main').click(); key('KeyJ'); key('KeyJ', false); return { o, stage, boss: !!W, fl: P.flares, w: P.weapon, am: P.ammo, saved: Save.get('stage'), hp: P.hp }; });
+    ok(r.o[0] === 'clear' && r.stage === 1 && r.boss && r.fl === 14 && r.w === 'triple' && r.am === 33 && r.saved === 1, 'stage 1 to stage 2: flares and relic come along, progress is saved', JSON.stringify(r));
     await p.context().close();
   });
   jobs.push(async () => { // same keys, different screens: same place
@@ -208,15 +221,15 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
   jobs.push(async () => { // the way down: the scene between stages, the places, the candles that wake, the gate of the Warden
     const p = await open(); await play(p);
     const r = await p.evaluate(() => {
-      const o = {}, L0 = LEVELS.map(l => l.place); o.places = new Set(L0).size === 4 && L0.every(q => Places[q]);
-      const end = () => { P.x = (L.exit + 1) * T; P.y = L.ground.at(-1)[2] * T; run(0.1); ov.querySelector('.main').click(); };
-      end(); o.scene = state; o.hidden = ov.hidden; let t = 0; while (state === 'descend' && t < 9) { run(0.05); t += 0.05; } o.sec = t; o.at = stage; o.st = state; o.same = Art.pal.bg === Places.galleries.pal.bg;
-      end(); run(0.2); dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); o.tap = state === 'play' && stage === 2;
-      o.stand = L.vigils.every(([x, y]) => L.at(x, y) === 1 && L.at(x, y - 1) === 0); o.near = [...L.torches, ...L.cages].every(q => L.vigils.every(v => v[0] !== q[0] || v[1] !== q[1])); o.dark = vigils.every(v => v.k === 0);
-      foes = []; const v = vigils[2]; P.x = P.px = v.x - 60; P.y = v.y; P.inv = 9; run(1.2); o.woke = v.k === 1 && vigils.filter(q => q.k).length === 1;
-      newGame(3); o.shut = opened() === 0; L.shut = true; bossGo('gone'); W.end = 2.4; run(2); o.open = opened(); o.play = state; run(1); o.done = state; return o;
+      const o = {}, L0 = LEVELS.flatMap(l => l.zones.map(z => z.place)); o.places = new Set(L0).size === 4 && L0.every(q => Places[q]);
+      const end = () => { newGame(0, null, 339); show('play'); G.st = 'gone'; P.x = (L.exit + 1) * T; run(0.1); ov.querySelector('.main').click(); };
+      end(); o.scene = state; o.hidden = ov.hidden; let t = 0; while (state === 'descend' && t < 9) { run(0.05); t += 0.05; } o.sec = t; o.at = stage; o.st = state; o.same = Art.pal.bg === Places.catacomb.pal.bg;
+      end(); run(0.2); dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); o.tap = state === 'play' && stage === 1;
+      o.stand = L.vigils.every(([x, y]) => L.at(x, y) === 1 && L.at(x, y - 1) === 0); o.near = [...L.torches, ...L.cages].every(q => L.vigils.every(v => v[0] !== q[0] || v[1] !== q[1])); o.dark = vigils.every(v => v.path || v.k === 0);
+      foes = []; const v = vigils[2]; P.x = P.px = v.x - 60; P.y = v.y; P.inv = 9; run(1.2); o.woke = v.k === 1 && vigils.filter(q => q.k && !q.path).length === 1;
+      newGame(1, null, 360); o.shut = opened() === 0; L.shut = true; bossGo('gone'); W.end = 2.4; run(2); o.open = opened(); o.play = state; run(1); o.done = state; return o;
     });
-    ok(r.places, 'every stage has a place of its own'); ok(r.scene === 'descend' && r.hidden && r.sec > 1 && r.sec <= 3 && r.at === 1 && r.st === 'play' && r.same, 'Candle goes down between stages, 3 seconds at most', r.sec.toFixed(2)); ok(r.tap, 'one touch skips the way down');
+    ok(r.places, 'four places in two stages'); ok(r.scene === 'descend' && r.hidden && r.sec > 1 && r.sec <= 3 && r.at === 1 && r.st === 'play' && r.same, 'Candle goes down between stages, 3 seconds at most', r.sec.toFixed(2)); ok(r.tap, 'one touch skips the way down');
     ok(r.stand && r.near && r.dark && r.woke, 'old candles stand on the floor and wake as he passes', JSON.stringify([r.stand, r.near, r.dark, r.woke])); ok(r.shut && r.open === 1 && r.play === 'play' && r.done === 'clear', 'the gate behind the Warden opens when he falls', JSON.stringify([r.shut, r.open, r.play, r.done]));
     await p.context().close();
   });
@@ -230,9 +243,13 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
   jobs.push(async () => { // paint every part of the stage once
     const p = await open({ live: true });
     const bad = await p.evaluate(() => { window.requestAnimationFrame = () => 0; document.querySelector('.main').click(); const bad = [];
-      for (let s = 0; s < LEVELS.length; s++) { newGame(s); for (let c = 3; c < L.w; c += 9) { P.x = P.px = c * T; moveCam(1); try { draw(0); draw(1); } catch (e) { bad.push(s + ':' + c + ' ' + e.message); } } }
-      for (let s = 0; s < 3; s++) { newGame(s); descend(); for (let u = 0; u < 1; u += 0.09) { sceneT = u * DESCENT; try { drawDescent(); } catch (e) { bad.push('descent ' + e.message); } } } newGame(3); W.end = 1;
-      L.shut = true; for (const phase of [1, 2]) for (const st of ['wake', 'rest', 'slam', 'fall', 'stuck', 'quake', 'pound', 'stones', 'die', 'gone']) { W.phase = phase; W.st = st; W.t = 0.3; W.tx = 900; W.waves = []; wave(900, -1, 200); W.stones = [{ x: 950, y: 200, px: 950, py: 200, t: phase, hp: 3, i: 0 }]; try { draw(1); } catch (e) { bad.push(st + ' ' + e.message); } }
+      const paint = n => { try { draw(0); draw(1); } catch (e) { bad.push(n + ' ' + e.message); } }, step = s => { for (let i = 0; i < s * 60; i++) advance(1 / 60); };
+      for (let s = 0; s < LEVELS.length; s++) for (let c = 3; c < LEVELS[s].w; c += 9) if (put(s, c)) paint(s + ':' + c);
+      newGame(0); descend(); for (let u = 0; u < 1; u += 0.09) { sceneT = u * DESCENT; try { drawDescent(); } catch (e) { bad.push('descent ' + e.message); } }
+      put(0, 164); let past = ''; for (let i = 0; i < 40; i++) { step(0.15); paint('fall ' + cave.st); past += cave.st[0]; } if (!/c+f+d+/.test(past)) bad.push('fall: ' + past);
+      for (const phase of [1, 2]) for (const st of ['sleep', 'wake', 'rest', 'steal', 'snuff', 'crouch', 'air', 'stuck', 'aim', 'dash', 'dizzy', 'die', 'gone']) for (const glow of [0, 2]) { put(0, 350); G.goal = G.lamps[1]; Object.assign(G, { phase, st, glow, t: 0.3, y: G.floor }); G.lamps[2].lit = false; paint('snuffer ' + st); }
+      put(1, 240); chase.st = 'wake'; chase.x = chase.px = P.x - 300; for (const st of ['wake', 'run', 'ate', 'shut', 'done']) { chase.st = st; chase.t = 0.3; paint('chase ' + st); }
+      put(1, 378); W.end = 1; const X = P.x; L.shut = true; for (const phase of [1, 2]) for (const st of ['wake', 'rest', 'slam', 'fall', 'stuck', 'quake', 'pound', 'stones', 'heat', 'die', 'gone']) { W.phase = phase; W.st = st; W.t = 0.3; W.tx = X; W.waves = []; wave(X, -1, 200); W.stones = [{ x: X, y: 200, px: X, py: 200, t: phase, hp: 3, i: 0 }]; paint('warden ' + st); }
       return bad; });
     ok(!bad.length, 'every part of the stage can be painted', bad.join(' | ')); await p.context().close();
   });

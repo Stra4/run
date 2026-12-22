@@ -23,7 +23,7 @@ let W = null;                                      // the Warden, or null in ord
 
 function makeBoss() {
   if (!L.boss) return null;
-  const x = L.boss.x * T, y = 10 * T; L.shut = false;
+  const x = L.boss.x * T, y = L.boss.y * T; L.shut = false;
   return { x, y, hp: WARDEN.hp, st: 'sleep', t: 0, n: 0, phase: 1, hot: 0, clock: 0, lift: 0, then: [], near: 0, lid: 1, burst: 0, scorch: 0,
     fist: { x: x - 150, y: y - 196, px: x - 150, py: y - 196 }, tx: 0, waves: [], stones: [], left: (L.boss.gate + 1) * T };
 }

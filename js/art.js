@@ -164,6 +164,21 @@
     if (w.st === 'stuck') cracks(c, [[[-30, -22], [-12, -8], [-18, 10]], [[14, -26], [26, -6]]], 2.5, '#ffb12e'); c.restore();
   }
   /* above the dark: his eyes, the marks on the floor, waves, falling stones */
+  function hotFloor(c, x0, x1, y, k, now) {
+    c.save(); c.globalCompositeOperation = 'lighter'; const w = x1 - x0;
+    const g = c.createLinearGradient(0, y - 190, 0, y); g.addColorStop(0, 'rgba(255,90,30,0)'); g.addColorStop(1, `rgba(255,110,40,${0.16 + 0.2 * k})`); c.fillStyle = g;
+    for (let i = 0; i < 5; i++) {                  // waves of hot air
+      const a = x0 + 10 + i * (w - 20) / 5, b = 17 + (i % 2) * 7, h = (110 + (i * 37 % 60)) * (0.45 + 0.55 * k), s = v => Math.sin(v * 0.045 - now * 7 + i * 1.7) * 7 * (v / h);
+      c.beginPath(); c.moveTo(a, y); for (let v = 0; v <= h; v += 12) c.lineTo(a + s(v), y - v); for (let v = h; v >= 0; v -= 12) c.lineTo(a + b * (1 - 0.6 * v / h) + s(v), y - v); c.fill();
+    }
+    c.globalCompositeOperation = 'source-over';
+    for (let x = x0; x < x1; x += 23) {            // slabs that glow brighter and brighter; the last one to the left is the limit
+      const e = x < x0 + 20, f = 0.5 + 0.5 * Math.sin(now * 9 + x), t = Math.min(23, x1 - x) - 2; c.fillStyle = `rgba(255,${70 + k * 70 | 0},30,${0.45 + 0.45 * k})`; rr(c, x, y, t, 11, 3); c.fill(); c.fillStyle = `rgba(255,${170 + f * 60 | 0},${90 + f * 60 | 0},${0.5 + 0.5 * k})`; c.fillRect(x + 1, y, t - 2, e ? 5 : 3);
+    }
+    for (const [d, s] of [[0, 1], [9, 0.62]]) { const f = Math.sin(now * 21 + d) * 2; ell(c, x0 + 5 + d, y - 8 * s, 5 * s, (13 + f + 6 * k) * s, '#ff6a1a'); ell(c, x0 + 5 + d, y - 5 * s, 2.6 * s, (7 + f) * s, '#ffe38a'); }   // a small fire marks the edge
+    for (let i = 0; i < 16; i++) { const u = (hash(i, 31) + now * (0.7 + hash(i, 32) * 0.7)) % 1; c.globalAlpha = (1 - u) * (0.35 + 0.65 * k); c.fillStyle = i % 3 ? '#ffb12e' : '#fff2c0'; const z = 2 + hash(i, 33) * 2; c.fillRect(x0 + hash(i, 34) * w + Math.sin(now * 5 + i) * 5, y - u * 170, z, z); }
+    c.restore();
+  }
   function wardenSigns(c, w, B, now, a) {
     const m = (p, q) => p + (q - p) * a;
     if (w.st !== 'sleep') { const col = w.phase === 2 ? '#ff4d6d' : '#ffcf5a', hot = w.st === 'slam' || w.st === 'quake' || w.st === 'stones' || w.st === 'heat', y = w.y - 195 - w.lift * 12; for (const d of [-36, 12]) glowDot(c, w.x + d, y, hot ? 8 : 6, col, hot ? 'rgba(255,120,80,.4)' : 'rgba(255,200,90,.2)'); }
@@ -171,13 +186,9 @@
       c.fillStyle = `rgba(255,80,50,${strong ? 0.55 : 0.2 + 0.12 * Math.sin(now * 18)})`; c.beginPath(); c.ellipse(x, w.y + 3, r, 8, 0, 0, 7); c.fill(); c.strokeStyle = `rgba(255,190,120,${strong ? 1 : 0.6})`; c.lineWidth = strong ? 3 : 1.8; c.beginPath(); c.ellipse(x, w.y + 3, r * k, 8 * k, 0, 0, 7); c.stroke();
       const t = w.y - 26 - (strong ? Math.abs(Math.sin(now * 16)) * 5 : 0); c.fillStyle = strong ? '#ff6a4a' : 'rgba(255,140,100,.7)'; c.beginPath(); c.moveTo(x, t + 12); c.lineTo(x - 9, t); c.lineTo(x + 9, t); c.fill();
     };
-    // the heat: how far it will reach, then the burst itself
+    // the heat: the floor glows as far as it will reach, the air above it trembles, sparks rise. Then the burst itself
     const x1 = w.x - B.half, R = B.heat.reach;
-    if (w.st === 'heat' && w.t < B.heat.warn) {
-      const k = w.t / B.heat.warn, g = c.createLinearGradient(x1 - R, 0, x1, 0); g.addColorStop(0, `rgba(255,120,50,${0.12 + k * 0.2})`); g.addColorStop(1, `rgba(255,90,40,${0.25 + k * 0.3})`); c.fillStyle = g; c.fillRect(x1 - R, w.y - 210, R, 213);
-      c.fillStyle = `rgba(255,205,120,${0.6 + 0.4 * Math.sin(now * 24)})`; c.fillRect(x1 - R, w.y - 2, R, 5); c.fillRect(x1 - R, w.y - 210, 3, 212);
-      for (let i = 0; i < 3; i++) { const x = x1 - R + 24 + i * 50 - (now * 60 % 20), y = w.y - 26; c.beginPath(); c.moveTo(x - 9, y); c.lineTo(x + 5, y - 10); c.lineTo(x + 5, y + 10); c.fill(); }
-    }
+    if (w.st === 'heat' && w.t < B.heat.warn) hotFloor(c, x1 - R, x1 + 40, w.y, w.t / B.heat.warn, now);
     if (w.burst > 0) { const u = 1 - w.burst / 0.45; c.save(); c.beginPath(); c.rect(x1 - R - 60, w.y - 400, R + 460, 403); c.clip(); for (const [q, col] of [[1, '#ff6a2a'], [0.8, '#ffb12e'], [0.55, '#fff2c0']]) circ(c, w.x - 14, w.y - 110, (60 + u * (R + 75)) * q, col + Math.round(150 * (1 - u)).toString(16).padStart(2, '0')); c.restore(); }
     if (w.st === 'slam') mark(w.tx, B.fist + 6, 1, w.t > B[w.phase].slam - B.lock); if (w.st === 'fall') mark(w.tx, B.fist + 6, 1, true);
     if (w.st === 'quake') { const k = Math.min(1, w.t / B[w.phase].quake); c.fillStyle = `rgba(255,90,50,${0.18 + 0.2 * k})`; c.fillRect(x1 - (x1 - w.left) * k, w.y - 3, (x1 - w.left) * k, 7); }
@@ -200,10 +211,80 @@
     const r = 1.2 + 1.8 * u; circ(c, e.x - 5, e.y - 2, r, '#ff4d6d'); circ(c, e.x + 5, e.y - 2, r, '#ff4d6d');
     c.fillStyle = '#ff6a4a'; const y = e.y - 44 - Math.abs(Math.sin(now * 12)) * 4; rr(c, e.x - 2.5, y, 5, 13, 2); c.fill(); circ(c, e.x, y + 18, 3, '#ff6a4a');
   }
-  function bossBar(c, w, max, VW, H) {
+  /* ---------- The Great Snuffer: the hooded thief of Candle Crypt, three times as large. (x, y): his feet, (kx, ky): his cap ---------- */
+  function cap(c, x, y, a, z, lit) {               // brass, mouth towards `a`
+    c.save(); c.translate(x, y); c.rotate(a); c.scale(z, z);
+    if (lit) { const g = c.createRadialGradient(34, 0, 4, 34, 0, 80); g.addColorStop(0, 'rgba(255,190,80,.5)'); g.addColorStop(1, 'rgba(255,150,50,0)'); c.fillStyle = g; c.fillRect(-46, -80, 160, 160); }
+    c.fillStyle = '#c9a046'; c.beginPath(); c.moveTo(-30, -5); c.quadraticCurveTo(4, -12, 32, -37); c.lineTo(32, 37); c.quadraticCurveTo(4, 12, -30, 5); c.closePath(); c.fill();
+    c.fillStyle = '#8a6a26'; c.beginPath(); c.moveTo(-30, 0); c.lineTo(32, 10); c.lineTo(32, 37); c.quadraticCurveTo(4, 12, -30, 5); c.fill();
+    c.fillStyle = '#e6c878'; c.beginPath(); c.moveTo(-20, -5); c.quadraticCurveTo(6, -12, 28, -31); c.lineTo(28, -24); c.quadraticCurveTo(6, -8, -20, -3); c.fill();
+    ell(c, 32, 0, 9, 38, '#a37a34'); ell(c, 32, 0, 6.5, 33, lit ? '#ffcf5a' : '#1a1016'); if (lit) ell(c, 33, 0, 3.5, 20, '#fff2c0'); circ(c, -32, 0, 6, '#8a6a26'); c.restore();
+  }
+  function snufferBody(c, g, x, y, now) {
+    const lit = g.glow > 0, fat = g.st === 'crouch' ? 0.8 : g.st === 'stuck' && g.t < 0.2 ? 0.84 : 1, up = g.st === 'air' || g.st === 'stuck' || g.st === 'wake' ? 34 : 0, run = g.st === 'steal' || g.st === 'dash', bob = Math.sin(g.clock * (run ? 22 : 4)) * (run ? 0.9 : 0.5);
+    c.save(); c.translate(x + (g.st === 'die' || g.st === 'aim' ? Math.sin(now * 70) * 2.5 : 0), y - up); c.rotate(g.st === 'dash' ? g.face * 0.2 : g.st === 'aim' ? -g.face * 0.12 : g.st === 'dizzy' ? Math.sin(g.clock * 6) * 0.08 : 0); c.scale(3.3 / Math.sqrt(fat), 3.3 * fat); c.translate(0, -14.5 + bob);
+    c.fillStyle = g.hot > 0 ? '#8a7a80' : lit ? '#4a3430' : '#2e2830'; c.beginPath(); c.moveTo(-13, 14); c.quadraticCurveTo(-14, -6, 0, -17); c.quadraticCurveTo(14, -6, 13, 14); for (let i = 0; i < 4; i++) c.quadraticCurveTo(10 - i * 6.5, 11 + (i % 2) * 2, 6.5 - i * 6.5, 14.5); c.closePath(); c.fill();
+    if (lit) { const q = c.createRadialGradient(0, 4, 1, 0, 4, 13); q.addColorStop(0, 'rgba(255,190,80,.95)'); q.addColorStop(0.5, 'rgba(255,130,40,.55)'); q.addColorStop(1, 'rgba(255,110,30,0)'); c.fillStyle = q; c.beginPath(); c.arc(0, 4, 11.5 + Math.sin(now * 9) * 0.6, 0, 7); c.fill(); }   // the stolen light in his belly
+    const f = g.face * 1.6; c.fillStyle = '#4a4048'; c.beginPath(); c.moveTo(-8 + f, -2); c.quadraticCurveTo(f, -16, 8 + f, -2); c.closePath(); c.fill(); ell(c, f, -4.5, 6, 4.6, '#0a060c');
+    c.restore(); return { x, y: y - up - (18.5 - bob) * 3.3 * fat, f: g.face * 1.6 * 3.3 };
+  }
+  function lamp(c, x, y, lit, now) { c.save(); c.translate(x, y); c.scale(1.4, 1.4); torch(c, 0, 0, lit, now + x); c.restore(); }
+  function snuffer(c, g, x, y, kx, ky, now) {
+    for (const q of g.lamps) lamp(c, q.x, q.y, q.lit, now); if (g.st === 'sleep' || g.st === 'gone') return;
+    const lit = g.glow > 0, big = g.st === 'air' || g.st === 'stuck' || g.st === 'wake', behind = big || g.st === 'crouch', K = () => {
+      const a = g.cap.a, tx = kx - Math.cos(a) * 32, ty = ky - Math.sin(a) * 32; c.strokeStyle = '#6b4423'; c.lineWidth = 8; c.lineCap = 'round'; c.beginPath(); c.moveTo(x - g.face * 4, y - (big ? 74 : 40)); c.lineTo(tx, ty); c.stroke(); cap(c, kx, ky, a, big ? 1.42 : 1.1, lit);
+    };
+    if (behind) K(); snufferBody(c, g, x, y, now); if (!behind) K();
+  }
+  /* above the dark: his shape, his eyes, where he will come down, the way he will run */
+  function snufferSigns(c, g, B, x, y, now) {
+    if (g.st === 'sleep' || g.st === 'gone') return; c.save(); c.globalAlpha = g.glow > 0 ? 0 : 0.16; const h = snufferBody(c, g, x, y, now); c.restore();
+    const warn = g.st === 'crouch' || g.st === 'aim', C = B[g.phase]; for (const s of [-1, 1]) glowDot(c, h.x + h.f + s * 8, h.y, warn ? 5.5 : 4.4, g.phase === 2 ? '#ff8a3e' : '#ffd34a', warn ? 'rgba(255,110,60,.45)' : 'rgba(255,211,74,.22)');
+    if (warn) { const z = 1.5 + 0.2 * Math.sin(now * 30); c.save(); c.translate(x, g.st === 'crouch' ? y - 190 : y - 142); c.scale(z, z); for (const [q, f] of [[2, '#2a0a10'], [0, '#ff6a4a']]) { c.fillStyle = f; rr(c, -2.5 - q, -10 - q, 5 + 2 * q, 12 + 2 * q, 2); c.fill(); rr(c, -2.5 - q, 5 - q, 5 + 2 * q, 5 + 2 * q, 2); c.fill(); } c.restore(); }
+    if (g.st === 'crouch' || g.st === 'air') floorMark(c, g.tx, g.floor, B.reach, g.st === 'air' || g.t > C.leap - B.lock, now);
+    if (g.st === 'aim' || g.st === 'dash') { const e = g.face > 0 ? g.hi + 44 : g.lo - 44, k = g.st === 'dash' ? 1 : Math.min(1, g.t / C.dash * 1.6), a = x + g.face * 30, b = a + (e - a) * k; c.fillStyle = `rgba(255,90,50,${0.3 + 0.3 * k})`; c.fillRect(Math.min(a, b), g.floor - 3, Math.abs(b - a), 8); c.fillStyle = `rgba(255,205,120,${0.5 + 0.4 * Math.sin(now * 22)})`; c.fillRect(Math.min(a, b), g.floor - 3, Math.abs(b - a), 2.5); }
+    if (g.st === 'dizzy') for (let i = 0; i < 4; i++) circ(c, h.x + Math.cos(now * 5 + i * 1.57) * 34, h.y - 34 + Math.sin(now * 5 + i * 1.57) * 9, 3, '#ffe38a');
+  }
+  function floorMark(c, x, y, r, strong, now) {
+    c.fillStyle = `rgba(255,80,50,${strong ? 0.55 : 0.2 + 0.12 * Math.sin(now * 18)})`; c.beginPath(); c.ellipse(x, y + 3, r, 9, 0, 0, 7); c.fill(); c.strokeStyle = `rgba(255,190,120,${strong ? 1 : 0.6})`; c.lineWidth = strong ? 3 : 1.8; c.stroke();
+    const t = y - 28 - (strong ? Math.abs(Math.sin(now * 16)) * 5 : 0); c.fillStyle = strong ? '#ff6a4a' : 'rgba(255,140,100,.7)'; c.beginPath(); c.moveTo(x, t + 13); c.lineTo(x - 10, t); c.lineTo(x + 10, t); c.fill();
+  }
+
+  /* ---------- the floor that gives way, coffins in the way, the dark that hunts (js/moments.js) ---------- */
+  function debris(c, k, s) {
+    if (k === 'beam') { c.fillStyle = '#3b2519'; rr(c, -s / 2, -9, s, 18, 3); c.fill(); c.fillStyle = '#54361f'; c.fillRect(-s / 2 + 3, -9, s - 6, 5); return; }
+    c.fillStyle = '#4b424d'; rr(c, -s, -s * 0.8, s * 2, s * 1.6, s * 0.35); c.fill(); c.fillStyle = '#756a78'; rr(c, -s * 0.8, -s * 0.8, s * 1.6, s * 0.55, s * 0.2); c.fill();
+  }
+  function crackedFloor(c, x0, x1, y, k) {         // from the middle outwards, wider and wider
+    const mid = (x0 + x1) / 2, n = 15; c.lineCap = c.lineJoin = 'round';
+    for (const [w, col] of [[5, 'rgba(6,2,8,.95)'], [1.6, 'rgba(255,170,120,.8)']]) { c.strokeStyle = col; c.lineWidth = w * (0.5 + k * 0.8);
+      for (let i = 0; i < n; i++) { const x = x0 + 20 + i * (x1 - x0 - 40) / (n - 1), far = Math.abs(x - mid) / (x1 - x0) * 1.2, g = lim((k - far) * 2.2, 0, 1); if (!g) continue; c.beginPath(); c.moveTo(x, y + 1); for (let q = 1; q <= 5; q++) if (q / 5 <= g + 0.1) c.lineTo(x + (hash(i, q) - 0.5) * 46, y + q * 25); c.stroke(); c.beginPath(); c.moveTo(x - 24 * g, y + 8 + hash(i, 8) * 8); c.lineTo(x, y + 14); c.lineTo(x + 26 * g, y + 6 + hash(i, 9) * 14); c.stroke(); }
+    }
+  }
+  function coffin(c, x, y, hot) {
+    const p = (k, f) => { c.fillStyle = f; c.beginPath(); c.moveTo(x - 15 * k, y - 47 + 47 * k); c.lineTo(x - 23 * k, y - 47 - 22 * k); c.lineTo(x - 13 * k, y - 47 - 49 * k); c.lineTo(x + 13 * k, y - 47 - 49 * k); c.lineTo(x + 23 * k, y - 47 - 22 * k); c.lineTo(x + 15 * k, y - 47 + 47 * k); c.closePath(); c.fill(); };
+    p(1, hot ? '#fff2d8' : '#6a452a'); p(0.8, hot ? '#fff2d8' : '#8a5a34'); c.fillStyle = '#c79a5a'; c.fillRect(x - 2.5, y - 82, 5, 42); c.fillRect(x - 9, y - 72, 18, 5);
+    c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = 2; c.beginPath(); c.moveTo(x - 12, y - 30); c.lineTo(x - 2, y - 22); c.lineTo(x + 5, y - 34); c.lineTo(x + 13, y - 26); c.stroke();
+  }
+  let murk = null;                                 // the ragged edge of the dark, painted once; it repeats every 480 px
+  function darkWall(c, x, cx, cy, H, k, now, stop) {
+    if (!murk) { murk = document.createElement('canvas'); murk.width = 200; murk.height = 480; const m = murk.getContext('2d'); for (const [n, col, r, off] of [[26, 'rgba(58,34,72,.5)', 44, 74], [34, 'rgba(18,9,24,.85)', 42, 44], [34, '#050208', 46, 12]]) for (let i = 0; i < n; i++) { const y = i * 480 / n, q = r * (0.7 + hash(i, r) * 0.6), a = off + hash(i, off) * 46; for (const d of [-480, 0, 480]) circ(m, a, y + d, q, col); } }
+    c.save(); c.beginPath(); c.rect(cx - 30, cy - 30, Math.min(stop, 1e6) - cx + 30, H + 60); c.clip(); c.globalAlpha = k;
+    const e = x - 105; if (e > cx - 30) { c.fillStyle = '#050208'; c.fillRect(cx - 30, cy - 30, e - cx + 32, H + 60); }
+    for (const [v, d] of [[46, 0], [-31, -26]]) { const o = ((now * v) % 480 + 480) % 480, w = Math.sin(now * 2.3 + d) * 7; for (let y = Math.floor((cy - o) / 480) * 480 + o; y < cy + H; y += 480) c.drawImage(murk, e + d + w, y); }
+    for (let i = 0; i < 9; i++) {                  // eyes, large and small, always on him
+      const y = cy + 40 + hash(i, 41) * (H - 90) + Math.sin(now * 1.7 + i) * 12, z = 1 + hash(i, 42) * 1.5, q = x - 26 - hash(i, 43) * 230 + Math.sin(now * 2.1 + i * 2) * 9, b = (now + i * 1.3) % 3.1 < 0.14 ? 0.15 : 1;
+      for (const s of [-1, 1]) { ell(c, q + s * 6 * z, y, 4.6 * z, 4.2 * z * b, 'rgba(255,60,90,.28)'); ell(c, q + s * 6 * z, y, 2.6 * z, 2.5 * z * b, i % 3 ? '#ff4d6d' : '#ffd34a'); }
+    }
+    c.restore();
+  }
+  function hush(c, x0, x1, y, H) {                 // a veil over the backdrop
+    const g = c.createLinearGradient(x0 - 90, 0, x1 + 90, 0), k = 90 / (x1 - x0 + 180), d = `rgba(${pal.dark},`; g.addColorStop(0, d + '0)'); g.addColorStop(k, d + '.66)'); g.addColorStop(1 - k, d + '.66)'); g.addColorStop(1, d + '0)'); c.fillStyle = g; c.fillRect(x0 - 90, y, x1 - x0 + 180, H);
+  }
+  function bossBar(c, w, max, VW, H, name) {
     const n = Math.min(420, VW - 200), x = (VW - n) / 2, y = H - 24; c.fillStyle = 'rgba(0,0,0,.6)'; rr(c, x - 5, y - 5, n + 10, 20, 7); c.fill(); c.fillStyle = '#33242f'; rr(c, x, y, n, 10, 4); c.fill();
     if (w.hp > 0) { c.fillStyle = w.phase === 2 ? '#ff5a3a' : '#ffb12e'; rr(c, x, y, Math.max(9, n * w.hp / max), 10, 4); c.fill(); } c.fillStyle = '#efe3d0'; c.fillRect(x + n / 2 - 1, y - 2, 2, 14);
-    c.textAlign = 'center'; c.font = '700 18px "Alegreya SC",Georgia,serif'; c.fillStyle = 'rgba(0,0,0,.8)'; c.fillText('The Warden', VW / 2 + 1.5, y - 9.5); c.fillStyle = '#efe3d0'; c.fillText('The Warden', VW / 2, y - 11);
+    c.textAlign = 'center'; c.font = '700 18px "Alegreya SC",Georgia,serif'; c.fillStyle = 'rgba(0,0,0,.8)'; c.fillText(name, VW / 2 + 1.5, y - 9.5); c.fillStyle = '#efe3d0'; c.fillText(name, VW / 2, y - 11);
   }
 
   /* ---------- things of light ---------- */
@@ -282,13 +363,21 @@
     }
   };
 
-  /* ---------- the level, painted once per 12-tile slice ---------- */
+  /* ---------- the level, painted once, in pieces ---------- */
   function drips(c, tx, ty, y) { if (pal.wax > 0.5) for (let i = 0; i < 4; i++) if (hash(tx * 5 + i, ty) < 0.55) { c.fillStyle = i % 2 ? '#94866c' : '#83765e'; rr(c, tx * T + 3 + i * 12, y, 5, 8 + hash(tx * 5 + i, ty, 2) * 17, 2.5); c.fill(); } }
-  function slice(c, L, i, N) {
-    const x0 = i * N * T, at = L.tile;
-    c.translate(-x0, 0);
-    for (const [k, x, row, n] of L.decor) if (x > i * N - 5 && x < i * N + N + 4) DECOR[k](c, x * T, row * T, n);
-    for (let ty = 0; ty < L.h; ty++) for (let tx = i * N; tx <= i * N + N; tx++) {
+  function slice(c, L, i, N, j, M) {
+    c.translate(-i * N * T, -j * M * T); const q = L.collapse;
+    if (q) for (let ty = Math.max(q.y, j * M); ty < Math.min((j + 1) * M, q.land - 6); ty++) for (let tx = Math.max(q.x0, i * N); tx <= Math.min(q.x1, i * N + N); tx++) if (ty < q.land - 10 + hash(tx, 3) * 4) {   // the back of the shaft: it rushes past him
+      c.fillStyle = pal.bg; c.fillRect(tx * T, ty * T, T, T); c.save(); c.beginPath(); c.rect(tx * T, ty * T, T, T); c.clip(); bricks(c, tx * T, ty * T, T, T, -3); c.restore(); if (hash(tx, ty, 5) < 0.12) { c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(tx * T + 1, ty * T + 17, 46, 14); }
+    }
+    for (const [k, x, row, n] of L.decor) if (x > i * N - 5 && x < i * N + N + 4 && row > j * M - 14 && row < j * M + M + 14) DECOR[k](c, x * T, row * T, n);
+    tiles(c, L, i * N, i * N + N, j * M, Math.min(L.h, j * M + M) - 1, false);
+  }
+  function slab(c, L) { const q = L.collapse, f = L.fell; L.fell = false; c.translate(-q.x0 * T, -q.y * T); tiles(c, L, q.x0, q.x1, q.y, q.y + q.thick - 1, true); L.fell = f; }
+  function tiles(c, L, x0, x1, y0, y1, loose) {    // loose: only the floor that will give way, or everything but that
+    const at = L.tile;
+    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+      if (L.slab(tx, ty) !== loose) continue;
       const v = at(tx, ty), x = tx * T, y = ty * T;
       if (v === 1) {
         c.fillStyle = pal.bg; c.fillRect(x, y, T, T); c.save(); c.beginPath(); c.rect(x, y, T, T); c.clip(); bricks(c, x, y, T, T, 5 + pal.lift); c.restore();
@@ -358,5 +447,5 @@
     c.restore(); return all * z;
   }
 
-  window.Art = { omen, hint, T, pal, circ, rr, glowDot, candle, urn, foe, foeDark, foeSigns, torch, miniCandle, cage, flareStick, pickup, RELIC, warden, wardenSigns, bars, bossBar, slice, gate, DECOR, bricks, ell, lim, waxBar, hash };
+  window.Art = { snuffer, snufferSigns, debris, crackedFloor, coffin, darkWall, hush, slab, omen, hint, T, pal, circ, rr, glowDot, candle, urn, foe, foeDark, foeSigns, torch, miniCandle, cage, flareStick, pickup, RELIC, warden, wardenSigns, bars, bossBar, slice, gate, DECOR, bricks, ell, lim, waxBar, hash };
 })();
