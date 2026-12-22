@@ -271,7 +271,7 @@
   function slice(c, L, i, N) {
     const x0 = i * N * T, at = L.at;
     c.translate(-x0, 0);
-    for (const [k, x, row, n] of L.decor) DECOR[k](c, x * T, row * T, n);
+    for (const [k, x, row, n] of L.decor) if (x > i * N - 5 && x < i * N + N + 4) DECOR[k](c, x * T, row * T, n);
     for (let ty = 0; ty < L.h; ty++) for (let tx = i * N; tx <= i * N + N; tx++) {
       const v = at(tx, ty), x = tx * T, y = ty * T;
       if (v === 1) {

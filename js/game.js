@@ -19,7 +19,7 @@ const FEEL = {
 };
 
 const STEP = 1 / 120, T = Art.T, VIEW_H = 432;
-const cv = document.getElementById('cv'), ctx = cv.getContext('2d'), ov = document.getElementById('ov');
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d', { alpha: false }), ov = document.getElementById('ov');
 const rnd = (a, b) => a + Math.random() * (b - a), lim = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k;
 const snd = (f, d, t, v, to) => Sound.play(f, d, t, v, to);
 let CALM = false; try { CALM = matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { /* old browser */ }
@@ -32,13 +32,14 @@ const cam = { x: 0, y: 0, px: 0, py: 0 };
 
 /* ---------- screen ---------- */
 let VW = 720, S = 1, OX = 0, OY = 0, dpr = 1;     // VW: how much of the level is visible (height is always 432)
-function resize() {
-  const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight); dpr = Math.min(2, devicePixelRatio || 1);
+const SHARP = [2, 1.5, 1.25, 1]; let sharp = matchMedia('(pointer:coarse)').matches ? 1 : 0;   // most pixels per CSS pixel: phones start lower, see pace()
+function resize() { fit(); if (P) { moveCam(1); cam.px = cam.x; cam.py = cam.y; } }
+function fit() {
+  const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight); dpr = Math.min(SHARP[sharp], devicePixelRatio || 1);
   cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
   VW = VIEW_H * lim(w / h, 4 / 3, 20 / 9); S = Math.min(w / VW, h / VIEW_H);
   OX = (w - VW * S) / 2; OY = (h - VIEW_H * S) * (h > w ? 0.2 : 0.5);   // portrait: picture up, thumbs below
   slices.clear(); layers = null; thumbsKey = '';
-  if (P) { moveCam(1); cam.px = cam.x; cam.py = cam.y; }
 }
 
 /* the part of the picture that the thumbs leave free: { l, r } in game pixels (all of it with a keyboard, or on an upright phone) */
@@ -108,7 +109,7 @@ function jumpNow() {
 function say(x, y, t, c) { texts.push({ x, y, px: x, py: y, t, c, l: 1.3 }); }
 function hurt(n, fromX) {                          // fromX: who did it (undefined: a fall, which always counts)
   if ((W && (W.st === 'die' || W.st === 'gone')) || P.warp > 0 || (P.inv > 0 && fromX !== undefined)) return;
-  if (fromX !== undefined) { P.vx = (P.x < fromX ? -1 : 1) * 190; P.vy = -210; P.ground = false; P.cut = true; P.coy = 0; }
+  if (fromX !== undefined) P.vx = (P.x < fromX ? -1 : 1) * 190;   // a nudge along the floor, never a hop: he blinks at once and stays in your hands
   P.hp = Math.max(0, P.hp - n); P.inv = FEEL.inv; P.ouch = 0.42; kick(0.5); hitStop = Math.max(hitStop, 0.07);
   snd(130, 0.3, 'sawtooth', 0.07); puff(P.x, P.y - 20, '#ff4d6d', 12);
   if (P.hp <= 0) {                                 // out: a moment of smoke, then back at the last torch
@@ -342,15 +343,20 @@ function update(dt) {
 }
 
 /* ---------- drawing ---------- */
-const slices = new Map(), SL = 12; let layers = null;   // painted pieces of the level, kept at screen resolution
+const slices = new Map(), SL = 6; let layers = null;   // painted pieces of the level, kept at screen resolution
 const lc = document.createElement('canvas'), lx = lc.getContext('2d');
 const px = () => dpr * S;
 function piece(w, h, f, k = px()) { const c = document.createElement('canvas'); c.width = Math.ceil(w * k) + 1; c.height = Math.ceil(h * k); const x = c.getContext('2d'); x.scale(k, k); f(x); return c; }
 const sliceK = () => Math.ceil(px() * T) / T;             // a tile is a whole number of pixels: no seams between tiles
 function getSlice(i) {
   let c = slices.get(i); if (c) return c;
-  if (slices.size > 6) { let worst = null; for (const k of slices.keys()) if (worst === null || Math.abs(k - i) > Math.abs(worst - i)) worst = k; slices.delete(worst); }
+  if (slices.size > 11) { let worst = null; for (const k of slices.keys()) if (worst === null || Math.abs(k - i) > Math.abs(worst - i)) worst = k; slices.delete(worst); }
   c = piece(SL * T, L.h * T, x => Art.slice(x, L, i, SL), sliceK()); slices.set(i, c); return c;
+}
+// paint the piece he is running towards before it is needed, one at a time, so that nothing stutters when it comes into view
+function paintAhead() {
+  const n = Math.ceil(L.w / SL), a = Math.floor(cam.x / (SL * T)), b = Math.floor((cam.x + VW) / (SL * T));
+  for (const i of P.face > 0 ? [b + 1, b + 2, a - 1] : [a - 1, a - 2, b + 1]) if (i >= 0 && i < n && !slices.has(i)) { getSlice(i); return; }
 }
 const lightR = () => (92 + P.hp * 26) * (1 + 0.03 * Math.sin(now * 9) + 0.012 * Math.sin(now * 23));   // less wax, less light
 
@@ -363,15 +369,17 @@ function backdrop(cx, cy) {
   if (layers.sky) ctx.drawImage(layers.sky, 0, 0, layers.sky.width / k, layers.sky.height / k);
   row(layers.far, place.farW, 0.3); if (place.moving) place.moving(ctx, now, cx, VW, VIEW_H, sy); row(layers.near, place.nearW, 0.6);
 }
+const HOLE = piece(256, 256, c => {                // one soft light, painted once and stretched to every size
+  const g = c.createRadialGradient(128, 128, 128 * 0.15, 128, 128, 128); g.addColorStop(0, '#000'); g.addColorStop(0.6, 'rgba(0,0,0,.6)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, 256, 256);
+}, 1);
 function darkness(cx, cy, hx, hy, a) {
   const w = Math.ceil(VW / 2), h = VIEW_H / 2; if (lc.width !== w || lc.height !== h) { lc.width = w; lc.height = h; }
-  lx.setTransform(1, 0, 0, 1, 0, 0); lx.globalCompositeOperation = 'source-over'; lx.clearRect(0, 0, w, h);
+  lx.setTransform(1, 0, 0, 1, 0, 0); lx.globalCompositeOperation = 'source-over'; lx.globalAlpha = 1; lx.clearRect(0, 0, w, h);
   lx.setTransform(0.5, 0, 0, 0.5, 0, 0); lx.fillStyle = `rgba(${Art.pal.dark},${Art.pal.night})`; lx.fillRect(0, 0, VW + 2, VIEW_H);
   lx.globalCompositeOperation = 'destination-out';
   const hole = (x, y, r, k) => {
     if (x < -r || x > VW + r) return;
-    const g = lx.createRadialGradient(x, y, r * 0.15, x, y, r); g.addColorStop(0, `rgba(0,0,0,${k})`); g.addColorStop(0.6, `rgba(0,0,0,${k * 0.6})`); g.addColorStop(1, 'rgba(0,0,0,0)');
-    lx.fillStyle = g; lx.fillRect(x - r, y - r, 2 * r, 2 * r);
+    lx.globalAlpha = Math.max(0, Math.min(1, k)); lx.drawImage(HOLE, x - r, y - r, 2 * r, 2 * r);
   };
   // where the far wall lets some light in
   for (const [x, y, r, q] of place.lights) for (let i = Math.floor(cx * 0.3 / place.farW) - 1; i * place.farW < cx * 0.3 + VW + r; i++) hole(i * place.farW + x - cx * 0.3, y - sink(cy), r, q);
@@ -423,7 +431,7 @@ function draw(a = 1) {
   for (const f of friends) Art.miniCandle(ctx, mix(f.px, f.x, a), f.y - Math.abs(Math.sin(f.t * 9)) * 9, now, f.t < 1.3);
   for (const e of foes) if (seen(e.x)) Art.foe(ctx, e, mix(e.px, e.x, a), mix(e.py, e.y, a), e.clock);
   for (const f of flares) Art.flareStick(ctx, mix(f.px, f.x, a), mix(f.py, f.y, a), f.a);
-  if (P.warp <= 0 && !(P.inv > 0 && P.ouch <= 0 && Math.floor(P.inv * 14) % 2)) Art.candle(ctx, heroLook(hx, hy));
+  if (P.warp <= 0 && !(P.inv > 0 && Math.floor(P.inv * 14) % 2)) Art.candle(ctx, heroLook(hx, hy));
   for (const p of parts) { ctx.globalAlpha = Math.max(0, p.l / p.ml); ctx.fillStyle = p.c; ctx.fillRect(mix(p.px, p.x, a) - p.s / 2, mix(p.py, p.y, a) - p.s / 2, p.s, p.s); } ctx.globalAlpha = 1;
   ctx.restore();
 
@@ -546,9 +554,19 @@ function advance(dt) {                             // dt: real seconds since the
   while (acc >= STEP) { acc -= STEP; if (state === 'play') update(STEP); else { now += STEP; if (state === 'descend' && (sceneT += STEP) >= DESCENT) arrive(); } }
   if (state === 'descend') drawDescent(); else draw(state === 'play' ? acc / STEP : 1);
 }
+/* On a slow device the picture gets a little softer until it runs smoothly. If that does not help (a phone that saves power shows
+ * 30 pictures a second whatever we do), it goes back and stays sharp. */
+const pacer = { n: 0, sum: 0, was: 0, done: false };
+function pace(dt) {
+  if (pacer.done || state !== 'play' || dt <= 0 || dt > 0.25) return;
+  pacer.sum += dt; if (++pacer.n < 90) return;
+  const mean = pacer.sum / pacer.n; pacer.n = pacer.sum = 0;
+  if (pacer.was && mean > pacer.was * 0.93) { sharp--; pacer.done = true; fit(); return; }
+  pacer.was = 0; if (mean > 0.0195) { if (sharp === SHARP.length - 1) pacer.done = true; else { pacer.was = mean; sharp++; fit(); } }
+}
 function frame(t) {
   requestAnimationFrame(frame);                    // first, so that one bad picture can never freeze the game
-  const dt = last ? (t - last) / 1000 : 0; last = t; advance(dt);
+  const dt = last ? (t - last) / 1000 : 0; last = t; advance(dt); if (state === 'play') { paintAhead(); pace(dt); }
   Sound.music.set({ on: state === 'play' || state === 'descend', biome: 0, combat: foes.some(e => e.st !== 'idle'), boss: !!bossUp(), danger: P ? lim((3 - P.hp) / 3, 0, 1) * 0.8 : 0 });
 }
 Save.load(); Sound.load(); resize(); addEventListener('resize', resize); showTitle(); requestAnimationFrame(frame);

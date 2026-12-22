@@ -162,6 +162,19 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
     ok(r.esc === 'play' && r.p === 'pause' && r.frozen && r.p2 === 'play', 'P pauses, Escape does nothing'); ok(r.again === 6 && r.deaths === 1 && Math.abs(r.start - 3.5) < 0.2, 'at zero wax you return to the start, full', JSON.stringify([r.again, r.deaths, r.start]));
     await p.context().close();
   });
+  jobs.push(async () => { // a hit: no hop, he blinks from the first moment. And a slow device gets a softer picture
+    const p = await open({ live: true });
+    const r = await p.evaluate(() => {
+      window.requestAnimationFrame = () => 0; const o = {}, step = s => { for (let i = 0; i < s * 60; i++) advance(1 / 60); }; newGame(0); show('play'); foes = []; step(0.2);
+      const y = P.y; hurt(1, P.x + 9); let top = y, seen = '', D = Art.candle, drawn = false; Art.candle = () => { drawn = true; }; for (let i = 0; i < 30; i++) { drawn = false; advance(1 / 60); seen += drawn ? 1 : 0; top = Math.min(top, P.y); } Art.candle = D;
+      o.hop = y - top; o.seen = seen; o.first = seen.indexOf('0');
+      state = 'play'; P.vy = -400; P.ground = false; P.inv = 0; hurt(1, P.x + 9); o.air = P.vy;
+      sharp = 0; for (let i = 0; i < 90; i++) pace(0.03); o.softer = sharp; for (let i = 0; i < 90; i++) pace(0.016); o.kept = sharp; for (let i = 0; i < 180; i++) pace(1 / 30); o.back = sharp; o.done = pacer.done;
+      return o;
+    });
+    ok(r.hop === 0 && r.air === -400, 'a hit never makes him hop', JSON.stringify([r.hop, r.air])); ok(r.first >= 0 && r.first < 10 && (r.seen.match(/01/g) || []).length >= 2, 'he blinks at once when hit', r.seen);
+    ok(r.softer === 1 && r.kept === 1 && r.back === 1 && r.done, 'the picture gets softer only where that helps', JSON.stringify(r)); await p.context().close();
+  });
   jobs.push(async () => { // the way down: the scene between stages, the places, the candles that wake, the gate of the Warden
     const p = await open(); await play(p);
     const r = await p.evaluate(() => {
