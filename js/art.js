@@ -6,8 +6,8 @@
 (function () {
   'use strict';
   const T = 48;
-  // "The Crypt" palette, straight from Candle Crypt's BIOMES (h, s, l)
-  const CRYPT = { wall: [285, 13, 14], floor: ['#4f3d48', '#2a1f28'], rock: [285, 9, 33], bg: '#140c17', dark: '6,3,10', night: 0.945 };
+  // colours of the place we are in (js/places.js): Object.assign(pal, place.pal)
+  const pal = { wall: [285, 13, 14], rock: [285, 9, 33], bg: '#140c17', dark: '6,3,10', night: 0.945, wax: 0.3 };
 
   const hash = (x, y = 0, k = 0) => { const s = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
   function rr(c, x, y, w, h, r) {
@@ -18,7 +18,7 @@
   const circ = (c, x, y, r, f) => { c.fillStyle = f; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
   const ell = (c, x, y, rx, ry, f, a = 0) => { c.fillStyle = f; c.beginPath(); c.ellipse(x, y, rx, ry, a, 0, 7); c.fill(); };
   const glowDot = (c, x, y, r, col, halo) => { circ(c, x, y, r * 2, halo); circ(c, x, y, r, col); circ(c, x - r * 0.3, y - r * 0.3, r * 0.4, 'rgba(255,255,255,.8)'); };
-  const stone = (dl, x, y) => `hsl(${CRYPT.wall[0] + hash(x, y, 1) * 12},${CRYPT.wall[1] + hash(x, y, 2) * 7}%,${CRYPT.wall[2] + dl + hash(x, y, 3) * 6}%)`;
+  const stone = (dl, x, y) => `hsl(${pal.wall[0] + hash(x, y, 1) * 12},${pal.wall[1] + hash(x, y, 2) * 7}%,${pal.wall[2] + dl + hash(x, y, 3) * 6}%)`;
 
   function bricks(c, x0, y0, w, h, dl) {
     for (let y = Math.floor(y0 / 16) * 16; y < y0 + h; y += 16) {
@@ -66,9 +66,8 @@
     const gut = o.low ? 0.7 + 0.16 * Math.sin(o.now * 31) * Math.sin(o.now * 7.3) - (Math.sin(o.now * 5.1) > 0.86 ? 0.25 : 0) : 1, z = gut * (1 + o.recoil * 0.34), fit = lim((o.room / S - 3 - h) / 20 / z, 0.35, 1);
     c.save(); c.translate(o.lean * 1.5, top - 2); c.scale(1, fit); flame(c, 0, -9 * z, z, o.now, o.lean * 1.25, -sq * 8); c.restore();
     c.restore();
-    // the hand that throws: a drop of wax holding a spark, always on the side you aim at
+    // the spark he throws next, always on the side you aim at. No hand: Candle has none in Candle Crypt
     const by = o.y - 17 + cr * 5 - bob, d = 24 - o.recoil * 6;
-    circ(c, o.x + o.ax * d * 0.82, by + o.ay * d * 0.82, 4.8, '#e6d5b2');
     glowDot(c, o.x + o.ax * (d + 5), by + o.ay * (d + 5), 3 + o.recoil * 3 + Math.sin(o.now * 30) * 0.4, '#ffcf5a', 'rgba(255,160,40,.35)');
   }
 
@@ -227,8 +226,8 @@
   }
   const DECOR = {
     grave(c, x, y) {
-      c.fillStyle = 'hsl(285,9%,25%)'; c.beginPath(); c.moveTo(x + 6, y); c.lineTo(x + 6, y - 30); c.arc(x + 24, y - 30, 18, Math.PI, 0); c.lineTo(x + 42, y); c.fill();
-      c.fillStyle = 'hsl(285,9%,31%)'; c.beginPath(); c.moveTo(x + 6, y); c.lineTo(x + 6, y - 30); c.arc(x + 24, y - 30, 18, Math.PI, Math.PI * 1.6); c.lineTo(x + 12, y - 28); c.lineTo(x + 12, y); c.fill();
+      c.fillStyle = `hsl(${pal.wall[0]},9%,25%)`; c.beginPath(); c.moveTo(x + 6, y); c.lineTo(x + 6, y - 30); c.arc(x + 24, y - 30, 18, Math.PI, 0); c.lineTo(x + 42, y); c.fill();
+      c.fillStyle = `hsl(${pal.wall[0]},9%,31%)`; c.beginPath(); c.moveTo(x + 6, y); c.lineTo(x + 6, y - 30); c.arc(x + 24, y - 30, 18, Math.PI, Math.PI * 1.6); c.lineTo(x + 12, y - 28); c.lineTo(x + 12, y); c.fill();
       c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect(x + 22, y - 38, 4, 20); c.fillRect(x + 16, y - 33, 16, 4);
     },
     bones(c, x, y) {
@@ -261,13 +260,14 @@
     },
     column(c, x, y, n) {
       const h = n * T; const g = c.createLinearGradient(x, 0, x + 48, 0);
-      g.addColorStop(0, 'hsl(285,10%,20%)'); g.addColorStop(0.3, 'hsl(285,10%,29%)'); g.addColorStop(1, 'hsl(285,12%,12%)');
+      g.addColorStop(0, `hsl(${pal.wall[0]},10%,20%)`); g.addColorStop(0.3, `hsl(${pal.wall[0]},10%,29%)`); g.addColorStop(1, `hsl(${pal.wall[0]},12%,12%)`);
       c.fillStyle = g; c.fillRect(x + 7, y - h, 34, h); c.fillStyle = 'rgba(0,0,0,.22)'; for (const i of [14, 22, 30]) c.fillRect(x + i, y - h, 2.5, h);
-      c.fillStyle = 'hsl(285,10%,27%)'; rr(c, x, y - 14, 48, 14, 3); c.fill(); rr(c, x + 3, y - 22, 42, 9, 3); c.fill();
+      c.fillStyle = `hsl(${pal.wall[0]},10%,27%)`; rr(c, x, y - 14, 48, 14, 3); c.fill(); rr(c, x + 3, y - 22, 42, 9, 3); c.fill();
     }
   };
 
   /* ---------- the level, painted once per 12-tile slice ---------- */
+  function drips(c, tx, ty, y) { if (pal.wax > 0.5) for (let i = 0; i < 4; i++) if (hash(tx * 5 + i, ty) < 0.55) { c.fillStyle = i % 2 ? '#94866c' : '#83765e'; rr(c, tx * T + 3 + i * 12, y, 5, 8 + hash(tx * 5 + i, ty, 2) * 17, 2.5); c.fill(); } }
   function slice(c, L, i, N) {
     const x0 = i * N * T, at = L.at;
     c.translate(-x0, 0);
@@ -275,58 +275,35 @@
     for (let ty = 0; ty < L.h; ty++) for (let tx = i * N; tx <= i * N + N; tx++) {
       const v = at(tx, ty), x = tx * T, y = ty * T;
       if (v === 1) {
-        c.fillStyle = CRYPT.bg; c.fillRect(x, y, T, T); c.save(); c.beginPath(); c.rect(x, y, T, T); c.clip(); bricks(c, x, y, T, T, 5); c.restore();
+        c.fillStyle = pal.bg; c.fillRect(x, y, T, T); c.save(); c.beginPath(); c.rect(x, y, T, T); c.clip(); bricks(c, x, y, T, T, 5); c.restore();
         // deeper stone is darker
         let d = 0; while (d < 4 && at(tx, ty - 1 - d) === 1) d++;
         c.fillStyle = `rgba(8,4,12,${0.12 * d})`; c.fillRect(x, y, T, T);
         c.fillStyle = 'rgba(0,0,0,.5)';
         if (at(tx - 1, ty) !== 1) c.fillRect(x, y, 3, T); if (at(tx + 1, ty) !== 1) c.fillRect(x + T - 3, y, 3, T);
-        if (at(tx, ty + 1) !== 1) c.fillRect(x, y + T - 4, T, 4);
+        if (at(tx, ty + 1) !== 1) { c.fillRect(x, y + T - 4, T, 4); drips(c, tx, ty, y + T - 4); }
         if (at(tx, ty - 1) !== 1 && ty > 0) {   // walkable top: worn, lighter slabs
           for (const [a, w] of [[0, 24], [24, 24]]) {
-            const l = CRYPT.rock[2] + hash(tx, ty, a) * 6; c.fillStyle = `hsl(285,9%,${l}%)`; rr(c, x + a + 0.5, y, w - 1, 13, 3); c.fill();
-            c.fillStyle = `hsl(285,9%,${l + 13}%)`; c.fillRect(x + a + 2, y, w - 4, 3.5);
+            const l = pal.rock[2] + hash(tx, ty, a) * 6; c.fillStyle = `hsl(${pal.rock[0]},${pal.rock[1]}%,${l}%)`; rr(c, x + a + 0.5, y, w - 1, 13, 3); c.fill();
+            c.fillStyle = `hsl(${pal.rock[0]},${pal.rock[1]}%,${l + 13}%)`; c.fillRect(x + a + 2, y, w - 4, 3.5);
           }
           c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(x, y + 13, T, 5);
-          if (hash(tx, ty, 7) < 0.3) { c.fillStyle = '#d9c39c'; const w = 8 + hash(tx, 3) * 14; rr(c, x + 14, y - 1.5, w, 4, 2); c.fill(); rr(c, x + 17, y, 4, 9, 2); c.fill(); } // old wax
+          if (hash(tx, ty, 7) < pal.wax) { c.fillStyle = '#d9c39c'; const w = 8 + hash(tx, 3) * 14; rr(c, x + 14, y - 1.5, w, 4, 2); c.fill(); rr(c, x + 17, y, 4, 9, 2); c.fill(); } // old wax
         }
       } else if (v === 2) {
         c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(x, y + 12, T, 5);
         for (const a of [0, 24]) { c.fillStyle = hash(tx, ty, a) < 0.5 ? '#6b4423' : '#744b28'; rr(c, x + a + 0.5, y, 23, 12, 2); c.fill(); c.fillStyle = '#9a6a3a'; c.fillRect(x + a + 1, y, 22, 3); circ(c, x + a + 4, y + 7, 1.3, '#2a1a12'); }
         c.fillStyle = '#3a3036'; if (at(tx - 1, ty) !== 2) { c.fillRect(x, y - 2, 5, 17); } if (at(tx + 1, ty) !== 2) { c.fillRect(x + T - 5, y - 2, 5, 17); }
+        drips(c, tx, ty, y + 8);
       }
     }
   }
   function gate(c, x, y, open, now) {
-    c.fillStyle = 'hsl(285,10%,26%)'; c.beginPath(); c.moveTo(x - 50, y); c.lineTo(x - 50, y - 90); c.quadraticCurveTo(x - 46, y - 140, x, y - 162); c.quadraticCurveTo(x + 46, y - 140, x + 50, y - 90); c.lineTo(x + 50, y); c.fill();
+    c.fillStyle = `hsl(${pal.wall[0]},10%,26%)`; c.beginPath(); c.moveTo(x - 50, y); c.lineTo(x - 50, y - 90); c.quadraticCurveTo(x - 46, y - 140, x, y - 162); c.quadraticCurveTo(x + 46, y - 140, x + 50, y - 90); c.lineTo(x + 50, y); c.fill();
     c.beginPath(); c.moveTo(x - 36, y); c.lineTo(x - 36, y - 88); c.quadraticCurveTo(x - 34, y - 122, x, y - 142); c.quadraticCurveTo(x + 34, y - 122, x + 36, y - 88); c.lineTo(x + 36, y); c.closePath();
     const g = c.createLinearGradient(0, y - 140, 0, y); g.addColorStop(0, '#3a1a10'); g.addColorStop(1, '#ffb12e'); c.fillStyle = g; c.fill();
     c.save(); c.clip(); c.fillStyle = 'rgba(255,227,138,.35)'; for (let i = 0; i < 4; i++) c.fillRect(x - 36 + ((i * 23 + now * 6) % 72), y - 140, 5, 140); c.restore();
     c.fillStyle = 'rgba(30,14,12,.8)'; for (let i = -1; i <= 1; i++) c.fillRect(x + i * 19 - 2, y - 150, 4, 60);
-  }
-
-  /* ---------- parallax backdrop: far wall with moonlit windows, then arches ---------- */
-  function far(c, W, H) {
-    c.fillStyle = CRYPT.bg; c.fillRect(0, 0, W, H); bricks(c, 0, 0, W, H, -4);
-    for (const wx of [W * 0.25, W * 0.75]) {
-      const path = k => { c.beginPath(); c.moveTo(wx - 46 * k, 330); c.lineTo(wx - 46 * k, 160); c.quadraticCurveTo(wx - 42 * k, 100, wx, 100 - 34 * k); c.quadraticCurveTo(wx + 42 * k, 100, wx + 46 * k, 160); c.lineTo(wx + 46 * k, 330); c.closePath(); };
-      path(1.2); c.fillStyle = 'hsl(285,12%,9%)'; c.fill();
-      c.save(); path(1); c.clip(); const g = c.createLinearGradient(0, 60, 0, 330); g.addColorStop(0, '#5a548f'); g.addColorStop(1, '#2a2348'); c.fillStyle = g; c.fillRect(wx - 60, 50, 120, 290);
-      if (wx < W / 2) { circ(c, wx + 12, 140, 24, '#d9d3ee'); circ(c, wx + 5, 134, 4, '#c0b8dc'); circ(c, wx + 19, 146, 6, '#c0b8dc'); }
-      c.fillStyle = 'rgba(28,20,48,.6)'; for (let i = 0; i < 6; i++) ell(c, wx - 50 + i * 20, 330 - hash(i, wx) * 26, 20, 30, 'rgba(24,17,40,.8)');
-      c.fillStyle = '#150e1b'; c.fillRect(wx - 2.5, 50, 5, 290); for (const y of [165, 225, 285]) c.fillRect(wx - 50, y, 100, 4); c.restore();
-      // moonlight falling into the hall
-      const m = c.createLinearGradient(0, 330, 0, 560); m.addColorStop(0, 'rgba(140,130,210,.13)'); m.addColorStop(1, 'rgba(140,130,210,0)'); c.fillStyle = m;
-      c.beginPath(); c.moveTo(wx - 46, 200); c.lineTo(wx + 46, 200); c.lineTo(wx + 150, 560); c.lineTo(wx - 10, 560); c.fill();
-    }
-  }
-  function near(c, W, H) {
-    const p = 58, col = 'hsl(285,12%,12%)';
-    c.fillStyle = col; c.fillRect(0, 0, W, 70); bricks(c, 0, 0, W, 64, -2);
-    c.fillStyle = col; c.beginPath(); c.moveTo(p, 60); c.lineTo(W, 60); c.lineTo(W, 250); c.quadraticCurveTo(W - 10, 120, p + (W - p) / 2, 84); c.quadraticCurveTo(p + 10, 120, p, 250); c.fill();
-    const g = c.createLinearGradient(0, 0, p, 0); g.addColorStop(0, 'hsl(285,10%,14%)'); g.addColorStop(0.35, 'hsl(285,10%,20%)'); g.addColorStop(1, 'hsl(285,12%,9%)');
-    c.fillStyle = g; c.fillRect(0, 60, p, H); c.fillStyle = 'rgba(0,0,0,.2)'; for (const x of [14, 28, 42]) c.fillRect(x, 262, 3, H);
-    c.fillStyle = 'hsl(285,10%,21%)'; c.fillRect(-4, 240, p + 8, 10); c.fillRect(0, 250, p, 10);
   }
 
   function waxBar(c, x0, y0, hp, max, now) {
@@ -362,5 +339,5 @@
     c.restore(); return all * z;
   }
 
-  window.Art = { hint, T, CRYPT, circ, rr, glowDot, candle, urn, foe, foeDark, foeSigns, torch, miniCandle, cage, flareStick, pickup, RELIC, warden, wardenSigns, bars, bossBar, slice, gate, far, near, waxBar, hash };
+  window.Art = { hint, T, pal, circ, rr, glowDot, candle, urn, foe, foeDark, foeSigns, torch, miniCandle, cage, flareStick, pickup, RELIC, warden, wardenSigns, bars, bossBar, slice, gate, DECOR, bricks, ell, lim, waxBar, hash };
 })();

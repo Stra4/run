@@ -11,14 +11,16 @@
  *   relics  [kind, x, row]       a weapon lying in the open
  *   exit    column of the gate, or null in the boss hall
  *   hints   [x0, x1, text, touchText]   advice at the bottom of the picture while Candle is between x0 and x1; {Space}, {left}, {padup}... are drawn as keys
- *   decor   [kind, x, row, size]
+ *   place   how it looks: chapel, galleries, catacomb or hall (js/places.js)
+ *   decor   [kind, x, row, size]      only to look at
+ *   vigils  [x, row]             old candles that wake when Candle passes; only to look at
  *
  * What Candle can do (tests/level.js checks every level against it):
  *   jump up 2 tiles comfortably, never ask for 3 · cross 3 empty tiles (2 when landing higher).
  */
 window.LEVELS = [
   {
-    id: 'crypt-1', name: 'The Broken Stairs', world: 'The Crypt', w: 324, h: 14,
+    id: 'crypt-1', name: 'The Broken Stairs', place: 'chapel', world: 'The Crypt', w: 324, h: 14,
     start: [3, 10], exit: 319,
     ground: [
       // 1. waking up: move, jump, throw sparks
@@ -74,18 +76,18 @@ window.LEVELS = [
       [272, 284, '{down} + {Space} Drop through planks', '{paddown} + {Jump} Drop through planks']
     ],
     decor: [
-      ['grave', 8, 10], ['bones', 11, 10], ['banner', 15, 4, 3], ['web', 0, 0, 2], ['coffin', 27, 10], ['chain', 32, 0, 5],
-      ['grave', 37, 9], ['banner', 44, 2, 3], ['bones', 54, 7], ['grave', 56, 7],
-      ['column', 64, 10, 10], ['banner', 70, 3, 3], ['coffin', 77, 10], ['column', 84, 10, 10], ['bones', 89, 10], ['chain', 82, 0, 4], ['column', 94, 10, 10],
-      ['grave', 99, 10], ['chain', 103, 0, 5], ['bones', 106, 9], ['coffin', 112, 10], ['web', 123, 0, 2], ['bones', 118, 10], ['grave', 125, 10],
-      ['banner', 138, 0, 3], ['grave', 143, 6], ['column', 151, 10, 8], ['coffin', 153, 10], ['bones', 158, 10],
-      ['chain', 164, 0, 6], ['chain', 170, 0, 4], ['chain', 176, 0, 5], ['chain', 183, 0, 6],
-      ['column', 189, 10, 10], ['grave', 194, 10], ['banner', 206, 1, 3], ['bones', 209, 7], ['coffin', 213, 7], ['grave', 218, 7], ['banner', 223, 2, 3], ['chain', 229, 0, 4], ['bones', 238, 8], ['bones', 243, 10], ['coffin', 247, 10], ['bones', 251, 10], ['web', 253, 0, 2], ['column', 261, 10, 10], ['grave', 266, 10],
-      ['column', 271, 10, 10], ['grave', 279, 10], ['banner', 287, 3, 3], ['coffin', 297, 8], ['column', 302, 10, 10], ['bones', 308, 10], ['column', 316, 10, 10], ['column', 322, 10, 10]
+      ['grave', 8, 10], ['bones', 11, 10], ['roots', 15, 0, 7], ['web', 0, 0, 2], ['beam', 27, 10, 3], ['roots', 32, 0, 5],
+      ['rubble', 37, 9], ['roots', 44, 0, 5], ['bones', 54, 7], ['grave', 56, 7],
+      ['column', 64, 10, 10], ['roots', 70, 0, 6], ['pew', 77, 10], ['column', 84, 10, 10], ['bones', 89, 10], ['chain', 82, 0, 4], ['column', 94, 10, 10],
+      ['rubble', 99, 10], ['roots', 103, 0, 5], ['bones', 106, 9], ['beam', 112, 10, 3], ['web', 123, 0, 2], ['bones', 118, 10], ['grave', 125, 10],
+      ['roots', 138, 0, 3], ['rubble', 143, 6], ['column', 151, 10, 8], ['pew', 153, 10], ['bones', 158, 10],
+      ['chain', 164, 0, 6], ['roots', 170, 0, 4], ['chain', 176, 0, 5], ['roots', 183, 0, 6],
+      ['column', 189, 10, 10], ['grave', 194, 10], ['roots', 206, 0, 4], ['bones', 209, 7], ['beam', 213, 7, 3], ['rubble', 218, 7], ['roots', 223, 0, 5], ['chain', 229, 0, 4], ['bones', 238, 8], ['bones', 243, 10], ['pew', 247, 10], ['bones', 251, 10], ['web', 253, 0, 2], ['column', 261, 10, 10], ['grave', 266, 10],
+      ['column', 271, 10, 10], ['rubble', 279, 10], ['roots', 287, 0, 6], ['beam', 297, 8, 3], ['column', 302, 10, 10], ['bones', 308, 10], ['column', 316, 10, 10], ['column', 322, 10, 10]
     ]
   },
   {
-    id: 'crypt-2', name: 'The Hanging Galleries', world: 'The Crypt', w: 300, h: 14,
+    id: 'crypt-2', name: 'The Hanging Galleries', place: 'galleries', world: 'The Crypt', w: 300, h: 14,
     start: [3, 10], exit: 295,
     ground: [
       // 1. up to the first balcony
@@ -133,17 +135,17 @@ window.LEVELS = [
     relics: [['pierce', 39, 10], ['triple', 155, 6], ['pierce', 236, 7]],
     hints: [[36, 46, '{down} Duck under the spiders', '{paddown} Duck under the spiders'], [62, 72, 'Mind the gaps', 'Mind the gaps']],
     decor: [
-      ['web', 0, 0, 2], ['column', 5, 10, 10], ['grave', 11, 10], ['banner', 18, 1, 3], ['bones', 23, 8], ['coffin', 28, 8], ['column', 33, 8, 8],
-      ['bones', 43, 10], ['bones', 49, 10], ['grave', 54, 10], ['web', 57, 0, 2], ['coffin', 63, 9],
+      ['web', 0, 0, 2], ['column', 5, 10, 10], ['coffin', 11, 10], ['chain', 18, 0, 4], ['bones', 23, 8], ['coffin', 28, 8], ['column', 33, 8, 8],
+      ['bones', 43, 10], ['bones', 49, 10], ['rubble', 54, 10], ['web', 57, 0, 2], ['coffin', 63, 9],
       ['chain', 71, 0, 6], ['chain', 75, 0, 4], ['chain', 80, 0, 5], ['chain', 86, 0, 3], ['chain', 91, 0, 5], ['chain', 95, 0, 6],
-      ['column', 101, 9, 9], ['grave', 104, 9], ['bones', 108, 9], ['banner', 109, 1, 3], ['coffin', 112, 9], ['column', 117, 9, 9], ['grave', 123, 7], ['banner', 130, 1, 3], ['bones', 132, 7], ['coffin', 143, 8], ['chain', 138, 0, 4],
-      ['column', 152, 10, 10], ['bones', 155, 10], ['chain', 158, 0, 3], ['banner', 166, 0, 3], ['grave', 171, 4], ['grave', 180, 8], ['bones', 190, 10], ['web', 196, 0, 2],
-      ['chain', 198, 0, 5], ['chain', 203, 0, 6], ['chain', 208, 0, 4], ['column', 212, 10, 10], ['coffin', 216, 10], ['banner', 219, 1, 3], ['bones', 222, 10], ['column', 227, 10, 10], ['grave', 237, 7], ['banner', 240, 1, 3], ['coffin', 246, 7], ['grave', 256, 8],
+      ['column', 101, 9, 9], ['coffin', 104, 9], ['bones', 108, 9], ['chain', 109, 0, 4], ['coffin', 112, 9], ['column', 117, 9, 9], ['rubble', 123, 7], ['chain', 130, 0, 4], ['bones', 132, 7], ['coffin', 143, 8], ['chain', 138, 0, 4],
+      ['column', 152, 10, 10], ['bones', 155, 10], ['chain', 158, 0, 3], ['chain', 166, 0, 3], ['coffin', 171, 4], ['rubble', 180, 8], ['bones', 190, 10], ['web', 196, 0, 2],
+      ['chain', 198, 0, 5], ['chain', 203, 0, 6], ['chain', 208, 0, 4], ['column', 212, 10, 10], ['coffin', 216, 10], ['chain', 219, 0, 4], ['bones', 222, 10], ['column', 227, 10, 10], ['coffin', 237, 7], ['chain', 240, 0, 4], ['coffin', 246, 7], ['rubble', 256, 8],
       ['chain', 267, 0, 5], ['chain', 272, 0, 4], ['chain', 276, 0, 5], ['column', 283, 10, 10], ['bones', 288, 10], ['column', 292, 10, 10], ['column', 298, 10, 10]
     ]
   },
   {
-    id: 'crypt-3', name: "The Warden's Stair", world: 'The Crypt', w: 320, h: 20,
+    id: 'crypt-3', name: "The Warden's Stair", place: 'catacomb', world: 'The Crypt', w: 320, h: 20,
     start: [3, 6], exit: 314,
     ground: [
       // 1. stepping stones, down
@@ -188,18 +190,19 @@ window.LEVELS = [
     cages: [[20, 8, 'triple'], [66, 12, 'wax'], [94, 7, 'flares'], [110, 10, 'wax'], [151, 9, 'pierce'], [173, 5, 'flares'], [224, 14, 'wax'], [243, 10, 'triple'], [268, 12, 'flares']],
     relics: [['pierce', 59, 12], ['triple', 162, 7], ['pierce', 238, 12], ['triple', 294, 14]],
     hints: [[4, 13, 'He never let anyone leave', 'He never let anyone leave'], [291, 299, 'The Warden is near', 'The Warden is near']],
+    vigils: [[22, 8], [51, 11], [70, 12], [80, 9], [96, 7], [125, 9], [141, 11], [156, 11], [165, 11], [175, 5], [196, 13], [208, 15], [248, 14], [264, 12], [296, 14], [304, 14]],
     decor: [
-      ['web', 0, 0, 2], ['grave', 6, 6], ['banner', 10, 0, 3], ['coffin', 13, 6], ['column', 16, 8, 8], ['bones', 25, 8], ['column', 29, 8, 8], ['chain', 31, 0, 5], ['grave', 36, 9], ['chain', 42, 0, 6], ['chain', 48, 0, 7], ['chain', 54, 0, 8],
-      ['bones', 63, 12], ['bones', 67, 12], ['banner', 88, 1, 3], ['grave', 89, 7], ['banner', 95, 1, 3], ['chain', 103, 0, 5], ['chain', 108, 0, 6], ['chain', 113, 0, 5],
-      ['coffin', 121, 9], ['bones', 128, 9], ['column', 136, 11, 11], ['grave', 139, 11], ['banner', 143, 3, 3], ['column', 148, 11, 11], ['bones', 150, 11], ['coffin', 154, 11], ['column', 160, 11, 11],
-      ['banner', 174, 0, 3], ['grave', 179, 5], ['bones', 189, 9], ['bones', 203, 15], ['grave', 211, 15], ['chain', 216, 0, 11], ['chain', 221, 0, 10], ['chain', 227, 0, 9], ['chain', 232, 0, 10],
-      ['column', 236, 14, 13], ['coffin', 239, 14], ['banner', 243, 6, 3], ['bones', 246, 14], ['column', 251, 14, 13], ['grave', 259, 12], ['banner', 263, 7, 3], ['coffin', 266, 12],
-      ['chain', 274, 0, 9], ['chain', 279, 0, 8], ['chain', 284, 0, 9], ['column', 293, 14, 13], ['banner', 299, 7, 3], ['column', 302, 14, 13], ['banner', 306, 7, 3], ['column', 311, 14, 13], ['column', 318, 14, 13]
+      ['web', 0, 0, 2], ['wax', 6, 6], ['niche', 10, 0, 3], ['wax', 13, 6], ['column', 16, 8, 8], ['skulls', 25, 8], ['column', 29, 8, 8], ['chain', 31, 0, 5], ['wax', 36, 9], ['chain', 42, 0, 6], ['chain', 48, 0, 7], ['chain', 54, 0, 8],
+      ['skulls', 63, 12], ['skulls', 67, 12], ['niche', 88, 1, 3], ['wax', 89, 7], ['niche', 95, 1, 3], ['chain', 103, 0, 5], ['chain', 108, 0, 6], ['chain', 113, 0, 5],
+      ['coffin', 121, 9], ['skulls', 128, 9], ['column', 136, 11, 11], ['wax', 139, 11], ['niche', 143, 3, 3], ['column', 148, 11, 11], ['skulls', 150, 11], ['wax', 154, 11], ['column', 160, 11, 11],
+      ['niche', 174, 0, 3], ['wax', 179, 5], ['skulls', 189, 9], ['skulls', 203, 15], ['wax', 211, 15], ['chain', 216, 0, 11], ['chain', 221, 0, 10], ['chain', 227, 0, 9], ['chain', 232, 0, 10],
+      ['column', 236, 14, 13], ['coffin', 239, 14], ['niche', 243, 6, 3], ['skulls', 246, 14], ['column', 251, 14, 13], ['wax', 259, 12], ['niche', 263, 7, 3], ['wax', 266, 12],
+      ['chain', 274, 0, 9], ['chain', 279, 0, 8], ['chain', 284, 0, 9], ['column', 293, 14, 13], ['niche', 299, 7, 3], ['column', 302, 14, 13], ['niche', 306, 7, 3], ['column', 311, 14, 13], ['column', 318, 14, 13]
     ]
   },
   {
     // boss: he stands at column x; crossing column `wake` drops the gate at column `gate` behind you
-    id: 'crypt-boss', name: "The Warden's Hall", world: 'The Crypt', w: 36, h: 14,
+    id: 'crypt-boss', name: "The Warden's Hall", place: 'hall', world: 'The Crypt', w: 36, h: 14,
     start: [2, 10], exit: null, boss: { x: 32, gate: 14, wake: 17 },
     ground: [[0, 35, 10]], ceil: [], ledges: [[18, 8, 3], [24, 8, 3]],
     urns: [[4, 10], [12, 10, 'wax']], foes: [],

@@ -127,7 +127,7 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
   });
   jobs.push(async () => { // from stage to stage
     const p = await open(); await play(p);
-    const r = await p.evaluate(() => { const o = []; take('triple'); P.ammo = 33; P.flares = 14; for (let i = 0; i < 3; i++) { P.x = (L.exit + 1) * T; P.y = L.ground.at(-1)[2] * T; run(0.1); o.push(state); ov.querySelector('.main').click(); } return { o, stage, boss: !!W, fl: P.flares, w: P.weapon, am: P.ammo, saved: Save.get('stage'), hp: P.hp }; });
+    const r = await p.evaluate(() => { const o = []; take('triple'); P.ammo = 33; P.flares = 14; for (let i = 0; i < 3; i++) { P.x = (L.exit + 1) * T; P.y = L.ground.at(-1)[2] * T; run(0.1); o.push(state); ov.querySelector('.main').click(); key('KeyJ'); key('KeyJ', false); } return { o, stage, boss: !!W, fl: P.flares, w: P.weapon, am: P.ammo, saved: Save.get('stage'), hp: P.hp }; });
     ok(r.o.every(s => s === 'clear') && r.stage === 3 && r.boss && r.fl === 14 && r.w === 'triple' && r.am === 33 && r.saved === 3, 'stage 1, 2, 3, Warden: flares and relic come along, progress is saved', JSON.stringify(r));
     await p.context().close();
   });
@@ -162,6 +162,21 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
     ok(r.esc === 'play' && r.p === 'pause' && r.frozen && r.p2 === 'play', 'P pauses, Escape does nothing'); ok(r.again === 6 && r.deaths === 1 && Math.abs(r.start - 3.5) < 0.2, 'at zero wax you return to the start, full', JSON.stringify([r.again, r.deaths, r.start]));
     await p.context().close();
   });
+  jobs.push(async () => { // the way down: the scene between stages, the places, the candles that wake, the gate of the Warden
+    const p = await open(); await play(p);
+    const r = await p.evaluate(() => {
+      const o = {}, L0 = LEVELS.map(l => l.place); o.places = new Set(L0).size === 4 && L0.every(q => Places[q]);
+      const end = () => { P.x = (L.exit + 1) * T; P.y = L.ground.at(-1)[2] * T; run(0.1); ov.querySelector('.main').click(); };
+      end(); o.scene = state; o.hidden = ov.hidden; let t = 0; while (state === 'descend' && t < 9) { run(0.05); t += 0.05; } o.sec = t; o.at = stage; o.st = state; o.same = Art.pal.bg === Places.galleries.pal.bg;
+      end(); run(0.2); dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); o.tap = state === 'play' && stage === 2;
+      o.stand = L.vigils.every(([x, y]) => L.at(x, y) === 1 && L.at(x, y - 1) === 0); o.near = [...L.torches, ...L.cages].every(q => L.vigils.every(v => v[0] !== q[0] || v[1] !== q[1])); o.dark = vigils.every(v => v.k === 0);
+      foes = []; const v = vigils[2]; P.x = P.px = v.x - 60; P.y = v.y; P.inv = 9; run(1.2); o.woke = v.k === 1 && vigils.filter(q => q.k).length === 1;
+      newGame(3); o.shut = opened() === 0; L.shut = true; bossGo('gone'); W.end = 2.4; run(2); o.open = opened(); o.play = state; run(1); o.done = state; return o;
+    });
+    ok(r.places, 'every stage has a place of its own'); ok(r.scene === 'descend' && r.hidden && r.sec > 1 && r.sec <= 3 && r.at === 1 && r.st === 'play' && r.same, 'Candle goes down between stages, 3 seconds at most', r.sec.toFixed(2)); ok(r.tap, 'one touch skips the way down');
+    ok(r.stand && r.near && r.dark && r.woke, 'old candles stand on the floor and wake as he passes', JSON.stringify([r.stand, r.near, r.dark, r.woke])); ok(r.shut && r.open === 1 && r.play === 'play' && r.done === 'clear', 'the gate behind the Warden opens when he falls', JSON.stringify([r.shut, r.open, r.play, r.done]));
+    await p.context().close();
+  });
   for (const [n, o] of [['desktop', {}], ['phone', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }]]) jobs.push(async () => { // the real thing: real clock, real painting
     const p = await open({ ...o, live: true }); await p.waitForTimeout(300);
     const look = () => p.evaluate(() => { const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let lit = 0; for (let i = 0; i < d.length; i += 400) if (d[i] + d[i + 1] + d[i + 2] > 90) lit++; return { lit: lit / (d.length / 400), runT, x: P.x }; });
@@ -173,6 +188,7 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
     const p = await open({ live: true });
     const bad = await p.evaluate(() => { window.requestAnimationFrame = () => 0; document.querySelector('.main').click(); const bad = [];
       for (let s = 0; s < LEVELS.length; s++) { newGame(s); for (let c = 3; c < L.w; c += 9) { P.x = P.px = c * T; moveCam(1); try { draw(0); draw(1); } catch (e) { bad.push(s + ':' + c + ' ' + e.message); } } }
+      for (let s = 0; s < 3; s++) { newGame(s); descend(); for (let u = 0; u < 1; u += 0.09) { sceneT = u * DESCENT; try { drawDescent(); } catch (e) { bad.push('descent ' + e.message); } } } newGame(3); W.end = 1;
       L.shut = true; for (const phase of [1, 2]) for (const st of ['wake', 'rest', 'slam', 'fall', 'stuck', 'quake', 'pound', 'stones', 'die', 'gone']) { W.phase = phase; W.st = st; W.t = 0.3; W.tx = 900; W.waves = []; wave(900, -1, 200); W.stones = [{ x: 950, y: 200, px: 950, py: 200, t: phase, hp: 3, i: 0 }]; try { draw(1); } catch (e) { bad.push(st + ' ' + e.message); } }
       return bad; });
     ok(!bad.length, 'every part of the stage can be painted', bad.join(' | ')); await p.context().close();

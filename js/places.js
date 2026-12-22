@@ -1,0 +1,252 @@
+/* Candle Crypt: Run — © 2026 Zengrove Games. All rights reserved. Not open source: see LICENSE. */
+/* The way down — what each stage looks like: palette, backdrop, props. Nothing here changes how a stage plays.
+ *
+ *   pal       colours of the stone (h, s, l) and of the dark; the same fields as BIOMES in Candle Crypt
+ *   sky       optional, stands still behind everything and shows through the holes of `far`
+ *   far, near painted once and repeated every farW / nearW pixels; they pass by at 0.3 and 0.6 of the speed of the stage
+ *   lights    [x, y, radius, strength] on the far wall: where the dark is thinner
+ *   moving    drawn for every picture between far and near: keep it cheap
+ */
+(function () {
+  'use strict';
+  const { T, DECOR, pal, hash, rr, circ, ell, bricks, lim } = Art;
+  const hsl = (l, s = 1) => `hsl(${pal.wall[0]},${pal.wall[1] * s}%,${l}%)`;
+  const poly = (c, pts, f) => { c.fillStyle = f; c.beginPath(); pts.forEach(([x, y], i) => c[i ? 'lineTo' : 'moveTo'](x, y)); c.closePath(); c.fill(); };
+
+  /* ---------- small things ---------- */
+  function skull(c, x, y, s = 1, col = '#8d8072') {
+    circ(c, x, y - 9 * s, 7.5 * s, col); c.fillStyle = col; c.fillRect(x - 4.5 * s, y - 5 * s, 9 * s, 5 * s);
+    circ(c, x - 2.8 * s, y - 8.5 * s, 2 * s, '#1c1218'); circ(c, x + 2.8 * s, y - 8.5 * s, 2 * s, '#1c1218');
+  }
+  // a candle that nobody lit for a long time
+  function snuffed(c, x, y, h, w, shade = 0) {
+    c.fillStyle = shade ? '#7d6f5c' : '#b9a888'; rr(c, x - w / 2, y - h, w, h, Math.min(3, w / 2)); c.fill();
+    c.fillStyle = shade ? '#665a4b' : '#988a70'; c.fillRect(x + w * 0.12, y - h + 2, w * 0.38, h - 2);
+    c.fillStyle = '#2a1d1a'; c.fillRect(x - 0.8, y - h - 4, 1.6, 5);
+  }
+  function chainLine(c, x, y0, y1, col) { c.strokeStyle = col; c.lineWidth = 2; for (let y = y0, i = 0; y < y1; y += 9, i++) { c.beginPath(); c.ellipse(x, y + 5, i % 2 ? 1 : 3.2, 5.6, 0, 0, 7); c.stroke(); } }
+  function root(c, x, y, len, w, seed, col) {
+    c.strokeStyle = col; c.lineCap = 'round'; const n = 6; let px = x, py = y;
+    for (let i = 1; i <= n; i++) { const qx = x + Math.sin(i * 1.3 + seed) * 9 + (hash(seed, i) - 0.5) * 12, qy = y + len * i / n; c.lineWidth = Math.max(1, w * (1 - i / (n + 1))); c.beginPath(); c.moveTo(px, py); c.lineTo(qx, qy); c.stroke();
+      if (i > 1 && i < n) { const s = hash(seed, i, 2) < 0.5 ? -1 : 1; c.lineWidth = Math.max(1, w * 0.3); c.beginPath(); c.moveTo(qx, qy); c.lineTo(qx + s * (8 + hash(seed, i, 3) * 12), qy + 14); c.stroke(); } px = qx; py = qy; }
+  }
+  const CLUSTER = [[-15, 13, 7], [-6, 24, 8], [4, 17, 7], [13, 10, 7]];
+  const mound = c => { ell(c, 0, 0, 25, 5, '#988a70'); ell(c, -3, -2, 18, 5, '#b9a888'); };
+
+  /* ---------- props of the stages: added to the list in js/art.js ---------- */
+  Object.assign(DECOR, {
+    beam(c, x, y, n) {                              // fallen from the roof, one end on the floor
+      c.save(); c.translate(x, y); c.rotate(-0.42); const w = n * T;
+      c.fillStyle = '#3b2519'; rr(c, 0, -15, w, 17, 3); c.fill(); c.fillStyle = '#54361f'; c.fillRect(3, -15, w - 8, 5); c.fillStyle = 'rgba(0,0,0,.3)'; for (let i = 0; i < n * 2; i++) c.fillRect(12 + i * 24, -7 + (i % 2) * 4, 13, 1.6);
+      poly(c, [[w - 4, -15], [w + 9, -10], [w - 1, -6], [w + 6, 0], [w - 4, 2]], '#3b2519'); c.restore();
+    },
+    rubble(c, x, y) { for (let i = 0; i < 7; i++) { const s = 7 + hash(x, i) * 9; c.fillStyle = `hsl(${pal.rock[0]},${pal.rock[1]}%,${20 + hash(x, i, 1) * 9}%)`; rr(c, x - 4 + i * 8, y - s * (i > 1 && i < 5 ? 1.5 : 0.9), s * 1.4, s * 1.6, 3); c.fill(); } },
+    roots(c, x, row, n) { for (let i = 0; i < 4; i++) root(c, x + i * 13, row, n * T * (0.65 + hash(x, i) * 0.35), 7 - i, x + i, i % 2 ? '#3a271f' : '#463026'); },
+    pew(c, x, y) {
+      c.save(); c.translate(x, y); c.rotate(-0.06); c.fillStyle = '#3b2519'; c.fillRect(2, -42, 6, 42); c.fillRect(66, -26, 6, 28); c.fillStyle = '#4d301c'; c.fillRect(0, -21, 76, 6); c.fillRect(2, -42, 50, 8);
+      poly(c, [[52, -42], [60, -39], [54, -36], [58, -34], [52, -34]], '#4d301c'); c.fillStyle = '#6a4629'; c.fillRect(0, -21, 76, 2); c.restore();
+    },
+    skulls(c, x, y) { for (const [i, j] of [[0, 0], [1, 0], [2, 0], [3, 0], [0.5, 1], [1.5, 1], [2.5, 1], [1.1, 2]]) skull(c, x + 2 + i * 15, y - j * 13, 1, ['#8d8072', '#9c8f84', '#7d7266'][(i * 2 + j) % 3 | 0]); },
+    wax(c, x, y) { c.save(); c.translate(x + 24, y); mound(c); for (const [a, h, w] of CLUSTER) snuffed(c, a, -1, h + hash(x, a) * 10, w); c.restore(); },
+    niche(c, x, row, n) {                           // a hollow in the wall with someone's bones and candles
+      const h = n * T, y = row + h; c.fillStyle = hsl(19); rr(c, x - 7, row - 6, 62, h + 12, 6); c.fill();
+      for (let i = 0; i < 2; i++) { const b = y - i * h / 2, t = h / 2 - 8; c.fillStyle = '#0c0708'; c.beginPath(); c.moveTo(x, b); c.lineTo(x, b - t + 14); c.quadraticCurveTo(x + 24, b - t - 6, x + 48, b - t + 14); c.lineTo(x + 48, b); c.fill();
+        if (i) { skull(c, x + 14, b, 1.05); skull(c, x + 32, b, 1.05, '#7d7266'); } else for (let k = 0; k < 4; k++) snuffed(c, x + 8 + k * 11, b, 12 + hash(x, k) * 16, 6);
+        c.fillStyle = '#a89878'; for (let k = 0; k < 5; k++) { rr(c, x + 2 + k * 10, b - 1, 5, 5 + hash(x, k, i) * 12, 2); c.fill(); } }
+    }
+  });
+
+  /* a cluster of candles that wakes when Candle passes. k: 0 dark .. 1 all of them burn */
+  Art.vigil = (c, x, y, k, now) => {
+    c.save(); c.translate(x, y); mound(c);
+    CLUSTER.forEach(([a, h, w], i) => {
+      h += hash(x, a) * 10; snuffed(c, a, -1, h, w); const f = lim(k * 4 - i, 0, 1); if (!f) return;
+      const fl = Math.sin(now * 19 + a) * 0.9; ell(c, a, -h - 8, 3.4 * f, (6.5 + fl) * f, '#ff8a1e'); ell(c, a, -h - 6.5, 1.7 * f, (3.6 + fl * 0.5) * f, '#ffe38a');
+    });
+    c.restore();
+  };
+
+  /* ---------- pillars and arches in front of the far wall ---------- */
+  function pillar(c, x, w, H, y0 = 60) {
+    const g = c.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, hsl(14)); g.addColorStop(0.35, hsl(20)); g.addColorStop(1, hsl(9)); c.fillStyle = g; c.fillRect(x, y0, w, H);
+    c.fillStyle = 'rgba(0,0,0,.2)'; for (let i = 1; i < 4; i++) c.fillRect(x + w * i / 4, 262, 3, H);
+  }
+  function arch(c, x, p, W) {
+    const e = x + W; c.fillStyle = hsl(12); c.fillRect(x, 0, W, 70); bricks(c, x, 0, W, 64, -2);
+    c.fillStyle = hsl(12); c.beginPath(); c.moveTo(x + p, 60); c.lineTo(e, 60); c.lineTo(e, 250); c.quadraticCurveTo(e - 10, 120, x + p + (W - p) / 2, 84); c.quadraticCurveTo(x + p + 10, 120, x + p, 250); c.fill();
+  }
+  const capital = (c, x, p) => { c.fillStyle = hsl(21); c.fillRect(x - 4, 240, p + 8, 10); c.fillRect(x, 250, p, 10); };
+
+  const PLACES = window.Places = {
+    /* 1. the roof has fallen in; the dying sun looks through the cracks */
+    chapel: {
+      pal: { wall: [318, 13, 14], rock: [312, 9, 33], bg: '#160c14', dark: '7,3,9', night: 0.945, wax: 0.3 }, farW: 1152, nearW: 832,
+      lights: [[330, 190, 190, 0.42], [500, 170, 170, 0.36], [905, 240, 125, 0.4]],
+      sky(c, W, H) {
+        const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#2b1526'); g.addColorStop(0.35, '#6b2a2c'); g.addColorStop(0.62, '#98452c'); g.addColorStop(1, '#3a1820'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+        const x = W * 0.6, y = 112; circ(c, x, y, 78, 'rgba(255,110,60,.10)'); circ(c, x, y, 62, 'rgba(255,110,60,.12)'); circ(c, x, y, 47, '#c9472c'); circ(c, x + 5, y + 5, 39, '#b03a28');
+        for (const [a, b, w, h] of [[0.6, 128, 120, 5], [0.72, 104, 90, 4], [0.3, 90, 170, 7], [0.42, 150, 140, 5], [0.9, 70, 150, 7]]) ell(c, W * a, b, w, h, 'rgba(58,22,34,.6)');
+        c.fillStyle = '#2a1420'; for (let i = 0; i * 34 < W; i++) { const h = 24 + hash(i, 5) * 62; c.fillRect(i * 34, 262 - h, 35, H); if (hash(i, 6) < 0.3) poly(c, [[i * 34, 262 - h], [i * 34 + 17, 232 - h], [i * 34 + 34, 262 - h]], '#2a1420'); }
+      },
+      far(c, W, H) {
+        c.fillStyle = pal.bg; c.fillRect(0, 0, W, H); bricks(c, 0, 0, W, H, -4);
+        // ragged holes: courses of bricks are missing, so the edges follow the bricks
+        const cut = (f, y0, y1, grow) => { for (let y = y0; y < y1; y += 16) { const [a, b] = f(y), j = Math.floor(hash(y, 3) * 3) * 16, k = Math.floor(hash(y, 4) * 3) * 16; c.fillRect(Math.round(a / 16) * 16 + j - grow, y - grow, Math.max(0, Math.round((b - a) / 16) * 16 - j - k) + 2 * grow, 16 + 2 * grow); } };
+        const roof = y => [176 + Math.max(0, y - 90) * 0.72, 650 - Math.max(0, y - 40) * 0.95], crack = y => [872 + Math.sin(y / 30) * 20 + Math.max(0, y - 230) * 0.3, 952 + Math.sin(y / 30) * 20 - Math.max(0, y - 230) * 0.4];
+        for (const [f, a, b] of [[roof, 0, 304], [crack, 96, 352]]) { c.fillStyle = '#0d070d'; cut(f, a, b, 7); c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; cut(f, a, b, 0); c.globalCompositeOperation = 'source-over'; }
+        // what is left of the roof
+        c.save(); c.fillStyle = '#25150f'; for (const [x, y, w, a] of [[150, 120, 330, -0.24], [400, 60, 280, 0.5]]) { c.save(); c.translate(x, y); c.rotate(a); c.fillRect(0, 0, w, 15); c.fillStyle = '#3b2519'; c.fillRect(0, 0, w, 4); c.fillStyle = '#25150f'; c.restore(); } c.restore();
+        for (let i = 0; i < 7; i++) root(c, 220 + i * 62, i % 2 ? 60 : 100, 80 + hash(i, 9) * 110, 5, i, '#2c1a18'); for (let i = 0; i < 3; i++) root(c, 880 + i * 26, 96, 60 + i * 30, 4, i + 20, '#2c1a18');
+        for (let i = 0; i < 9; i++) { const x = 700 + i * 50, y = 150 + hash(i, 1) * 220; c.strokeStyle = 'rgba(8,4,8,.7)'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 9, y + 18); c.lineTo(x + 2, y + 34); c.lineTo(x + 14, y + 55); c.stroke(); }
+        const m = c.createLinearGradient(0, 300, 0, 560); m.addColorStop(0, 'rgba(210,90,50,.10)'); m.addColorStop(1, 'rgba(210,90,50,0)'); poly(c, [[330, 300], [430, 300], [560, 560], [250, 560]], m);
+      },
+      near(c, W, H) {
+        const h = W / 2, p = 58; arch(c, 0, p, h); pillar(c, 0, p, H); capital(c, 0, p);
+        // the second arch has come down
+        pillar(c, h, p, H, 200); poly(c, [[h, 201], [h, 150], [h + 15, 172], [h + 24, 158], [h + 38, 186], [h + 58, 178], [h + 58, 201]], hsl(16)); capital(c, h, p);
+        poly(c, [[W - 74, 0], [W, 0], [W, 176], [W - 18, 150], [W - 26, 104], [W - 52, 84], [W - 50, 44]], hsl(12));
+        root(c, W - 40, 60, 130, 6, 3, '#38241f'); root(c, h - 30, 90, 90, 5, 8, '#38241f');
+      },
+      moving(c, now, cx, VW, H) {                   // ash
+        c.fillStyle = '#b9a39c'; for (let i = 0; i < 34; i++) { const v = 16 + hash(i, 1) * 20, s = 1.4 + hash(i, 2) * 2, d = 0.35 + hash(i, 3) * 0.4; let x = (hash(i, 4) * VW + Math.sin(now * 0.7 + i) * 16 - cx * d) % VW; if (x < 0) x += VW; c.globalAlpha = 0.35 + d * 0.6; c.fillRect(x, (hash(i, 5) * H + now * v) % H, s, s); } c.globalAlpha = 1;
+      }
+    },
+
+    /* 2. no sky any more: a cold well with no floor, and what they hung in it */
+    galleries: {
+      pal: { wall: [226, 17, 14], rock: [224, 12, 33], bg: '#0b0e18', dark: '3,4,11', night: 0.945, wax: 0.2 }, farW: 1152, nearW: 832,
+      lights: [[262, 130, 120, 0.32], [320, 250, 130, 0.3], [380, 370, 130, 0.22], [812, 130, 110, 0.28], [858, 250, 120, 0.26], [904, 370, 120, 0.18]],
+      far(c, W, H) {
+        const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1d2640'); g.addColorStop(0.5, '#111728'); g.addColorStop(1, '#04050b'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+        // galleries on the far side, one below the other, down into the black
+        for (let r = 0; r < 5; r++) {
+          const y = 96 + r * 92, a = 1 - r * 0.2, w = 64; c.globalAlpha = Math.max(0.1, a);
+          c.fillStyle = '#2b3552'; c.fillRect(0, y, W, 7); c.fillStyle = '#1f2840'; c.fillRect(0, y + 7, W, 12);
+          for (let i = 0; i < W / w; i++) { const x = i * w; if (hash(i, r, 7) < 0.13) continue; c.fillStyle = '#1b233a'; c.fillRect(x, y - 66, w, 66); c.fillStyle = '#080b15'; c.beginPath(); c.moveTo(x + 11, y); c.lineTo(x + 11, y - 32); c.quadraticCurveTo(x + 12, y - 52, x + 32, y - 58); c.quadraticCurveTo(x + 52, y - 52, x + 53, y - 32); c.lineTo(x + 53, y); c.fill(); }
+        }
+        c.globalAlpha = 1;
+        for (const [x, w] of [[230, 34], [292, 15], [790, 26], [838, 12]]) { const s = c.createLinearGradient(0, 0, 0, 500); s.addColorStop(0, 'rgba(176,200,255,.34)'); s.addColorStop(1, 'rgba(176,200,255,0)'); poly(c, [[x, 0], [x + w, 0], [x + w * 1.9 + 190, 500], [x + 170, 500]], s); }
+      },
+      near(c, W, H) {
+        c.fillStyle = hsl(11); c.fillRect(0, 0, W, 44); bricks(c, 0, 0, W, 40, -3); for (let i = 0; i < W / 64; i++) { c.fillStyle = hsl(9); c.fillRect(i * 64 + 20, 42, 22, 20); c.fillRect(i * 64 + 25, 60, 12, 10); }
+        pillar(c, 0, 40, H, 44); c.fillStyle = hsl(20); c.fillRect(-4, 120, 48, 9); c.fillRect(-4, 330, 48, 9); poly(c, [[40, 44], [128, 44], [40, 140]], hsl(11));
+        chainLine(c, 250, 60, 190, '#2c3448'); chainLine(c, 520, 60, 270, '#2c3448'); chainLine(c, 700, 60, 150, '#2c3448');
+      },
+      moving(c, now, cx, VW, H, sink) {             // cages and coffins on long chains
+        const D = 236, off = cx * 0.45;
+        for (let i = Math.floor(off / D) - 1; i * D < off + VW + 120; i++) {
+          const len = 80 + hash(i, 11) * 110, big = 0.85 + hash(i, 12) * 0.4;
+          c.save(); c.translate(i * D + hash(i, 13) * 90 - off, 30 - sink); c.rotate(Math.sin(now * (0.55 + hash(i, 14) * 0.35) + i * 1.9) * 0.085);
+          c.strokeStyle = '#3d4760'; c.lineWidth = 2.6; c.setLineDash([7, 3]); c.beginPath(); c.moveTo(0, 0); c.lineTo(0, len); c.stroke(); c.setLineDash([]); c.translate(0, len); c.scale(big, big);
+          if (hash(i, 15) < 0.55) {
+            c.fillStyle = 'rgba(5,7,14,.55)'; c.fillRect(-19, 12, 38, 54); c.fillStyle = '#465069'; c.beginPath(); c.moveTo(-22, 14); c.quadraticCurveTo(0, -12, 22, 14); c.fill(); c.fillRect(-22, 12, 44, 4); c.fillRect(-22, 64, 44, 5); for (let k = -2; k <= 2; k++) c.fillRect(k * 10 - 1.3, 14, 2.6, 52);
+            if (hash(i, 16) < 0.5) skull(c, -5, 64, 0.9, '#6d7488');
+          } else {
+            c.strokeStyle = '#3d4760'; c.lineWidth = 2; c.beginPath(); c.moveTo(-15, 20); c.lineTo(0, 0); c.lineTo(15, 20); c.stroke();
+            const p = (k, f) => poly(c, [[-11 * k, 96 - 6 * (1 - k)], [-19 * k, 36], [-10 * k, 18 + 14 * (1 - k)], [10 * k, 18 + 14 * (1 - k)], [19 * k, 36], [11 * k, 96 - 6 * (1 - k)]], f); p(1, '#242838'); p(0.78, '#3a3f54'); c.fillStyle = '#59617a'; c.fillRect(-1.6, 34, 3.2, 30); c.fillRect(-7, 42, 14, 3.2);
+          }
+          c.restore();
+        }
+      }
+    },
+
+    /* 3. the dead, and every candle that was ever lit for them */
+    catacomb: {
+      pal: { wall: [28, 17, 13], rock: [32, 13, 31], bg: '#130d09', dark: '7,4,3', night: 0.945, wax: 0.85 }, farW: 1152, nearW: 832,
+      lights: [[200, 230, 190, 0.2], [580, 200, 190, 0.2], [960, 260, 190, 0.2]],
+      far(c, W, H) {
+        c.fillStyle = pal.bg; c.fillRect(0, 0, W, H); bricks(c, 0, 0, W, H, -3);
+        for (let r = 0; r < 6; r++) for (let i = 0; i < 12; i++) {
+          const x = i * 96 + 14, y = 82 + r * 94, w = 68, h = 58, k = hash(i, r, 21);
+          c.fillStyle = hsl(18); c.fillRect(x - 6, y, w + 12, 7);
+          c.fillStyle = '#0b0605'; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - h + 18); c.quadraticCurveTo(x + w / 2, y - h - 8, x + w, y - h + 18); c.lineTo(x + w, y); c.fill();
+          if (k < 0.3) for (let q = 0; q < 3; q++) skull(c, x + 13 + q * 21, y, 1.15, ['#84786a', '#6f6458', '#786c5f'][q]);
+          else if (k < 0.42) { c.fillStyle = '#33211a'; rr(c, x + 4, y - 24, w - 8, 24, 4); c.fill(); c.fillStyle = '#4a3123'; c.fillRect(x + 6, y - 24, w - 12, 5); skull(c, x + w / 2, y - 24, 1, '#84786a'); }
+          else for (let q = 0; q < 7; q++) snuffed(c, x + 6 + q * 9.4, y, 9 + hash(i * 9 + q, r) * 25, 6, q % 2);
+          // more of them along the sill, and the wax of centuries below it
+          for (let q = 0; q < 2; q++) snuffed(c, x + w + 9 + q * 8, y, 7 + hash(i, r, q) * 9, 5, 1);
+          c.fillStyle = '#85775f'; for (let q = 0; q < 6; q++) { const d = 5 + hash(i * 7 + q, r, 4) * 26; rr(c, x - 2 + q * 13, y, 5 + hash(q, i) * 4, d, 2.5); c.fill(); }
+        }
+        c.fillStyle = 'rgba(19,12,8,.5)'; c.fillRect(0, 0, W, H);   // far away: foes and caged candles must stand out
+      },
+      near(c, W, H) {
+        const h = W / 2, p = 62; for (const x of [0, h]) {
+          arch(c, x, p, h); pillar(c, x, p, H); for (let r = 0; r < 14; r++) for (let q = 0; q < 3; q++) skull(c, x + 12 + q * 19, 282 + r * 21, 1.15, ['#4c4238', '#564b40', '#433a32'][(q + r) % 3]); capital(c, x, p);
+          c.fillStyle = '#75684f'; for (let q = 0; q < 13; q++) { const u = q / 12, y = 250 - Math.sin(Math.PI * u) ** 0.45 * 162; rr(c, x + p + 4 + u * (h - p - 14), y - 3, 6, 10 + hash(q, x) * 34, 3); c.fill(); }
+        }
+      }
+    },
+
+    /* the hall: nothing but him and the gate he keeps shut */
+    hall: {
+      pal: { wall: [345, 17, 12], rock: [340, 10, 30], bg: '#14090d', dark: '8,3,6', night: 0.945, wax: 0.15 }, farW: 1152, nearW: 832,
+      lights: [[190, 260, 180, 0.18], [576, 260, 180, 0.18], [960, 260, 180, 0.18]],
+      far(c, W, H) {
+        c.fillStyle = pal.bg; c.fillRect(0, 0, W, H); bricks(c, 0, 0, W, H, -4);
+        for (let i = 0; i < 6; i++) { const x = i * 192; c.fillStyle = hsl(7); c.fillRect(x + 60, 0, 72, H); c.fillStyle = hsl(13); c.fillRect(x + 60, 0, 7, H); c.fillStyle = hsl(15); for (const y of [120, 300]) c.fillRect(x + 50, y, 92, 10); }
+        const g = c.createLinearGradient(0, 240, 0, H); g.addColorStop(0, 'rgba(255,90,40,0)'); g.addColorStop(1, 'rgba(255,90,40,.16)'); c.fillStyle = g; c.fillRect(0, 240, W, H);
+      },
+      near(c, W, H) { for (const x of [0, W / 2]) { arch(c, x, 58, W / 2); pillar(c, x, 58, H); capital(c, x, 58); } },
+      moving(c, now, cx, VW, H) {                   // embers from under the gate
+        c.fillStyle = '#ff8a3e'; for (let i = 0; i < 18; i++) { let x = (hash(i, 4) * VW + Math.sin(now * 0.9 + i) * 22 - cx * 0.5) % VW; if (x < 0) x += VW; const u = (hash(i, 5) + now * (0.05 + hash(i, 1) * 0.05)) % 1; c.globalAlpha = 0.8 * (1 - u); c.fillRect(x, H * (0.8 - u * 0.8), 2.4, 2.4); } c.globalAlpha = 1;
+      }
+    }
+  };
+
+  /* ---------- the sealed gate behind the Warden. x: middle, y: floor, open: 0..1 ---------- */
+  Art.seal = (c, x, y, open, now) => {
+    const shape = (w, h, s) => { c.beginPath(); c.moveTo(x - w, y); c.lineTo(x - w, y - s); c.quadraticCurveTo(x - w * 0.94, y - h + 26, x, y - h); c.quadraticCurveTo(x + w * 0.94, y - h + 26, x + w, y - s); c.lineTo(x + w, y); c.closePath(); };
+    c.fillStyle = hsl(19); shape(192, 300, 150); c.fill(); c.fillStyle = hsl(26); shape(181, 288, 148); c.fill(); c.fillStyle = hsl(9); shape(170, 276, 146); c.fill();
+    c.save(); shape(164, 270, 145); c.clip();
+    const g = c.createLinearGradient(0, y - 270, 0, y); g.addColorStop(0, '#3a1a10'); g.addColorStop(0.7, '#e07a24'); g.addColorStop(1, '#ffd27a'); c.fillStyle = g; c.fillRect(x - 170, y - 280, 340, 280);
+    c.fillStyle = 'rgba(60,20,12,.5)'; for (let i = 0; i < 5; i++) c.fillRect(x - 150 + i * 20, y - 12 - i * 17, 300 - i * 40, 5);   // the way further down
+    const d = open * 158;
+    for (const s of [-1, 1]) {
+      c.save(); c.translate(x + s * d, 0); const a = s < 0 ? -166 : 1.5, w = 164.5;
+      c.fillStyle = '#4b4049'; c.fillRect(a, y - 280, w, 274); c.fillStyle = '#5c5059'; c.fillRect(a, y - 280, 5, 274);
+      for (let i = 0; i < 4; i++) { c.fillStyle = '#372d36'; c.fillRect(a, y - 246 + i * 66, w, 11); for (let k = 0; k < 6; k++) circ(c, a + 14 + k * 27, y - 240.5 + i * 66, 3.2, '#75676f'); }
+      c.fillStyle = 'rgba(0,0,0,.28)'; for (let k = 1; k < 4; k++) c.fillRect(a + k * 41, y - 280, 3, 274);
+      // each leaf bears half of a dead flame
+      c.beginPath(); c.moveTo(0, y - 236); c.quadraticCurveTo(s * 40, y - 176, s * 27, y - 146); c.quadraticCurveTo(s * 16, y - 128, 0, y - 126); c.closePath(); c.fillStyle = open > 0 ? '#a8521e' : '#241a22'; c.fill();
+      c.restore();
+    }
+    c.restore();
+    if (open < 0.12) for (const [a, b, e, f] of [[-160, 206, 160, 66], [160, 206, -160, 66]]) { c.strokeStyle = '#2b2129'; c.lineWidth = 8; c.beginPath(); c.moveTo(x + a, y - b); c.lineTo(x + e, y - f); c.stroke(); c.strokeStyle = '#74666e'; c.lineWidth = 4; c.setLineDash([11, 5]); c.stroke(); c.setLineDash([]); }
+  };
+  // its light, above the dark: a line under the doors, a flood when they part
+  Art.sealLight = (c, x, y, open, now, guarded) => {
+    c.save(); c.globalCompositeOperation = 'lighter'; c.translate(x, y - 4); const p = 0.85 + Math.sin(now * 2.2) * 0.15, r = 190 + open * 330; c.scale(1, 0.34 + open * 0.55);
+    const g = c.createRadialGradient(0, 0, 4, 0, 0, r); g.addColorStop(0, `rgba(255,140,50,${(0.4 + open * 0.3) * p})`); g.addColorStop(1, 'rgba(255,90,30,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, Math.PI, 0); c.fill(); c.restore();
+    c.fillStyle = `rgba(255,205,120,${0.85 * p})`; if (guarded) for (const [a, w] of [[-160, 74], [-21, 38], [86, 74]]) c.fillRect(x + a, y - 5, w, 3.5); else c.fillRect(x - 160, y - 5, 320, 3.5);
+  };
+
+  /* ---------- between two stages: Candle goes down. u: 0..1, a and b: the places above and below ---------- */
+  const STEPS = 9, SX = 46, SY = 31;
+  Art.descent = (c, VW, H, u, a, b, now) => {
+    const Z = 1.4; c.save(); c.scale(Z, Z); VW /= Z; H /= Z;
+    const A = PLACES[a].pal, B = PLACES[b].pal, s = u * STEPS, i0 = Math.floor(s), f = s - i0, X = VW * 0.46, Y = H * 0.56, ox = s * SX - X, oy = s * SY - Y;   // world = picture + (ox, oy)
+    const deep = y => lim((y / SY - 1) / (STEPS - 3), 0, 1), col = (P, k, dl, x, y) => `hsl(${P[k][0] + hash(x, y, 1) * 10},${P[k][1]}%,${P[k][2] + dl + hash(x, y, 3) * 5}%)`, pick = (x, y) => hash(x, y, 9) < deep(y + 40) ? B : A;
+    c.fillStyle = '#0c070d'; c.fillRect(0, 0, VW, H); c.save(); c.translate(-ox, -oy);
+    for (let y = Math.floor(oy / 24) * 24; y < oy + H; y += 24) for (let x = Math.floor(ox / 48) * 48 - ((y / 24) & 1 ? 24 : 0); x < ox + VW; x += 48) { c.fillStyle = col(pick(x, y), 'wall', 0, x, y); c.fillRect(x + 1, y + 1, 46, 22); }
+    const first = Math.floor(ox / SX) - 1, last = Math.ceil((ox + VW) / SX) + 1;
+    for (let i = first; i <= last; i++) {           // what waits below comes into view on the wall
+      const x = i * SX, y = i * SY; if (i < 3 || i % 2) continue;
+      if (b === 'galleries') chainLine(c, x + 20, y - 190, y - 70 - hash(i, 2) * 50, '#4a5570');
+      else if (b === 'catacomb') { c.fillStyle = '#0b0605'; c.beginPath(); c.moveTo(x, y - 60); c.lineTo(x, y - 96); c.quadraticCurveTo(x + 23, y - 122, x + 46, y - 96); c.lineTo(x + 46, y - 60); c.fill(); if (i % 4) { skull(c, x + 14, y - 60, 1.1); skull(c, x + 32, y - 60, 1.1); } else for (let q = 0; q < 4; q++) snuffed(c, x + 8 + q * 10, y - 60, 12 + hash(i, q) * 16, 6); }
+    }
+    for (let i = first; i <= last; i++) {           // stone above and below the stairs
+      const x = i * SX, y = i * SY, P = deep(y) > 0.4 ? B : A;
+      c.fillStyle = '#0c070d'; c.fillRect(x, y - 1000, SX + 1, 800); c.fillStyle = col(P, 'rock', -17, i, 1); c.fillRect(x, y - 216, SX + 1, 18);
+      c.fillStyle = col(P, 'wall', -3, i, 2); c.fillRect(x, y, SX + 1, 900); c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect(x + SX - 3, y + 12, 4, SY);
+      c.fillStyle = col(P, 'rock', 0, i, 3); rr(c, x - 3, y, SX + 4, 12, 3); c.fill(); c.fillStyle = col(P, 'rock', 13, i, 3); c.fillRect(x - 1, y, SX, 3);
+    }
+    if (b === 'hall') { const g = c.createRadialGradient(ox + VW, oy + H, 20, ox + VW, oy + H, 520); g.addColorStop(0, `rgba(255,110,40,${0.5 * u})`); g.addColorStop(1, 'rgba(255,90,30,0)'); c.fillStyle = g; c.fillRect(ox, oy, VW, H); }
+    c.restore();
+    // he hops from step to step; the picture follows calmly
+    const air = f > 0.12 && f < 0.9, h = lim((f - 0.12) / 0.78, 0, 1), hx = X + (i0 + h - s) * SX + SX * 0.4, hy = Y + (i0 + h * h - s) * SY - Math.sin(Math.PI * h) * 15;
+    const g = c.createRadialGradient(hx, hy - 30, 30, hx, hy - 30, 250); g.addColorStop(0, 'rgba(7,3,10,0)'); g.addColorStop(0.55, 'rgba(7,3,10,.45)'); g.addColorStop(1, 'rgba(7,3,10,.93)'); c.fillStyle = g; c.fillRect(0, 0, VW, H);
+    Art.candle(c, { x: hx, y: hy, face: 1, ax: 1, ay: 0, run: 0, step: 0, air, squash: air ? -0.06 : 0.16, lean: -0.3, crouch: 0, recoil: 0, low: false, ouch: false, room: 999, now });
+    const k = Math.max(1 - u * 9, (u - 0.88) * 8.4); if (k > 0) { c.fillStyle = `rgba(5,2,8,${Math.min(1, k)})`; c.fillRect(0, 0, VW, H); }
+    c.restore();
+  };
+})();
