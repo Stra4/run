@@ -182,6 +182,40 @@
       }
     },
 
+    /* the lowest part of it, under black water: pillars behind pillars, and the mark of the tide on every one */
+    flooded: {
+      pal: { wall: [194, 19, 13], rock: [190, 12, 32], bg: '#081216', dark: '2,6,9', night: 0.945, wax: 0.7, lift: 7, edge: 'rgba(168,212,224,.28)' }, farW: 1152, nearW: 832,
+      lights: [[96, 250, 150, 0.3], [480, 220, 170, 0.34], [864, 250, 150, 0.3]],
+      far(c, W, H) {
+        const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0a161b'); g.addColorStop(0.55, '#20424c'); g.addColorStop(0.66, '#16303a'); g.addColorStop(1, '#04090d'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+        const Y = 372;                             // where the far water begins
+        // three rows of arches, one behind the other; the nearest is the darkest
+        for (const [step, w, top, col, edge] of [[96, 15, 196, '#1b3842', '#244852'], [144, 25, 150, '#142a33', '#1c3a44'], [288, 50, 74, '#0d1c23', '#16303a']]) {
+          for (let x = 0; x < W; x += step) {
+            c.fillStyle = col; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + step, 0); c.lineTo(x + step, top + step * 0.55); c.quadraticCurveTo(x + step * 0.97, top + step * 0.12, x + step / 2 + w / 2, top); c.quadraticCurveTo(x + w * 1.1 + step * 0.03, top + step * 0.12, x + w, top + step * 0.55); c.lineTo(x + w, H); c.lineTo(x, H); c.closePath(); c.fill();
+            c.fillStyle = edge; c.fillRect(x, top + step * 0.55, w * 0.22, H); c.fillRect(x - w * 0.12, top + step * 0.55 - w * 0.3, w * 1.24, w * 0.3);
+            c.fillStyle = 'rgba(150,190,180,.13)'; c.fillRect(x, Y - w * 0.9, w, w * 0.35); c.fillStyle = 'rgba(0,0,0,.28)'; c.fillRect(x, Y - w * 0.55, w, w * 0.55);
+          }
+          if (step === 144) for (let i = 0; i < 8; i++) { const x = i * 144 + 40; for (let q = 0; q < 6; q++) snuffed(c, x + q * 13, 152 + Math.abs(q - 2.5) * 5, 8 + hash(i, q, 8) * 20, 6, q % 2); }
+        }
+        for (let i = 0; i < 4; i++) for (let r = 0; r < 4; r++) skull(c, i * 288 + 14 + (r % 2) * 10, 262 + r * 24, 1.1, '#3d4b4c');
+        // the water behind: the pillars stand on their heads in it
+        c.fillStyle = 'rgba(4,10,15,.74)'; c.fillRect(0, Y, W, H); for (let i = 0; i < 46; i++) { const u = hash(i, 3), y = Y + 3 + u * u * 120, w = 16 + hash(i, 4) * 60 * (0.4 + u); c.fillStyle = `rgba(150,196,208,${0.16 * (1 - u)})`; c.fillRect(hash(i, 5) * W, y, w, 1.6); }
+        c.fillStyle = 'rgba(160,205,216,.22)'; c.fillRect(0, Y, W, 1.6); fade(c, W, H, 0.3);
+      },
+      near(c, W, H) {
+        const h = W / 2, p = 60; for (const x of [0, h]) {
+          arch(c, x, p, h); pillar(c, x, p, H); capital(c, x, p); c.fillStyle = 'rgba(160,190,170,.12)'; c.fillRect(x, 330, p, 9); c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(x, 339, p, H);
+          c.fillStyle = '#5f6d68'; for (let q = 0; q < 11; q++) { const u = q / 10, y = 250 - Math.sin(Math.PI * u) ** 0.45 * 162; rr(c, x + p + 6 + u * (h - p - 18), y - 3, 5, 9 + hash(q, x + 3) * 30, 2.5); c.fill(); }
+        }
+        fade(c, W, H, 0.5);
+      },
+      moving(c, now, cx, VW, H, sy) {               // drops from the vault, and the rings they make far behind
+        const Y = 372 - sy; for (let i = 0; i < 9; i++) { const len = 2.2 + hash(i, 6) * 2.4, u = ((now + hash(i, 7) * 9) % len) / len; let x = (hash(i, 8) * VW * 1.4 - cx * 0.3) % VW; if (x < 0) x += VW;
+          if (u < 0.3) { const q = u / 0.3; c.fillStyle = 'rgba(170,215,225,.6)'; c.fillRect(x, 60 + (Y - 60) * q * q, 1.6, 7); } else if (u < 0.6) { const q = (u - 0.3) / 0.3; c.fillStyle = `rgba(170,215,225,${0.4 * (1 - q)})`; c.fillRect(x - 4 - q * 22, Y + 2, 8, 1.4); c.fillRect(x - 4 + q * 22, Y + 2, 8, 1.4); } }
+      }
+    },
+
     /* the hall: nothing but him and the gate he keeps shut */
     hall: {
       pal: { wall: [345, 17, 12], rock: [340, 10, 30], bg: '#14090d', dark: '8,3,6', night: 0.945, wax: 0.15, lift: 0, edge: '' }, farW: 1152, nearW: 832,

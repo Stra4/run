@@ -12,7 +12,7 @@ let fails = 0;
 const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !== '' ? '   [' + x + ']' : '')); if (!c) fails++; };
 
 (async () => {
-  const jobs = [];                                // independent tests
+  const jobs = [];                                // independent tests: push, or unshift for the slow ones
   await new Promise(r => srv.listen(0, r)); URL_ = `http://localhost:${srv.address().port}/`;
   const br = await chromium.launch(); const problems = [];
   async function open(opt = {}) {
@@ -24,7 +24,7 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
       window.key = (code, on = true) => dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code, bubbles: true, cancelable: true }));
       window.run = (sec, hz = 60) => { for (let i = 0; i < Math.round(sec * hz); i++) advance(1 / hz); };
     });
-    await p.goto(URL_); await p.addScriptTag({ path: BOTS }); await p.evaluate(paint => { if (!paint) window.draw = () => {}; return document.fonts.ready; }, !!(opt.hasTouch || opt.live)); return p;
+    await p.goto(URL_); await p.addScriptTag({ path: BOTS }); await p.evaluate(paint => { if (!paint) { window.draw = () => {}; Sound.init = Sound.play = Sound.hiss = () => {}; } return document.fonts.ready; }, !!(opt.hasTouch || opt.live)); return p;     // nobody hears a thousand fights at once
   }
   const play = p => p.evaluate(() => { document.querySelector('.main').click(); });
 
@@ -32,11 +32,12 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
     const p = await open();
     const r = await p.evaluate(() => LEVELS.map(d => {
       const L = loadLevel(d), bad = [];
-      for (const [x, r] of [...d.urns, ...d.torches, ...d.cages, ...d.relics.map(q => q.slice(1)), ...d.foes.filter(f => f[0] === 'skull' || f[0] === 'charger').map(f => f.slice(1)), d.start, [d.exit || 5, d.exit ? d.ground.at(-1)[2] : d.start[1]]]) if (!L.at(x, r) || L.at(x, r - 1) === 1) bad.push('floating ' + [x, r]);
-      let run = 0, widest = 0; for (let x = 0; x < d.w; x++) { const f = d.ground.some(g => x >= g[0] && x <= g[1]) || d.ledges.some(g => x >= g[0] && x < g[0] + g[2]); run = f ? 0 : run + 1; widest = Math.max(widest, run); }
-      return { id: d.id, bad, widest };
+      for (const [x, r] of [...d.urns, ...d.torches, ...d.cages, ...d.relics.map(q => q.slice(1)), ...d.foes.filter(f => f[0] !== 'bat' && f[0] !== 'spider').map(f => f.slice(1)), d.start, [d.exit || 5, d.exit ? d.ground.at(-1)[2] : d.start[1]]]) if (!L.at(x, r) || L.at(x, r - 1) === 1) bad.push('floating ' + [x, r]);
+      const hold = [...d.ground.map(g => [g[0], g[1] + 1]), ...d.ledges.map(g => [g[0], g[0] + g[2]]), ...(d.water || []).flatMap(w => w.rafts.map(c => [c - RAFT.half / T, c + RAFT.half / T]))].sort((a, b) => a[0] - b[0]); let widest = 0, end = hold[0][1]; for (const [a, b] of hold) { widest = Math.max(widest, a - end); end = Math.max(end, b); }
+      const kinds = [...d.foes.map(f => f[0]), ...(d.ambush || []).flatMap(a => a.waves.flat().map(f => f[0]))]; return { id: d.id, bad, widest: +widest.toFixed(2), bats: kinds.filter(k => k === 'bat').length, all: kinds.length, kinds: new Set(kinds).size };
     }));
-    for (const l of r) { ok(!l.bad.length, l.id + ': everything stands on floor', l.bad.join(' ')); ok(l.widest <= 3, l.id + ': widest pit is at most 3 tiles', l.widest); }
+    for (const l of r) { ok(!l.bad.length, l.id + ': everything stands on floor', l.bad.join(' ')); ok(l.widest <= 3, l.id + ': widest gap is at most 3 tiles, coffins on the water included', l.widest); }
+    const bats = r.reduce((a, l) => a + l.bats, 0), all = r.reduce((a, l) => a + l.all, 0); ok(bats < all * 0.3 && r[0].kinds === 5 && r[1].kinds === 6, 'five kinds of foe in stage 1, six in stage 2, and not bats all the time', `${bats} bats of ${all}`);
     await p.context().close();
   });
   // a simple bot (tests/bots.js) plays each stage with the real keys, its great moments and its boss
@@ -68,25 +69,25 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
       start(); setPals(2); hurt(1); o.pit = [P.hp, pals.length];
       // all the way: never inside a wall, never far
       o.bad = []; for (const s of [0, 1]) { newGame(s); show('play'); setPals(2); let far = 0; const q = playStage(CLIMBS[s], { max: 200, until: () => { if (P.warp <= 0) { if (pals.length < 2) setPals(2); for (const f of pals) { if (L.tile(Math.floor(f.x / T), Math.floor((f.y - 8) / T)) === 1) o.bad.push(s + ':' + (f.x / T).toFixed(1)); far = Math.max(far, Math.hypot(f.x - P.x, f.y - P.y)); } } return s ? bossUp() : snufferUp(); } }); o['far' + s] = Math.round(far); o['at' + s] = Math.round(q.at); }
-      newGame(0, null, 339); show('play'); setPals(2); G.st = 'gone'; P.x = (L.exit + 1) * T; run(0.1); ov.querySelector('.main').click(); key('KeyU'); o.along = [stage, pals.length];
+      newGame(0, null, AT.snuffer); show('play'); setPals(2); G.st = 'gone'; P.x = (L.exit + 1) * T; run(0.1); ov.querySelector('.main').click(); key('KeyU'); o.along = [stage, pals.length];
       newGame(0); show('play'); foes = []; setPals(1); P.x = 60.5 * T; P.y = 9 * T; moveCam(1); run(0.1); setPals(0); P.hp = 1; P.inv = 0; hurt(1, P.x + 5); run(2.2); o.again = [pals.length, P.hp]; return o;
     });
     ok(r.one === 1 && r.two === 2 && r.three.join() === '2,1' && r.stand === '30,54true', 'friends: a freed candle stays, two at most, a third gives wax', JSON.stringify([r.one, r.two, r.three, r.stand])); ok(r.fire === 2, 'friends: they throw sparks when he does', r.fire);
-    ok(r.blow.join() === '6,1,true' && r.hop === 0 && r.safe === 1 && r.then.join() === '5,0' && r.pit.join() === '5,2', 'friends: each takes one blow for him, never a fall', JSON.stringify([r.blow, r.then, r.pit])); ok(!r.bad.length && r.far0 < 300 && r.far1 < 300 && r.at0 > 340 && r.at1 > 370, 'friends: through both stages, never in a wall or left behind', JSON.stringify([r.bad.slice(0, 5), r.far0, r.far1, r.at0, r.at1]));
+    ok(r.blow.join() === '6,1,true' && r.hop === 0 && r.safe === 1 && r.then.join() === '5,0' && r.pit.join() === '5,2', 'friends: each takes one blow for him, never a fall', JSON.stringify([r.blow, r.then, r.pit])); ok(!r.bad.length && r.far0 < 300 && r.far1 < 300 && r.at0 > 340 && r.at1 > 420, 'friends: through both stages, never in a wall or left behind', JSON.stringify([r.bad.slice(0, 5), r.far0, r.far1, r.at0, r.at1]));
     ok(r.along.join() === '1,2' && r.again.join() === '1,6', 'friends: they come to the next stage, and are back at the torch after a defeat', JSON.stringify([r.along, r.again])); await p.context().close();
   });
   jobs.push(async () => { // the two new relics and the chandeliers
     const p = await open(), r = await p.evaluate(() => {
       const o = {}, start = (s, c, row) => { newGame(s); show('play'); foes = []; urns = []; cages = []; picks = []; chands = []; P.x = c * T; P.y = row * T; P.vx = 0; moveCam(1); run(0.1); }, foe = (k, c, row) => { const e = makeFoe([k, c, row], 0); e.cool = 99; foes.push(e); return e; };
       start(0, 71, 10); take('blaze'); const near = [foe('skull', 72.2, 10), foe('skull', 73, 10)], off = foe('skull', 76, 10); key('KeyJ'); run(0.35); key('KeyJ', false); run(0.4); o.blaze = near.map(e => e.hp <= 0).join() + off.hp; o.left = P.ammo; P.ammo = 1; key('KeyJ'); run(0.1); key('KeyJ', false); o.spent = P.weapon;
-      start(1, 170, 15); take('bounce'); key('ArrowRight'); key('ArrowUp'); key('KeyJ'); run(0.04); key('KeyJ', false); key('ArrowUp', false); key('ArrowRight', false); const b = shots[0]; let turns = 0, vy = b.vy, inside = 0; for (let i = 0; i < 120 && b.l > 0; i++) { advance(1 / 60); if (b.vy !== vy) { turns++; vy = b.vy; } if (b.l > 0 && L.at(Math.floor(b.x / T), Math.floor(b.y / T)) === 1) inside++; } o.bounce = [turns, inside, b.l <= 0];
-      start(1, 170, 15); take('bounce'); const high = foe('charger', 175, 15); high.y -= 0; shots = []; key('KeyJ'); run(0.5); key('KeyJ', false); o.hurts = high.hp < 5;
+      start(1, 221, 15); take('bounce'); key('ArrowRight'); key('ArrowUp'); key('KeyJ'); run(0.04); key('KeyJ', false); key('ArrowUp', false); key('ArrowRight', false); const b = shots[0]; let turns = 0, vy = b.vy, inside = 0; for (let i = 0; i < 120 && b.l > 0; i++) { advance(1 / 60); if (b.vy !== vy) { turns++; vy = b.vy; } if (b.l > 0 && L.at(Math.floor(b.x / T), Math.floor(b.y / T)) === 1) inside++; } o.bounce = [turns, inside, b.l <= 0];
+      start(1, 221, 15); take('bounce'); const high = foe('charger', 226, 15); high.y -= 0; shots = []; key('KeyJ'); run(0.5); key('KeyJ', false); o.hurts = high.hp < 5;
       o.chand = LEVELS.map(d => { const l = loadLevel(d); return (d.chandeliers || []).map(([c, r]) => { let y = r; while (y < l.h && !l.at(c, y)) y++; return y - r >= 3 && y < l.h && d.foes.some(f => (f[0] === 'skull' || f[0] === 'charger') && f[2] === y && Math.abs(f[1] - c) <= 1.5); }); }).flat();
       newGame(0); show('play'); P.x = 53.4 * T; P.y = 7 * T; moveCam(1); run(0.1); const q = chands[0], e = foes.find(e => e.k === 'skull' && Math.abs(e.x / T - 56.5) < 1); o.hang = q.st; shots = [{ x: q.x, y: q.y + 60, px: 0, py: 0, vx: 0, vy: -640, l: 0.5, k: null, dmg: 1, r: 4.6, hit: new Set() }]; P.inv = 9; run(1.2); o.fell = [e.hp <= 0, chands.length, glows.length, P.hp];
       cutChand(chands[0]); P.hp = 1; P.inv = 0; hurt(1, P.x + 5); run(2.2); o.back = chands.length === L.chandeliers.length && chands.every(q => q.st === 'hang');
       start(0, 56.5, 7); chands = makeChands(); cutChand(chands[0]); run(1); o.kind = P.hp; return o;
     });
-    ok(r.blaze === 'true,true4' && r.left < 108 && r.spent === null, 'Ember Breath: burns everybody close by, reaches no further', JSON.stringify([r.blaze, r.left])); ok(r.bounce[0] >= 2 && !r.bounce[1] && r.bounce[2] && r.hurts, 'Crystal Prism: off floor and ceiling, never into the stone, and it ends', JSON.stringify(r.bounce));
+    ok(r.blaze === 'true,true4' && r.left < 158 && r.spent === null, 'Ember Breath: burns everybody close by, reaches no further', JSON.stringify([r.blaze, r.left])); ok(r.bounce[0] >= 2 && !r.bounce[1] && r.bounce[2] && r.hurts, 'Crystal Prism: off floor and ceiling, never into the stone, and it ends', JSON.stringify(r.bounce));
     ok(r.chand.length === 5 && r.chand.every(q => q), 'chandeliers: five, each above a foe that stands on the floor', r.chand.join()); ok(r.hang === 'hang' && r.fell.join() === 'true,2,1,6' && r.back && r.kind === 6, 'chandeliers: a spark brings one down on the foe, leaves light, never hurts him, hangs again after a defeat', JSON.stringify([r.fell, r.back, r.kind])); await p.context().close();
   });
   for (const [who, way] of [['warden', 1], ['snuffer', 1], ['snuffer', -1]]) for (const w of [null, 'triple', 'pierce']) jobs.push(async () => {
@@ -98,7 +99,7 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
   });
   jobs.push(async () => { // the Great Snuffer step by step
     const p = await open(), r = await p.evaluate(() => {
-      const o = { each: {} }, B = SNUFFER, start = () => { newGame(0, null, 339); show('play'); P.x = 349 * T; run(0.1); o.up = snufferUp() && L.bars.length === 2; snuffGo('rest'); G.y = G.floor; G.x = 356 * T; };
+      const o = { each: {} }, B = SNUFFER, start = () => { newGame(0, null, AT.snuffer); show('play'); P.x = (AT.snuffer + 10) * T; run(0.1); o.up = snufferUp() && L.bars.length === 2; snuffGo('rest'); G.y = G.floor; G.x = 356 * T; };
       const until = (f, s = 12) => { let t = 0; while (!f() && t < s) { advance(1 / 60); t += 1 / 60; } return t; }, spark = (dx, k = 'spark') => ({ x: G.x + dx, y: G.floor - 40, vx: -Math.sign(dx) * 600, vy: 0, r: 5, dmg: 1, k, hit: new Set(), l: 1 });
       for (const ph of [1, 2]) for (const a of ['leap', 'dash']) { start(); G.phase = ph; G.n = B[ph].order.indexOf(a); let warned = 0, hit = null; for (let i = 0; i < 400 && hit === null; i++) { advance(1 / 60); if (G.st !== 'rest') warned += 1 / 60; if (P.hp < 6) hit = +warned.toFixed(2); } o.each[a + ph] = hit; }
       start(); until(() => G.lamps.some(q => !q.lit)); o.stole = [G.glow > 0, P.hp, G.lamps.filter(q => q.lit).length]; let h = G.hp; G.face = -1; shotAtSnuffer(spark(-20)); o.lit = h - G.hp;
@@ -127,14 +128,14 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
   });
   for (const part of [0, 1, 2]) jobs.push(async () => { // the chase
     const p = await open(), r = await p.evaluate(part => {
-      const o = {}; if (part === 0) { const q = runChase([]); o.clean = [q.chase, +(q.when.gate - q.when.chase).toFixed(0), P.hp]; run(4); o.after = [chase.st, L.bars.join(), foes.filter(e => e.x > 224 * T && e.x < P.x).length]; P.hp = 1; P.inv = 0; P.x = 361 * T; run(0.2); hurt(1, P.x); run(2.2); o.shut = L.bars.join() + (P.x / T > 346) + chase.st;
-        newGame(1, null, 221); show('play'); P.x = 224.6 * T; const s = playStage(CLIMBS[1], { still: true, max: 60, until: () => chase.st === 'ate' }); o.still = [s.chase, P.hp]; for (const c of coffins) c.hp = 0; run(2); o.back = [(P.x / T).toFixed(1), chase.st, P.hp, coffins.length, score.deaths]; }
-      if (part === 1) o.one = [226, 246, 260, 272, 285, 300, 315, 328, 338].map(x => runChase([[x, 1.5]]).chase + x); if (part === 2) o.two = [226, 246, 272, 300, 320].map(x => runChase([[x, 1.5], [x + 10, 1.5]]).chase + x); return o;
+      const o = {}; if (part === 0) { const q = runChase([]); o.clean = [q.chase, +(q.when.gate - q.when.chase).toFixed(0), P.hp]; run(4); o.after = [chase.st, L.bars.join(), foes.filter(e => e.x > AT.x0 * T && e.x < P.x).length, AT.gate]; P.hp = 1; P.inv = 0; P.x = (AT.warden + 1) * T; run(0.2); hurt(1, P.x); run(2.2); o.shut = [L.bars.join() === '' + AT.gate, P.x / T > AT.gate, chase.st];
+        newGame(1, null, AT.chase); show('play'); P.x = (AT.x0 + 0.6) * T; const s = playStage(CLIMBS[1], { still: true, max: 60, until: () => chase.st === 'ate' }); o.still = [s.chase, P.hp]; for (const c of coffins) c.hp = 0; run(2); o.back = [P.x / T === AT.chase + 0.5, chase.st, P.hp, coffins.length, score.deaths]; }
+      if (part === 1) o.one = [2, 22, 36, 48, 61, 76, 91, 104, 114].map(x => runChase([[AT.x0 + x, 1.5]]).chase + x); if (part === 2) o.two = [2, 22, 48, 76, 96].map(x => runChase([[AT.x0 + x, 1.5], [AT.x0 + x + 10, 1.5]]).chase + x); return o;
     }, part);
-    if (part === 0) { ok(r.clean[0] === 'shut' && r.clean[1] >= 25 && r.clean[1] <= 35 && r.clean[2] === 6, 'the chase lasts 25 to 35 s for who keeps running', JSON.stringify(r.clean)); ok(r.after.join() === 'done,346,0' && r.shut === '346truedone', 'the gate shuts behind him and stays shut', JSON.stringify([r.after, r.shut])); ok(r.still.join() === 'ate,4' && r.back.join() === '221.5,wait,4,6,0', 'standing still: 2 wax lost, back at the torch, all begins again', JSON.stringify([r.still, r.back])); }
+    if (part === 0) { ok(r.clean[0] === 'shut' && r.clean[1] >= 25 && r.clean[1] <= 35 && r.clean[2] === 6, 'the chase lasts 25 to 35 s for who keeps running', JSON.stringify(r.clean)); ok(r.after[0] === 'done' && r.after[1] === '' + r.after[3] && r.after[2] === 0 && r.shut.join() === 'true,true,done', 'the gate shuts behind him and stays shut', JSON.stringify([r.after, r.shut])); ok(r.still.join() === 'ate,4' && r.back.join() === 'true,wait,4,6,0', 'standing still: 2 wax lost, back at the torch, all begins again', JSON.stringify([r.still, r.back])); }
     if (part === 1) ok(r.one.every(q => q.startsWith('shut')), 'the chase forgives one mistake, wherever it is', r.one.join(' ')); if (part === 2) ok(r.two.every(q => q.startsWith('ate')), 'the chase does not forgive two', r.two.join(' ')); await p.context().close();
   });
-  jobs.push(async () => { // old saves: four stages, or nonsense
+  jobs.unshift(async () => { // old saves: four stages, or nonsense
     const p = await open(), out = [];
     for (const [raw, want] of [['{"stage":3,"bestTimes":{"crypt-3":70}}', 1], ['{"stage":2}', 1], ['{"stage":1}', 0], ['{"stage":1,"map":2}', 1], ['{"stage":99,"map":2}', 1], ['{"stage":"x","bestTimes":5}', 0], ['{"stage":-4}', 0], ['null', 0], ['7', 0], ['{broken', 0]]) {
       await p.evaluate(raw => localStorage.setItem('candlecryptrun.save.v1', raw), raw); await p.reload(); out.push(await p.evaluate(([raw, want]) => { document.querySelector('.main').click(); run(0.2); return stage === want && state === 'play' ? '' : raw + ' -> ' + stage + state; }, [raw, want]));
@@ -144,7 +145,7 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
   jobs.push(async () => { // his attacks one by one
     const p = await open(); await play(p);
     const r = await p.evaluate(() => {
-      const o = { each: {} }, H = LEVELS[1].boss.x - 32, hall = () => { newGame(1, null, 360); show('play'); };
+      const o = { each: {} }, H = LEVELS[1].boss.x - 32, hall = () => { newGame(1, null, AT.warden); show('play'); };
       // standing still: hurt by each attack, but never without a warning. Both phases, and the heat for who stands close
       for (const ph of [1, 2]) for (const a of ['slam', 'quake', 'stones', 'heat']) { hall(); cages = []; P.x = (H + (a === 'heat' ? 29 : 21.5)) * T; L.shut = true; W.phase = ph; W.st = 'rest'; W.t = 0; W.then = []; W.n = a === 'heat' ? 0 : WARDEN[ph].order.findIndex(q => q[0] === a); if (a === 'heat') W.near = 9; let warned = 0, hit = null; for (let i = 0; i < 500 && hit === null; i++) { advance(1 / 60); if (W.st !== 'rest') warned += 1 / 60; if (P.hp < 6) hit = +warned.toFixed(2); } o.each[a + ph] = hit; }
       const x0 = P.x; run(0.5); o.thrown = x0 - P.x; o.ground = P.ground;
@@ -152,12 +153,12 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
       // the lids: shut while he prepares, open after the blow
       hall(); P.x = (H + 20) * T; L.shut = true; W.st = 'rest'; W.t = 0; W.lid = 1; run(0.4); const hx = W.x - 14, hy = W.y - 122; o.open = bossPart(hx, hy, 4); W.t = 9; run(0.5); o.shutLid = W.st + bossPart(hx, hy, 4);
       for (const q of [1, 2]) o['s' + q] = WARDEN[q].order.map(x => x.join('+')).join(' ');
-      hall(); run(0.1); P.x = (H + 18) * T; run(0.1); o.shut = L.shut; P.inv = 0; P.hp = 1; hurt(1, P.x + 5); run(2); o.back = P.x / T; o.again = !L.shut && W.hp === WARDEN.hp && W.st === 'sleep';
+      hall(); run(0.1); P.x = (H + 18) * T; run(0.1); o.shut = L.shut; P.inv = 0; P.hp = 1; hurt(1, P.x + 5); run(2); o.back = P.x / T - AT.warden; o.again = !L.shut && W.hp === WARDEN.hp && W.st === 'sleep';
       return o;
     });
     ok(Object.values(r.each).every(v => v >= 0.9), 'each attack hits who stands still, after 0.9 s of warning or more', JSON.stringify(r.each));
     ok(r.thrown > 120 && r.ground && r.heat === 'heat' && r.away === 6, 'the heat throws back who clings to him, and misses who walks away', JSON.stringify([r.thrown, r.away])); ok(r.open === 'soft' && r.shutLid === 'slamskin', 'the heart is open after a blow and closed before one', JSON.stringify([r.open, r.shutLid]));
-    ok(r.shut && Math.abs(r.back - 360.5) < 0.2 && r.again, 'the gate shuts; after a defeat you are at the torch and he sleeps again', JSON.stringify([r.shut, r.back, r.again]));
+    ok(r.shut && Math.abs(r.back - 0.5) < 0.2 && r.again, 'the gate shuts; after a defeat you are at the torch and he sleeps again', JSON.stringify([r.shut, r.back, r.again]));
     await p.context().close();
   });
   jobs.push(async () => { // ambushes
@@ -178,7 +179,7 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
     ok(r.held && r.lit && r.reset && r.done === 'done' && r.free && r.gift, 'the bars hold, open when all are beaten, and start again after a defeat', JSON.stringify(r)); ok(!r.over.length, 'no bats over pits', r.over.join(' '));
     await p.context().close();
   });
-  for (const [n, o] of [['desktop', {}], ['phone', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }], ['iPhone SE', { viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true }], ['upright phone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]]) jobs.push(async () => { // advice: whole, never on the title, the hero or under the thumbs
+  for (const [n, o] of [['desktop', {}], ['phone', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }], ['iPhone SE', { viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true }], ['upright phone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]]) jobs.unshift(async () => { // advice: whole, never on the title, the hero or under the thumbs
     const p = await open({ ...o, live: true });
     const r = await p.evaluate(() => {
       window.requestAnimationFrame = () => 0; const bad = [], real = Art.hint, step = s => { for (let i = 0; i < s * 60; i++) advance(1 / 60); }; let box = null, shown = 0, narrow = 1;
@@ -209,7 +210,7 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
   });
   jobs.push(async () => { // from stage to stage
     const p = await open(); await play(p);
-    const r = await p.evaluate(() => { const o = []; newGame(0, null, 339); show('play'); take('triple'); P.ammo = 33; P.flares = 14; G.st = 'gone'; P.x = (L.exit + 1) * T; run(0.1); o.push(state); ov.querySelector('.main').click(); key('KeyJ'); key('KeyJ', false); return { o, stage, boss: !!W, fl: P.flares, w: P.weapon, am: P.ammo, saved: Save.get('stage'), hp: P.hp }; });
+    const r = await p.evaluate(() => { const o = []; newGame(0, null, AT.snuffer); show('play'); take('triple'); P.ammo = 33; P.flares = 14; G.st = 'gone'; P.x = (L.exit + 1) * T; run(0.1); o.push(state); ov.querySelector('.main').click(); key('KeyJ'); key('KeyJ', false); return { o, stage, boss: !!W, fl: P.flares, w: P.weapon, am: P.ammo, saved: Save.get('stage'), hp: P.hp }; });
     ok(r.o[0] === 'clear' && r.stage === 1 && r.boss && r.fl === 14 && r.w === 'triple' && r.am === 33 && r.saved === 1, 'stage 1 to stage 2: flares and relic come along, progress is saved', JSON.stringify(r));
     await p.context().close();
   });
@@ -260,15 +261,15 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
   jobs.push(async () => { // the way down: the scene between stages, the places, the candles that wake, the gate of the Warden
     const p = await open(); await play(p);
     const r = await p.evaluate(() => {
-      const o = {}, L0 = LEVELS.flatMap(l => l.zones.map(z => z.place)); o.places = new Set(L0).size === 4 && L0.every(q => Places[q]);
-      const end = () => { newGame(0, null, 339); show('play'); G.st = 'gone'; P.x = (L.exit + 1) * T; run(0.1); ov.querySelector('.main').click(); };
+      const o = {}, L0 = LEVELS.flatMap(l => l.zones.map(z => z.place)); o.places = new Set(L0).size === 5 && L0.every(q => Places[q]);
+      const end = () => { newGame(0, null, AT.snuffer); show('play'); G.st = 'gone'; P.x = (L.exit + 1) * T; run(0.1); ov.querySelector('.main').click(); };
       end(); o.scene = state; o.hidden = ov.hidden; let t = 0; while (state === 'descend' && t < 9) { run(0.05); t += 0.05; } o.sec = t; o.at = stage; o.st = state; o.same = Art.pal.bg === Places.catacomb.pal.bg;
       end(); run(0.2); dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); o.tap = state === 'play' && stage === 1;
       o.stand = L.vigils.every(([x, y]) => L.at(x, y) === 1 && L.at(x, y - 1) === 0); o.near = [...L.torches, ...L.cages].every(q => L.vigils.every(v => v[0] !== q[0] || v[1] !== q[1])); o.dark = vigils.every(v => v.path || v.k === 0);
       foes = []; const v = vigils[2]; P.x = P.px = v.x - 60; P.y = v.y; P.inv = 9; run(1.2); o.woke = v.k === 1 && vigils.filter(q => q.k && !q.path).length === 1;
-      newGame(1, null, 360); o.shut = opened() === 0; L.shut = true; bossGo('gone'); W.end = 2.4; run(2); o.open = opened(); o.play = state; run(1); o.done = state; return o;
+      newGame(1, null, AT.warden); o.shut = opened() === 0; L.shut = true; bossGo('gone'); W.end = 2.4; run(2); o.open = opened(); o.play = state; run(1); o.done = state; return o;
     });
-    ok(r.places, 'four places in two stages'); ok(r.scene === 'descend' && r.hidden && r.sec > 1 && r.sec <= 3 && r.at === 1 && r.st === 'play' && r.same, 'Candle goes down between stages, 3 seconds at most', r.sec.toFixed(2)); ok(r.tap, 'one touch skips the way down');
+    ok(r.places, 'five places in two stages'); ok(r.scene === 'descend' && r.hidden && r.sec > 1 && r.sec <= 3 && r.at === 1 && r.st === 'play' && r.same, 'Candle goes down between stages, 3 seconds at most', r.sec.toFixed(2)); ok(r.tap, 'one touch skips the way down');
     ok(r.stand && r.near && r.dark && r.woke, 'old candles stand on the floor and wake as he passes', JSON.stringify([r.stand, r.near, r.dark, r.woke])); ok(r.shut && r.open === 1 && r.play === 'play' && r.done === 'clear', 'the gate behind the Warden opens when he falls', JSON.stringify([r.shut, r.open, r.play, r.done]));
     await p.context().close();
   });
@@ -279,7 +280,7 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
     ok(a.lit > 0.02 && b.lit > 0.05 && b.runT > 0.2 && b.x > a.x + 20, n + ': live game paints and runs', JSON.stringify([a.lit, b.lit, b.runT, b.x]));
     await p.context().close();
   });
-  jobs.push(async () => { // paint every part of the stage once
+  jobs.unshift(async () => { // paint every part of the stage once
     const p = await open({ live: true });
     const bad = await p.evaluate(() => { window.requestAnimationFrame = () => 0; document.querySelector('.main').click(); const bad = [];
       const paint = n => { try { draw(0); draw(1); } catch (e) { bad.push(n + ' ' + e.message); } }, step = s => { for (let i = 0; i < s * 60; i++) advance(1 / 60); };
@@ -288,8 +289,10 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
       put(0, 164); let past = ''; for (let i = 0; i < 40; i++) { step(0.15); paint('fall ' + cave.st); past += cave.st[0]; } if (!/c+f+d+/.test(past)) bad.push('fall: ' + past);
       for (const phase of [1, 2]) for (const st of ['sleep', 'wake', 'rest', 'steal', 'snuff', 'crouch', 'air', 'stuck', 'aim', 'dash', 'dizzy', 'die', 'gone']) for (const glow of [0, 2]) { put(0, 350); G.goal = G.lamps[1]; Object.assign(G, { phase, st, glow, t: 0.3, y: G.floor }); G.lamps[2].lit = false; paint('snuffer ' + st); }
       put(0, 53); setPals(2); for (const k of ['blaze', 'bounce', 'triple', 'pierce']) { P.weapon = k; P.ammo = 50; P.cd = 0; P.tap = 0.1; step(0.05); picks.push({ k, x: P.x, y: P.y, px: P.x, py: P.y, vy: 0, rest: true, age: 0 }); paint(k); } cutChand(chands[0]); for (let i = 0; i < 8; i++) { step(0.12); paint('chandelier'); }
-      put(1, 240); setPals(2); chase.st = 'wake'; chase.x = chase.px = P.x - 300; for (const st of ['wake', 'run', 'ate', 'shut', 'done']) { chase.st = st; chase.t = 0.3; paint('chase ' + st); }
-      put(1, 378); W.end = 1; const X = P.x; L.shut = true; for (const phase of [1, 2]) for (const st of ['wake', 'rest', 'slam', 'fall', 'stuck', 'quake', 'pound', 'stones', 'heat', 'die', 'gone']) { W.phase = phase; W.st = st; W.t = 0.3; W.tx = X; W.waves = []; wave(X, -1, 200); W.stones = [{ x: X, y: 200, px: X, py: 200, t: phase, hp: 3, i: 0 }]; paint('warden ' + st); }
+      for (const [k, sts] of [['shade', ['idle', 'wind', 'dash']], ['snuffer', ['idle', 'wind', 'leap', 'stuck']]]) for (const st of sts) for (const lit of [true, false]) for (const t of [0.05, 0.6]) { put(1, 65); foes = [makeFoe([k, 67, 12], 0)]; Object.assign(foes[0], { st, lit, t, dir: -1, tx: P.x, face: -1 }); paint(k + ' ' + st); }
+      for (const w of LEVELS[1].water) for (const c of w.rafts) { put(1, 61); P.x = c * T; P.y = rafts.find(r => r.x === c * T).top - 20; P.ground = false; setPals(2); for (let i = 0; i < 20; i++) { step(0.12); paint('water ' + c); } }
+      put(1, AT.x0 + 16); setPals(2); chase.st = 'wake'; chase.x = chase.px = P.x - 300; for (const st of ['wake', 'run', 'ate', 'shut', 'done']) { chase.st = st; chase.t = 0.3; paint('chase ' + st); }
+      put(1, AT.warden + 18); W.end = 1; const X = P.x; L.shut = true; for (const phase of [1, 2]) for (const st of ['wake', 'rest', 'slam', 'fall', 'stuck', 'quake', 'pound', 'stones', 'heat', 'die', 'gone']) { W.phase = phase; W.st = st; W.t = 0.3; W.tx = X; W.waves = []; wave(X, -1, 200); W.stones = [{ x: X, y: 200, px: X, py: 200, t: phase, hp: 3, i: 0 }]; paint('warden ' + st); }
       return bad; });
     ok(!bad.length, 'every part of the stage can be painted', bad.join(' | ')); await p.context().close();
   });
@@ -314,6 +317,62 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
     ok(warned(r.charger) && !r.jumped, 'charger: digs in, runs, can be jumped', JSON.stringify(r.jumped)); ok(!r.kills.skull && !r.kills.charger, 'sparks kill them', JSON.stringify(r.kills)); ok(r.inv === 5, 'a moment of safety after a hit');
     await p.context().close();
   });
+  jobs.push(async () => { // Shade: only light makes it solid. It warns, rushes through his light, and a duck or a jump lets it pass
+    const p = await open(), r = await p.evaluate(() => {
+      const o = {}, put1 = (c = 161, hp = 6) => { for (const k of ['KeyJ', 'ArrowDown', 'Space']) key(k, false); newGame(1, null, before(1, 153)); show('play'); ambushes = []; urns = []; cages = []; picks = []; chands = []; torches = []; vigils = []; P.x = 156 * T; P.y = 11 * T; P.hp = hp; P.safe = { x: P.x, y: P.y }; moveCam(1); foes = [makeFoe(['shade', c, 11], 0)]; run(0.05); return foes[0]; };
+      const shot = e => { const b = { x: e.x - 30, y: e.y, px: 0, py: 0, vx: 640, vy: 0, l: 0.3, k: null, dmg: 1, r: 4.6, hit: new Set() }, h = e.hp; e.cool = 9; shots = [b]; run(0.1); return [h - e.hp, b.l > 0]; };
+      let e = put1(); e.x = P.x + 260; o.dark = shot(e); e = put1(); e.x = P.x + 100; o.his = shot(e);
+      e = put1(); e.x = P.x + 260; torches = [{ x: e.x + 40, y: P.y, lit: false }]; o.cold = shot(e); torches[0].lit = true; run(0.1); o.torch = shot(e);
+      e = put1(); e.x = P.x + 260; glows = [{ x: e.x + 40, y: P.y - 10, l: 5 }]; o.glow = shot(e); e = put1(); e.x = P.x + 260; blast({ x: e.x }, e.y); run(0.4); o.flare = foes.length; e = put1(); e.x = P.x + 260; shots = [{ x: e.x - 60, y: e.y, px: 0, py: 0, vx: 640, vy: 0, l: 0.3, k: null, dmg: 1, r: 4.6, hit: new Set() }]; run(0.1); o.sparkLight = e.hp;
+      const watch = f => { let e = foes[0], wind = 0, hit = null, out = 0; for (let i = 0; i < 60 * 9; i++) { f && f(e); advance(1 / 60); if (e.st === 'wind') wind += 1 / 60; if (e.st === 'idle') wind = 0; if (P.hp < 6 && hit === null) hit = +wind.toFixed(2); if (e.x < e.lo - 1 || e.x > e.hi + 1) out++; } return [hit, out]; };
+      put1(); o.stand = watch(); put1(); o.duck = watch(e => key('ArrowDown', e.st === 'dash')); put1(); o.jump = watch(e => key('Space', e.st === 'dash' && Math.abs(e.x - P.x) < 130 && (P.x - e.x) * e.dir > 0));
+      const beat = hp => { put1(161, hp); key('KeyJ'); let t = 0; while (foes.length && t < 14 && P.hp === hp) { advance(1 / 60); t += 1 / 60; } key('KeyJ', false); return [!foes.length, P.hp === hp, +t.toFixed(1)]; }; o.full = [0, 0, 0, 0].map(() => beat(6));
+      o.home = LEVELS.flatMap((d, i) => { newGame(i); return foes.filter(e => e.k === 'shade' || e.k === 'snuffer').map(e => [(e.lo / T).toFixed(1), (e.hi / T).toFixed(1), (L.water || []).some(w => e.lo < w.x1 * T && e.hi > w.x0 * T && e.floor > 0 && !(e.hi < w.x0 * T || e.lo > (w.x1 + 1) * T))]); }); return o;
+    });
+    ok(r.dark.join() === '0,true' && r.cold.join() === '0,true' && r.sparkLight === 3, 'shade: sparks pass through it in the dark', JSON.stringify([r.dark, r.cold])); ok(r.his[0] === 1 && r.torch[0] === 1 && r.glow[0] === 1 && r.flare === 0, 'shade: solid in his light, by a torch and where a flare burnt; a flare ends it', JSON.stringify([r.his, r.torch, r.glow, r.flare]));
+    ok(r.stand[0] >= 0.5 && r.duck[0] === null && r.jump[0] === null, 'shade: warns, hits who stands, passes over a duck and under a jump', JSON.stringify([r.stand, r.duck, r.jump])); ok(!r.stand[1] && !r.duck[1] && r.home.every(q => !q[2]), 'shade and snuffer keep to their own ground, never over water', JSON.stringify(r.home)); ok(r.full.every(q => q[0] && q[1]), 'shade: with all his wax, sparks finish it before it reaches him', JSON.stringify(r.full)); await p.context().close();
+  });
+  jobs.push(async () => { // the little Snuffer: a cap in front, a mark on the floor, and friends are what it wants
+    const p = await open(), r = await p.evaluate(() => {
+      const o = {}, put1 = (c = 161) => { for (const k of ['KeyJ', 'ArrowLeft', 'Space']) key(k, false); newGame(1, null, before(1, 153)); show('play'); ambushes = []; urns = []; cages = []; picks = []; chands = []; P.x = 158 * T; P.y = 11 * T; P.safe = { x: P.x, y: P.y }; moveCam(1); foes = [makeFoe(['snuffer', c, 11], 0)]; run(0.05); return foes[0]; };
+      const shot = (e, dx, dy, vx, vy) => { const h = e.hp; e.hp = 5; e.face = -1; e.back = 0; shots = [{ x: e.x + dx, y: e.y + dy, px: 0, py: 0, vx, vy, l: 0.3, k: null, dmg: 1, r: 4.6, hit: new Set() }]; const st = e.st, t = e.t; for (let i = 0; i < 8; i++) { e.st = st; e.t = t; e.cool = 9; advance(1 / 60); } return 5 - e.hp; };
+      let e = put1(); o.front = shot(e, -80, 2, 640, 0); o.back = shot(e, 80, 2, -640, 0); o.above = shot(e, -60, -60, 450, 450); o.top = shot(e, 0, -80, 0, 640); e.st = 'stuck'; e.t = 0.1; o.stuck = shot(e, -80, 2, 640, 0); e = put1(); e.st = 'wind'; e.t = 0.1; o.wind = shot(e, -80, 2, 640, 0); e = put1(); e.st = 'wind'; e.t = 0.5; o.lifted = shot(e, -80, 2, 640, 0);
+      const watch = f => { let e = foes[0], wind = 0, hit = null, stuck = 0; for (let i = 0; i < 60 * 7; i++) { f && f(e); advance(1 / 60); if (e.st === 'wind') wind += 1 / 60; if (e.st === 'stuck') stuck = 1; if (e.st === 'idle') wind = 0; if (P.hp < 6 && hit === null) hit = +wind.toFixed(2); } return [hit, stuck]; };
+      put1(); o.stand = watch(); put1(); let away = 0; o.step = watch(e => { const on = (e.st === 'wind' && e.t > 0.5 || e.st === 'leap') && Math.abs(e.tx - P.x) < 60; key('ArrowLeft', on); });
+      put1(); cages = []; setPals(2); const f = pals[1]; let n = 0, t = 0; while (pals.length === 2 && t < 8) { advance(1 / 60); t += 1 / 60; } o.friend = [pals.length, P.hp, foes[0].st];
+      const old = { G, W }; newGame(0, null, AT.snuffer); show('play'); P.x = (AT.snuffer + 10) * T; run(0.1); setPals(2); run(0.6); G.y = G.floor; G.from = G.x; G.tx = P.x - 40; snuffGo('air'); P.inv = 9; run(1); o.cap = pals.length;
+      newGame(1, null, AT.warden); show('play'); P.x = (LEVELS[1].boss.x - 11) * T; L.shut = true; run(0.1); setPals(2); run(0.4); W.st = 'fall'; W.t = 0; W.fist.x = P.x - 40; W.fist.y = W.y - 200; W.fist.v = 500; P.inv = 9; run(0.6); o.fist = pals.length; return o;
+    });
+    ok(r.front === 0 && r.wind === 0 && r.back === 1 && r.above === 1 && r.top === 1 && r.stuck === 1 && r.lifted === 1, 'snuffer: the cap stops what comes from the front while it is there, nothing else', JSON.stringify([r.front, r.wind, r.back, r.above, r.top, r.stuck, r.lifted])); ok(r.stand[0] >= 0.5 && r.stand[1] && r.step[0] === null, 'snuffer: warns, leaps on who stands on the mark, misses who leaves it', JSON.stringify([r.stand, r.step]));
+    ok(r.friend[0] === 1 && r.friend[1] === 6, 'snuffer: goes for a friend before him', JSON.stringify(r.friend)); ok(r.cap < 2 && r.fist < 2, 'the cap of the Great Snuffer and the fist of the Warden put out friends too', JSON.stringify([r.cap, r.fist])); await p.context().close();
+  });
+  jobs.push(async () => { // black water: coffins sink under him, come back, and nobody shoots at him there
+    const p = await open(), r = await p.evaluate(() => {
+      const o = { sink: [], lost: [], back: [], hit: [], wait: [] }, all = LEVELS[1].water.flatMap(w => w.rafts.map(c => [c, w])), on = c => { newGame(1, null, before(1, c)); show('play'); const r = rafts.find(r => r.x === c * T); P.x = P.px = r.x; P.y = P.py = r.top - 8; P.vx = P.vy = 0; P.ground = false; moveCam(1); run(0.1); return r; };
+      for (const [c] of all) {
+        let r = on(c), t = 0; const safe = P.safe.x; while (P.raft && t < 9) { advance(1 / 60); t += 1 / 60; } o.sink.push(+t.toFixed(2)); run(1.4); o.lost.push([P.hp, L.at(Math.floor(P.x / T), Math.round(P.y / T)), P.raft === null].join()); run(1.2); o.back.push(Math.abs(r.y - r.top) < 0.6);
+        r = on(c); let hp = P.hp; for (let i = 0; i < 60 * 7; i++) { r.y = r.top; r.v = 0; advance(1 / 60); } if (P.hp < hp || eb.length) o.hit.push(c);
+      }
+      const r0 = on(all[0][0]); key('ArrowDown'); key('Space'); run(0.1); o.leap = P.vy < 0 && !P.raft; key('ArrowDown', false); key('Space', false); on(all[0][0]); setPals(2); run(0.5); o.pals = pals.map(f => Math.abs(f.y - P.raft.y) < 3 && Math.abs(f.x - P.raft.x) < RAFT.half); const dry = P.safe.x / T; o.safe = L.at(Math.floor(dry), 11) === 1 || L.at(Math.floor(dry), 12) === 1;
+      const thr = x => { on(all[0][0]); glows = []; flares = [{ x, y: 11 * T, px: x, py: 0, vx: 0, vy: 50, a: 0 }]; run(0.8); return glows.length; }; o.wet = thr(53.6 * T); o.dry = thr(55.9 * T);
+      // the bot rests a second on every coffin and still gets across
+      newGame(1, null, before(1, 48)); show('play'); foes = foes.filter(e => e.x > 110 * T); const q = playStage(CLIMBS[1], { max: 60, stop: all.map(([c]) => [c - 0.6, 0.9]), until: () => P.x > 109 * T }); o.slow = [q.falls.length, q.at > 108]; return o;
+    });
+    ok(r.sink.every(t => t > 1.5 && t < 2.4) && r.lost.every(q => q === '5,1,true') && r.back.every(q => q), 'coffins: about two seconds, then one wax and back on stone; and they rise again', JSON.stringify([r.sink, r.lost[0]])); ok(!r.hit.length, 'coffins: no foe can hit him there', r.hit.join(' '));
+    ok(r.leap && r.pals.every(q => q) && r.safe, 'coffins: Down and Jump still jumps, and friends stand on them', JSON.stringify([r.leap, r.pals, r.safe])); ok(r.wet === 0 && r.dry === 1, 'flares drown in the water and burst on a lid', JSON.stringify([r.wet, r.dry])); ok(r.slow.join() === '0,true', 'coffins: a rest of a second on each is forgiven', JSON.stringify(r.slow)); await p.context().close();
+  });
+  jobs.push(async () => { // relics last about 12 seconds; every place, the chase and both bosses have music of their own
+    const p = await open(), r = await p.evaluate(async src => {
+      const o = { sec: {}, song: {} }; for (const k of ['triple', 'pierce', 'bounce', 'blaze']) { newGame(1, null, before(1, 153)); show('play'); foes = []; ambushes = []; take(k); key('KeyJ'); let t = 0; while (P.weapon && t < 30) { advance(1 / 60); t += 1 / 60; } key('KeyJ', false); o.sec[k] = +t.toFixed(1); }
+      const at = (s, c) => { put(s, c); return songNow(); }; o.song = [at(0, 40), at(0, 200), at(1, 20), at(1, 62), at(1, 130), at(1, AT.warden)]; newGame(0, null, AT.snuffer); show('play'); P.x = (AT.snuffer + 10) * T; run(0.1); o.song.push(songNow()); newGame(1, null, AT.chase); show('play'); P.x = (AT.x0 + 0.6) * T; run(0.1); o.song.push(songNow()); newGame(1, null, AT.warden); show('play'); P.x = (LEVELS[1].boss.wake + 1) * T; run(0.1); o.song.push(songNow()); newGame(0); descend(); o.song.push(songNow());
+      // play each one without a speaker
+      const hear = async st => { const sr = 11025, sec = 16, off = new OfflineAudioContext(1, sr * sec, sr); let tick; const w = { AudioContext: function () { return off; } }; new Function('window', 'setInterval', 'setTimeout', src)(w, f => { tick = f; return 1; }, () => 0); w.Sound.init(); w.Sound.music.set({ on: true, danger: 0, ...st }); tick(); for (let t = 0.1; t < sec - 0.1; t += 0.1) off.suspend(t).then(() => { tick(); off.resume(); }); const d = (await off.startRendering()).getChannelData(0); let s = 0, m = 0; for (let i = sr * 3; i < d.length; i++) { s += d[i] * d[i]; m = Math.max(m, Math.abs(d[i])); } return [20 * Math.log10(Math.sqrt(s / (d.length - sr * 3))), m, w.Sound.music.now]; };
+      o.hear = {}; for (const k in Sound.music.themes) for (const fight of [false, true]) o.hear[k + fight] = await hear({ theme: k, combat: fight, fury: fight && Sound.music.themes[k].quick });
+      o.bars = Object.values(Sound.music.themes).every(t => t.prog.length === t.notes.length && t.notes.every(b => !b.length || b.reduce((a, n) => a + n[2], 0) === t.bar) && ['low', 'k', 's', 'h', 'w'].every(q => !t[q] || t[q].length % t.bar === 0)); o.tunes = new Set(Object.values(Sound.music.themes).map(t => t.mel.join())).size; return o;
+    }, fs.readFileSync(path.join(ROOT, 'js/audio.js'), 'utf8'));
+    ok(Object.values(r.sec).every(s => s > 11 && s < 13), 'a relic lasts about 12 seconds of fire', JSON.stringify(r.sec)); ok(r.song.join() === 'chapel,galleries,catacomb,flooded,catacomb,hall,snuffer,chase,warden,catacomb', 'music: every place, the chase and both bosses have their own', r.song.join(' '));
+    const h = Object.entries(r.hear); ok(r.bars && r.tunes === 8 && h.every(([k, q]) => q[1] < 0.6 && q[0] > -44 && q[0] < -26 && k.startsWith(q[2])), 'music: eight tunes, all bars full, none too loud, too quiet or broken', h.map(([k, q]) => k.replace('false', '').replace('true', '!') + ' ' + q[0].toFixed(0)).join(' ')); await p.context().close();
+  });
   jobs.push(async () => { // flares, relics, cages, torches, coming back
     const p = await open(); await play(p);
     const r = await p.evaluate(() => {
@@ -327,8 +386,8 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
       P.x = 70 * T; P.y = 10 * T; const n = L.foes.filter(f => f[1] > 61).length; P.flares = 0; P.inv = 0; P.hp = 1; hurt(1, P.x + 5); run(0.5); o.out = P.warp > 0; run(1.6); o.back = P.x / T; o.full = P.hp; o.foes = foes.length === n; o.fl = P.flares; return o;
     });
     ok(r.left === 9 && r.flare === 0 && r.light === 1, 'a flare flies in an arc, kills, and leaves light', JSON.stringify([r.left, r.flare, r.light]));
-    ok(!r.freed && r.friend === 1 && r.weapon === 'triple' && r.ammo === 60, 'a freed candle gives its relic', JSON.stringify([r.freed, r.friend, r.weapon, r.ammo]));
-    ok(r.fan === 3 && r.used === 59, 'Triple Spark throws three for one', JSON.stringify([r.fan, r.used])); ok(r.pierced.every(h => h === 2), 'Piercing Flame goes through all of them', r.pierced.join(' ')); ok(r.spent === null, 'a spent relic returns you to sparks');
+    ok(!r.freed && r.friend === 1 && r.weapon === 'triple' && r.ammo === 85, 'a freed candle gives its relic', JSON.stringify([r.freed, r.friend, r.weapon, r.ammo]));
+    ok(r.fan === 3 && r.used === 84, 'Triple Spark throws three for one', JSON.stringify([r.fan, r.used])); ok(r.pierced.every(h => h === 2), 'Piercing Flame goes through all of them', r.pierced.join(' ')); ok(r.spent === null, 'a spent relic returns you to sparks');
     ok(r.torch && r.wax === 5, 'a torch lights up and gives 2 wax', r.wax); ok(r.out && Math.abs(r.back - 60.5) < 0.2 && r.full === 6 && r.foes && r.fl === 5, 'at zero wax you return to the torch, foes ahead return too', JSON.stringify([r.out, r.back, r.full, r.foes, r.fl]));
     await p.context().close();
   });

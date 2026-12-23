@@ -13,7 +13,7 @@
 const WARDEN = {
   hp: 105, skin: 0.2, heart: { dx: -14, dy: -122, r: 38 }, half: 104, tall: 246, fist: 42,
   flare: 8, flareSkin: 2, scorch: 2.5,             // a flare burns him in full once every `scorch` seconds, others count as flareSkin
-  relic: { triple: 0.55, pierce: 0.7, bounce: 0.65, blaze: 0.3, pal: 0.2 },            // relics are made for crowds: each of their sparks does this part to him
+  relic: { triple: 0.47, pierce: 0.55, bounce: 0.6, blaze: 0.28, pal: 0.12 },            // relics are made for crowds: each of their sparks does this part to him
   1: { rest: 1.25, slam: 1.15, quake: 1.0, waves: 1, waveV: 285, stones: 4, order: [['slam'], ['quake'], ['stones'], ['slam'], ['stones'], ['quake']] },
   2: { rest: 1.05, slam: 0.95, quake: 0.95, waves: 2, waveV: 310, stones: 5, order: [['slam', 'stones'], ['quake', 'slam'], ['stones', 'quake'], ['slam', 'slam', 'stones']] },
   heat: { reach: 115, after: 1.2, warn: 1.0, shove: 0.4 },   // px from his body, s near him before it starts, s of warning, s of being pushed
@@ -80,7 +80,7 @@ function moveBoss(dt) {
     F.v += 5200 * dt; F.y += F.v * dt;
     if (P.warp <= 0 && Math.abs(P.x - F.x) < B.fist + 4 && P.y - tall() < F.y + 30 && P.y > F.y - 30) hurt(1, F.x + (P.x <= F.x ? 1 : -1));
     if (F.y >= W.y - B.fist + 6) {
-      F.y = W.y - B.fist + 6; bossGo('stuck'); kick(0.75); hitStop = Math.max(hitStop, 0.05); snd(70, 0.45, 'square', 0.1, 30); Sound.hiss(0.35, 0.16, 500); dust(F.x - 30, W.y, 10, -1); dust(F.x + 30, W.y, 10, 1);
+      F.y = W.y - B.fist + 6; bossGo('stuck'); kick(0.75); hitStop = Math.max(hitStop, 0.05); snd(70, 0.45, 'square', 0.1, 30); Sound.hiss(0.35, 0.16, 500); dust(F.x - 30, W.y, 10, -1); dust(F.x + 30, W.y, 10, 1); crushPals(F.x, W.y, B.fist + 8);
       if (W.phase === 2) for (const d of [-1, 1]) wave(F.x + d * 52, d, 235, 0.4);   // the floor cracks first, then it runs
     }
   } else if (W.st === 'stuck') {
@@ -97,7 +97,7 @@ function moveBoss(dt) {
     glide(hx - 10, hy - 30, 4); if (W.t < B.heat.warn && Math.random() < dt * 40) part(W.x - 14 + rnd(-60, 60), W.y - 122 + rnd(-60, 60), 0, -40, 0.3, '#ff8a3e', rnd(2, 4));
     if (W.t >= B.heat.warn && !W.blown) {
       W.blown = true; W.burst = 0.45; kick(0.7); snd(80, 0.7, 'sawtooth', 0.1, 40); Sound.hiss(0.5, 0.2, 700);
-      if (P.warp <= 0 && nearHim()) { hurt(1, W.x); if (P.warp <= 0) P.shove = B.heat.shove; }
+      if (P.warp <= 0 && nearHim()) { hurt(1, W.x); if (P.warp <= 0) P.shove = B.heat.shove; crushPals(W.x, W.y, W.x - P.x + 90); }
     }
     if (W.t > B.heat.warn + 0.5) { W.blown = false; W.near = 0; bossGo('rest'); W.t = 0.3; }
   }

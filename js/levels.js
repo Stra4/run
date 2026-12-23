@@ -5,7 +5,8 @@
  *   ceil    [x0, x1, bottom]     solid ceiling from row 0 to `bottom` (inclusive)
  *   ledges  [x, row, width]      wooden planks: jump up through them, Down + Jump to drop
  *   urns    [x, row, gift]       breakable, standing on the floor whose top is `row`; gift: 'wax' or nothing
- *   foes    [kind, x, row]       skull, charger: floor whose top is `row` · bat: height it hovers at · spider: ceiling it hangs from
+ *   foes    [kind, x, row]       skull, charger, snuffer, shade: floor whose top is `row` · bat: height it hovers at · spider: ceiling it hangs from
+ *                                a shade and a snuffer keep to the ground they know: they never follow him over a pit or water
  *   torches [x, row]             checkpoints
  *   cages   [x, row, gift]       a small candle to free; gift: a relic, 'flares', 'wax', or 'friend': it stays and fights beside Candle (js/allies.js)
  *   relics  [kind, x, row]       a weapon lying in the open: 'triple', 'pierce', 'bounce' or 'blaze'
@@ -13,6 +14,8 @@
  *   exit    column of the gate, or null in the boss hall
  *   hints   [x0, x1, text, touchText]   advice at the bottom of the picture while Candle is between x0 and x1; {Space}, {left}, {padup}... are drawn as keys
  *   coffins [x, row]             two tiles high and solid until two sparks break them; a jump clears them too
+ *   water   { x0, x1, row, rafts }   black water from column x0 to x1, a little under the floor level `row`; rafts: middles of the coffins that
+ *                                float on it (js/water.js), about 3 tiles long. Never a foe that can reach him there
  *   ambush  { x0, x1, y, gift, waves }   bars drop at columns x0 and x1 (floor `y`) once Candle is between them, and rise
  *                                when every wave (a list of foes) is beaten. Keep a torch just before x0, no pits inside
  *   zones   the places of a stage in order (js/places.js). The first covers it all; the next begin at column `x`, or at row `y`.
@@ -67,9 +70,9 @@ window.LEVELS = [
     foes: [
       ['bat', 30, 6], ['bat', 41, 4], ['bat', 48, 3], ['skull', 56, 7], ['bat', 69, 5], ['charger', 78, 10], ['skull', 88, 6], ['charger', 89, 10],
       ['bat', 100, 6], ['bat', 107, 5], ['spider', 116, 8], ['spider', 121, 8], ['bat', 128, 3], ['skull', 140, 4], ['bat', 146, 4], ['charger', 152, 10],
-      ['bat', 195, 31], ['bat', 205, 30], ['bat', 214, 32], ['spider', 246, 30], ['charger', 251, 35], ['skull', 255, 35], ['bat', 264, 32],
-      ['charger', 267, 36], ['bat', 275, 34], ['skull', 290, 36], ['charger', 292, 38], ['skull', 295, 34], ['charger', 301, 38], ['spider', 313, 30],
-      ['charger', 317, 35], ['bat', 321, 31], ['skull', 323, 35], ['bat', 332, 32], ['skull', 335, 36]
+      ['bat', 195, 31], ['bat', 205, 30], ['bat', 214, 32], ['spider', 246, 30], ['charger', 251, 35], ['skull', 255, 35], ['snuffer', 269, 36],
+      ['bat', 275, 34], ['skull', 290, 36], ['charger', 292, 38], ['skull', 295, 34], ['charger', 301, 38], ['spider', 313, 30], ['charger', 317, 35],
+      ['snuffer', 321, 35], ['skull', 323, 35], ['snuffer', 332, 36], ['skull', 335, 36]
     ],
     torches: [
       [60, 9], [94, 10], [135, 4], [155, 10], [165, 38], [221, 37], [262, 36], [286, 38], [339, 38]
@@ -99,71 +102,79 @@ window.LEVELS = [
     ]
   },
   {
-    // the catacomb -> the chase -> a quiet moment -> the hall of the Warden
-    id: 'crypt-b', name: "The Warden's Stair", world: 'The Crypt', w: 390, h: 20, start: [3, 6], exit: null,
-    zones: [{ place: 'catacomb' }, { place: 'hall', x: 348, fade: 8 }],
-    chase: { x0: 224, gate: 346, y: 14 },
-    boss: { x: 386, gate: 368, wake: 371, y: 14 },
-    ambush: [
-      { x0: 103, x1: 120, y: 11, gift: 'wax', waves: [[['charger', 117, 11], ['skull', 111, 7], ['bat', 114, 4]]] },
-      { x0: 184, x1: 200, y: 14, gift: 'wax', waves: [[['charger', 197, 14], ['skull', 192, 10], ['bat', 189, 8]], [['charger', 187, 14], ['skull', 198, 12], ['bat', 194, 7]]] }
+    // the catacomb, half of it under black water -> the chase -> a quiet moment -> the hall of the Warden
+    id: 'crypt-b', name: "The Warden's Stair", world: 'The Crypt', w: 441, h: 20, start: [3, 6], exit: null,
+    zones: [{ place: 'catacomb' }, { place: 'flooded', x: 44 }, { place: 'catacomb', x: 120 }, { place: 'hall', x: 399, fade: 8 }],
+    chase: { x0: 275, gate: 397, y: 14 },
+    boss: { x: 437, gate: 419, wake: 422, y: 14 },
+    water: [
+      { x0: 48, x1: 58, row: 12, rafts: [51.1, 55.9] },
+      { x0: 76, x1: 86, row: 12, rafts: [79, 84] },
+      { x0: 90, x1: 106, row: 12, rafts: [93.1, 98.2, 103.3] }
     ],
-    jumps: [['The chase', 221], ['The Warden', 360]],
-    coffins: [[250, 13], [277, 14], [289, 12], [304, 14], [318, 13], [330, 14]],
+    ambush: [
+      { x0: 154, x1: 171, y: 11, gift: 'wax', waves: [[['charger', 168, 11], ['skull', 162, 7], ['snuffer', 164, 11]]] },
+      { x0: 235, x1: 251, y: 14, gift: 'wax', waves: [[['charger', 248, 14], ['skull', 243, 10], ['bat', 240, 8]], [['charger', 238, 14], ['skull', 249, 12], ['shade', 245, 14]]] }
+    ],
+    jumps: [['The flood', 34], ['The chase', 272], ['The Warden', 411]],
+    coffins: [[301, 13], [328, 14], [340, 12], [355, 14], [369, 13], [381, 14]],
     hints: [
-      [4, 13, 'He never let anyone leave', 'He never let anyone leave'],
-      [205, 219, 'Something is putting out the candles', 'Something is putting out the candles'],
-      [360, 369, 'Strike the heart when it opens', 'Strike the heart when it opens']
+      [3, 14, 'Shades are only hurt in the light    {K} Throw a flare', 'Shades are only hurt in the light    {Flare}'],
+      [37, 57, 'A coffin sinks while you stand on it', 'A coffin sinks while you stand on it'],
+      [256, 270, 'Something is putting out the candles', 'Something is putting out the candles'],
+      [411, 420, 'Strike the heart when it opens', 'Strike the heart when it opens']
     ],
     ground: [
-      [0, 14, 6], [15, 30, 8], [33, 40, 9], [44, 46, 10], [50, 52, 11], [56, 58, 12], [59, 61, 11], [62, 64, 10], [65, 67, 9], [68, 70, 8], [71, 84, 7],
-      [85, 99, 9], [100, 135, 11], [136, 149, 5], [150, 153, 7], [154, 157, 9], [158, 161, 11], [162, 165, 13], [166, 181, 15], [182, 200, 14],
-      [201, 203, 13], [204, 235, 12], [236, 241, 13], [244, 255, 13], [256, 259, 12], [260, 268, 13], [271, 280, 14], [281, 282, 13], [283, 294, 12],
-      [297, 310, 14], [313, 322, 13], [323, 326, 12], [327, 334, 14], [337, 389, 14]
+      [0, 14, 6], [15, 30, 8], [33, 40, 9], [41, 43, 10], [44, 47, 11], [59, 75, 12], [87, 89, 12], [107, 109, 12], [110, 112, 11], [113, 115, 10],
+      [116, 118, 9], [119, 121, 8], [122, 135, 7], [136, 150, 9], [151, 186, 11], [187, 200, 5], [201, 204, 7], [205, 208, 9], [209, 212, 11], [213, 216, 13],
+      [217, 232, 15], [233, 251, 14], [252, 254, 13], [255, 286, 12], [287, 292, 13], [295, 306, 13], [307, 310, 12], [311, 319, 13], [322, 331, 14],
+      [332, 333, 13], [334, 345, 12], [348, 361, 14], [364, 373, 13], [374, 377, 12], [378, 385, 14], [388, 440, 14]
     ],
     ceil: [
-      [168, 179, 12]
+      [219, 230, 12]
     ],
     ledges: [
-      [104, 9, 4], [109, 7, 5], [116, 9, 4], [122, 7, 4], [128, 7, 4], [133, 9, 2], [133, 5, 3], [185, 12, 4], [190, 10, 5], [196, 12, 4], [372, 12, 3],
-      [378, 12, 3]
+      [155, 9, 4], [160, 7, 5], [167, 9, 4], [173, 7, 4], [179, 7, 4], [184, 9, 2], [184, 5, 3], [236, 12, 4], [241, 10, 5], [247, 12, 4], [423, 12, 3],
+      [429, 12, 3]
     ],
     urns: [
-      [8, 6], [17, 8], [18, 8], [38, 9, 'wax'], [45, 10], [60, 11], [76, 7], [77, 7], [89, 9], [90, 9, 'wax'], [105, 9], [112, 7], [113, 7, 'wax'],
-      [126, 11], [130, 7], [144, 5], [152, 7], [160, 11], [173, 15, 'wax'], [188, 12], [194, 10, 'wax'], [202, 13], [210, 12], [358, 14], [366, 14, 'wax']
+      [5, 6], [17, 8], [18, 8], [38, 9, 'wax'], [64, 12], [65, 12], [108, 12, 'wax'], [111, 11], [127, 7], [128, 7], [140, 9], [141, 9, 'wax'], [156, 9],
+      [163, 7], [164, 7, 'wax'], [177, 11], [181, 7], [195, 5], [203, 7], [211, 11], [224, 15, 'wax'], [239, 12], [245, 10, 'wax'], [253, 13], [261, 12],
+      [409, 14], [417, 14, 'wax']
     ],
     foes: [
-      ['bat', 11, 2], ['skull', 22, 8], ['bat', 25, 3], ['charger', 27, 8], ['bat', 37, 5], ['bat', 45, 6], ['bat', 51, 7], ['bat', 65, 4], ['skull', 69, 8],
-      ['bat', 77, 2], ['charger', 78, 7], ['skull', 83, 7], ['bat', 92, 4], ['charger', 93, 9], ['skull', 98, 9], ['skull', 124, 7], ['bat', 131, 3],
-      ['bat', 142, 1], ['charger', 143, 5], ['skull', 148, 5], ['bat', 155, 4], ['skull', 160, 11], ['bat', 163, 8], ['spider', 171, 13],
-      ['spider', 176, 13], ['charger', 179, 15], ['spider', 208, 6], ['bat', 211, 7], ['charger', 213, 12], ['skull', 217, 12], ['skull', 265, 13],
-      ['skull', 308, 14]
+      ['shade', 13, 6], ['skull', 22, 8], ['snuffer', 26, 8], ['charger', 27, 8], ['skull', 67, 12], ['shade', 72, 12], ['bat', 116, 4], ['skull', 120, 8],
+      ['charger', 128, 7], ['snuffer', 134, 7], ['charger', 139, 9], ['shade', 144, 9], ['skull', 149, 9], ['skull', 175, 7], ['bat', 193, 1],
+      ['charger', 194, 5], ['skull', 199, 5], ['bat', 206, 4], ['skull', 211, 11], ['bat', 214, 8], ['spider', 222, 13], ['spider', 227, 13],
+      ['charger', 230, 15], ['spider', 259, 6], ['shade', 262, 12], ['skull', 268, 12], ['skull', 316, 13], ['skull', 359, 14]
     ],
     torches: [
-      [34, 9], [57, 12], [72, 7], [101, 11], [138, 5], [167, 15], [183, 14], [205, 12], [221, 12], [360, 14]
+      [8, 6], [34, 9], [61, 12], [123, 7], [152, 11], [189, 5], [218, 15], [234, 14], [256, 12], [272, 12], [411, 14]
     ],
     cages: [
-      [20, 8, 'bounce'], [80, 7, 'friend'], [118, 9, 'pierce'], [140, 5, 'friend'], [191, 10, 'triple'], [216, 12, 'friend'], [363, 14, 'triple'],
-      [365, 14, 'flares']
+      [20, 8, 'bounce'], [88, 12, 'flares'], [131, 7, 'friend'], [169, 9, 'pierce'], [191, 5, 'friend'], [242, 10, 'triple'], [267, 12, 'friend'],
+      [414, 14, 'triple'], [416, 14, 'flares']
     ],
     relics: [
-      ['triple', 129, 7], ['blaze', 186, 12]
+      ['triple', 180, 7], ['blaze', 237, 12]
     ],
     chandeliers: [
-      [23, 4, 0], [97, 4, 0]
+      [23, 4, 0], [148, 4, 0]
     ],
     vigils: [
-      [22, 8], [51, 11], [66, 9], [82, 7], [92, 9], [108, 11], [123, 11], [132, 11], [142, 5], [163, 13], [175, 15], [196, 14], [212, 12], [349, 14],
-      [356, 14]
+      [22, 8], [45, 11], [69, 12], [73, 12], [117, 9], [133, 7], [143, 9], [159, 11], [174, 11], [183, 11], [193, 5], [214, 13], [226, 15], [247, 14],
+      [263, 12], [400, 14], [407, 14]
     ],
     decor: [
-      ['web', 0, 0, 2], ['wax', 6, 6], ['niche', 10, 0, 3], ['wax', 13, 6], ['column', 16, 8, 8], ['skulls', 25, 8], ['column', 29, 8, 8],
-      ['chain', 31, 0, 5], ['wax', 36, 9], ['chain', 42, 0, 6], ['chain', 48, 0, 7], ['chain', 54, 0, 8], ['niche', 74, 1, 3], ['wax', 75, 7],
-      ['niche', 81, 1, 3], ['coffin', 88, 9], ['skulls', 95, 9], ['column', 103, 11, 11], ['wax', 106, 11], ['column', 115, 11, 11], ['wax', 121, 11],
-      ['column', 127, 11, 11], ['niche', 141, 0, 3], ['wax', 146, 5], ['skulls', 156, 9], ['skulls', 170, 15], ['wax', 178, 15], ['column', 184, 14, 13],
-      ['coffin', 187, 14], ['column', 199, 14, 13], ['wax', 207, 12], ['niche', 211, 7, 3], ['wax', 214, 12], ['bones', 351, 14], ['column', 355, 14, 10],
-      ['banner', 359, 7, 3], ['bones', 361, 14], ['column', 367, 14, 10], ['banner', 371, 6, 3], ['column', 375, 14, 10], ['bones', 377, 14],
-      ['chain', 377, 0, 4], ['banner', 379, 6, 3], ['bones', 381, 14], ['column', 382, 14, 10], ['column', 389, 14, 10]
+      ['web', 0, 0, 2], ['wax', 9, 6], ['niche', 10, 0, 3], ['wax', 13, 6], ['column', 16, 8, 8], ['skulls', 25, 8], ['column', 29, 8, 8],
+      ['chain', 31, 0, 5], ['wax', 36, 9], ['chain', 46, 0, 7], ['column', 53, 15, 15], ['chain', 57, 0, 6], ['skulls', 60, 12], ['niche', 63, 7, 3],
+      ['column', 66, 12, 12], ['niche', 70, 7, 3], ['wax', 71, 12], ['coffin', 72, 12], ['chain', 78, 0, 5], ['column', 81, 15, 15], ['wax', 87, 12],
+      ['chain', 92, 0, 8], ['column', 95, 15, 15], ['chain', 100, 0, 6], ['chain', 105, 0, 7], ['skulls', 107, 12], ['niche', 125, 1, 3], ['wax', 126, 7],
+      ['niche', 132, 1, 3], ['coffin', 139, 9], ['skulls', 146, 9], ['column', 154, 11, 11], ['wax', 157, 11], ['column', 166, 11, 11], ['wax', 172, 11],
+      ['column', 178, 11, 11], ['niche', 192, 0, 3], ['wax', 197, 5], ['skulls', 207, 9], ['skulls', 221, 15], ['wax', 229, 15], ['column', 235, 14, 13],
+      ['coffin', 238, 14], ['column', 250, 14, 13], ['wax', 258, 12], ['niche', 262, 7, 3], ['wax', 265, 12], ['bones', 402, 14], ['column', 406, 14, 10],
+      ['banner', 410, 7, 3], ['bones', 412, 14], ['column', 418, 14, 10], ['banner', 422, 6, 3], ['column', 426, 14, 10], ['bones', 428, 14],
+      ['chain', 428, 0, 4], ['banner', 430, 6, 3], ['bones', 432, 14], ['column', 433, 14, 10], ['column', 440, 14, 10]
     ]
   }
 ];

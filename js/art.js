@@ -113,10 +113,30 @@
       c.fillStyle = 'rgba(255,230,190,.16)'; c.beginPath(); c.ellipse(-5, -7, 9, 3.5, -0.35, 0, 7); c.fill(); c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(-1, -14); c.lineTo(-3, 8); c.stroke();
       ell(c, 14, 1, 7, 8, '#2a201a'); c.fillStyle = '#c9a046'; c.beginPath(); c.moveTo(17, -5); c.lineTo(31, -8); c.lineTo(31, 5); c.lineTo(17, 5); c.fill(); c.fillStyle = '#8a6a26'; c.fillRect(29, -9, 3, 15);
       if (e.st === 'rest') for (let i = 0; i < 3; i++) circ(c, 12 + Math.cos(t * 5 + i * 2.1) * 12, -17 + Math.sin(t * 5 + i * 2.1) * 4, 1.8, '#ffe38a');
+    },
+    shade(c, e, t) {                               // solid and violet in the light, almost nothing in the dark
+      const yy = Math.sin(t * 3) * 3, lit = e.lit; c.scale(1.52, 1.52); c.rotate(tiltOf(e));
+      const cloak = (z, f) => { c.fillStyle = f; c.beginPath(); c.moveTo(0, yy - 18 * z); c.quadraticCurveTo(16 * z, yy - 14 * z, 14 * z, yy + 2); for (let i = 0; i < 5; i++) { const x = 14 * z - (i + 1) * 5.6 * z; c.quadraticCurveTo(x + 2.8 + Math.sin(t * 6 + i) * 2, yy + (i % 2 ? 18 : 11) * z, x, yy + 12 * z); } c.quadraticCurveTo(-16 * z, yy - 14 * z, 0, yy - 18 * z); c.closePath(); c.fill(); };
+      if (lit) cloak(1.12, 'rgba(150,125,215,.28)'); cloak(1, lit ? '#4a3a68' : '#140e1e');
+      ell(c, 0, yy - 6, 9, 8, lit ? '#6b5a90' : '#221a30'); ell(c, 0, yy - 5, 6.5, 6, '#07030c'); for (const s of [-1, 1]) circ(c, s * 2.8 + e.face, yy - 6, 1.7, '#e8ddff');
+    },
+    snuffer(c, e, t) {                             // the cap before it like a shield; raised to strike; stuck in the floor afterwards
+      const f = e.face, st = e.st, up = st === 'wind' ? lim((e.t - 0.3) / 0.3, 0, 1) : st === 'leap' ? 1 : 0, bob = Math.sin(t * (e.go ? 13 : 4)) * (st === 'stuck' ? 0.3 : 1.2), low = st === 'wind' ? up * 2.5 : st === 'stuck' ? 2.5 + Math.sin(t * 24) * 0.5 : 0;
+      c.scale(1.35 * f, 1.35); c.translate(0, 0.4 + (st === 'leap' ? 0 : bob * 0.6));
+      const cap = () => {
+        const a = st === 'stuck' ? 1.57 : up * -1.45, x = st === 'stuck' ? 14 : mixv(19, 5, up), y = st === 'stuck' ? 3 : mixv(-1, -25, up); c.strokeStyle = '#6b4423'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(5, 5); c.lineTo(x, y); c.stroke();
+        c.save(); c.translate(x, y); c.rotate(st === 'leap' ? 1.57 : a); c.fillStyle = e.hot > 0 ? '#e6c878' : '#c9a046'; c.beginPath(); c.moveTo(-3, -2); c.lineTo(-3, 3); c.lineTo(11, 13); c.lineTo(11, -13); c.closePath(); c.fill(); c.fillStyle = '#8a6a26'; c.fillRect(10, -14, 3, 28); c.fillStyle = 'rgba(255,240,190,.5)'; c.fillRect(2, -5, 6, 2); c.restore();
+      };
+      if (up) cap();
+      c.save(); c.scale(1 + low * 0.03, 1 - low * 0.03); c.fillStyle = '#4d4350'; c.beginPath(); c.moveTo(-12, 13); c.quadraticCurveTo(-13, -7, 0, -17); c.quadraticCurveTo(13, -7, 12, 13); c.closePath(); c.fill();
+      c.fillStyle = '#6d5f6b'; c.beginPath(); c.moveTo(-7, -3); c.quadraticCurveTo(0, -15, 7, -3); c.closePath(); c.fill(); ell(c, 1.5, -5, 5.5, 4.5, '#0a060c'); circ(c, -0.7, -5, 1.4, '#ffd34a'); circ(c, 3.7, -5, 1.4, '#ffd34a'); c.restore();
+      if (!up) cap(); if (st === 'stuck') for (let i = 0; i < 3; i++) circ(c, Math.cos(t * 5 + i * 2.1) * 9, -21 + Math.sin(t * 5 + i * 2.1) * 3, 1.4, '#ffe38a');
     }
   };
-  const EYES = { bat: [[-2.4, -6], [2.4, -6]], skull: [[-5, -3], [5, -3]], spider: [[-4, 2], [4, 2]], charger: [[14, -2]] };
-  const FOOT = { bat: 0, skull: 17, spider: 0, charger: 14 };   // from the centre to the floor: larger, but the feet stay down
+  const mixv = (a, b, k) => a + (b - a) * k, tiltOf = e => e.st === 'dash' ? e.dir * 0.32 : e.st === 'wind' ? -e.dir * 0.2 : 0;     // how far a Shade leans
+  const EYES = { bat: [[-2.4, -6], [2.4, -6]], skull: [[-5, -3], [5, -3]], spider: [[-4, 2], [4, 2]], charger: [[14, -2]],
+    shade: (e, t) => { const y = Math.sin(t * 3) * 3 - 6, a = tiltOf(e), C = Math.cos(a) * 1.52, S = Math.sin(a) * 1.52; return [-1, 1].map(s => { const x = s * 2.8 + e.face; return [x * C - y * S, x * S + y * C]; }); }, snuffer: e => [[-1 * e.face, -6.4], [5 * e.face, -6.4]] };
+  const FOOT = { bat: 0, skull: 17, spider: 0, charger: 14, shade: 0, snuffer: 17 };   // from the centre to the floor: larger, but the feet stay down
   function body(c, e, x, y, t) { c.save(); c.translate(x, y - FOOT[e.k] * (BIG - 1)); c.scale(BIG, BIG); FOES[e.k](c, e, t); if (e.hot > 0) circ(c, 0, 0, e.r + 2, 'rgba(255,245,220,.6)'); c.restore(); }
   function foe(c, e, x, y, t) {
     if (e.k === 'spider') { c.strokeStyle = 'rgba(220,210,230,.5)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(e.hx, e.hy - 200 * (e.open ? 1 : 0) - 8); c.lineTo(x + (e.st === 'wind' ? Math.sin(t * 60) * 2.5 : 0), y); c.stroke(); }
@@ -124,11 +144,13 @@
   }
   /* above the darkness: a hint of its shape, and its eyes */
   function foeDark(c, e, x, y, t) {
-    c.save(); c.globalAlpha = 0.14; body(c, e, x, y, t); c.restore();
-    const F = e.k === 'charger' ? e.face : 1; for (const [a, b] of EYES[e.k]) circ(c, x + (a * F + (e.k === 'skull' ? e.face * 2.5 : 0)) * BIG, y + b * BIG - FOOT[e.k] * (BIG - 1), 2.1, '#ff4d6d');
+    c.save(); c.globalAlpha = e.k === 'shade' && !e.lit ? 0.5 : 0.14; body(c, e, x, y, t); c.restore();
+    const F = e.k === 'charger' ? e.face : 1, own = EYES[e.k], col = e.k === 'shade' ? '#e8ddff' : e.k === 'snuffer' ? '#ffd34a' : '#ff4d6d', r = e.k === 'shade' ? (e.st === 'wind' ? 3.6 : 2.9) : 2.1;
+    for (const [a, b] of typeof own === 'function' ? own(e, t) : own) circ(c, x + (a * F + (e.k === 'skull' ? e.face * 2.5 : 0)) * BIG, y + b * BIG - FOOT[e.k] * (BIG - 1), r, col);
   }
   function foeSigns(c, e, x, y, t) {               // a clear mark before it strikes
-    if (e.st !== 'wind') return; const k = 1 + 0.15 * Math.sin(t * 30); c.save(); c.translate(x, y - e.r - 26); c.scale(k, k);
+    if (e.k === 'snuffer' && (e.st === 'wind' || e.st === 'leap')) floorMark(c, e.tx, e.floor, 30, e.st === 'leap' || e.t > 0.5, t);     // where the cap will come down
+    if (e.st !== 'wind') return; const k = 1 + 0.15 * Math.sin(t * 30); c.save(); c.translate(x, y - e.r - (e.k === 'snuffer' ? 52 : 26)); c.scale(k, k);
     for (const [g, f] of [[2, '#2a0a10'], [0, '#ff6a4a']]) { c.fillStyle = f; rr(c, -2.5 - g, -10 - g, 5 + 2 * g, 12 + 2 * g, 2); c.fill(); rr(c, -2.5 - g, 5 - g, 5 + 2 * g, 5 + 2 * g, 2); c.fill(); } c.restore();
   }
 
@@ -265,6 +287,12 @@
     const p = (k, f) => { c.fillStyle = f; c.beginPath(); c.moveTo(x - 15 * k, y - 47 + 47 * k); c.lineTo(x - 23 * k, y - 47 - 22 * k); c.lineTo(x - 13 * k, y - 47 - 49 * k); c.lineTo(x + 13 * k, y - 47 - 49 * k); c.lineTo(x + 23 * k, y - 47 - 22 * k); c.lineTo(x + 15 * k, y - 47 + 47 * k); c.closePath(); c.fill(); };
     p(1, hot ? '#fff2d8' : '#6a452a'); p(0.8, hot ? '#fff2d8' : '#8a5a34'); c.fillStyle = '#c79a5a'; c.fillRect(x - 2.5, y - 82, 5, 42); c.fillRect(x - 9, y - 72, 18, 5);
     c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = 2; c.beginPath(); c.moveTo(x - 12, y - 30); c.lineTo(x - 2, y - 22); c.lineTo(x + 5, y - 34); c.lineTo(x + 13, y - 26); c.stroke();
+  }
+  // a coffin on the water. (x, y): the middle of its lid, a: how it leans
+  function raft(c, x, y, a, hot) {
+    c.save(); c.translate(x, y); c.rotate(a); const p = (pts, f) => { c.fillStyle = f; c.beginPath(); pts.forEach(([u, v], i) => c[i ? 'lineTo' : 'moveTo'](u, v)); c.closePath(); c.fill(); };
+    p([[-70, 0], [64, 0], [74, 8], [66, 26], [-62, 26]], '#6a452a'); p([[-70, 0], [64, 0], [69, 4], [66, 8], [-68, 8]], hot ? '#a9713f' : '#8a5a34'); c.fillStyle = '#9a6a3a'; c.fillRect(-68, 0, 131, 2.5);
+    c.fillStyle = '#c79a5a'; c.fillRect(6, 12, 34, 4); c.fillRect(27, 8.5, 4, 13); c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(-62, 19, 124, 2); for (const u of [-54, -20, 52]) circ(c, u, 4.5, 1.4, '#2a1a12'); c.restore();
   }
   let murk = null;                                 // the ragged edge of the dark, painted once; it repeats every 480 px
   function darkWall(c, x, cx, cy, H, k, now, stop) {
@@ -461,5 +489,5 @@
     c.restore(); return all * z;
   }
 
-  window.Art = { chandelier, wreck, snuffer, snufferSigns, debris, crackedFloor, coffin, darkWall, hush, slab, omen, hint, T, pal, circ, rr, glowDot, candle, urn, foe, foeDark, foeSigns, torch, miniCandle, cage, flareStick, pickup, RELIC, warden, wardenSigns, bars, bossBar, slice, gate, DECOR, bricks, ell, lim, waxBar, hash };
+  window.Art = { chandelier, wreck, raft, snuffer, snufferSigns, debris, crackedFloor, coffin, darkWall, hush, slab, omen, hint, T, pal, circ, rr, glowDot, candle, urn, foe, foeDark, foeSigns, torch, miniCandle, cage, flareStick, pickup, RELIC, warden, wardenSigns, bars, bossBar, slice, gate, DECOR, bricks, ell, lim, waxBar, hash };
 })();

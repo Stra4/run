@@ -14,9 +14,9 @@ const FEEL = {
   hitStop: 0.05, shake: 14,
   wax: 6, inv: 1.6,
   flares: 10, flareVx: 310, flareVy: 430, flareGravity: 1150, flareRadius: 100, flareDamage: 8, flareWait: 0.35,
-  triple: 60, tripleFan: 0.21, pierce: 50, pierceDamage: 2,           // shots in a relic
-  bounce: 50, bounceDamage: 1.5, bounces: 4, bounceSpeed: 560, bounceLife: 1.5,      // Crystal Prism: off walls, floor and ceiling
-  blaze: 110, blazeDamage: 2, blazeRate: 0.07, blazeSpeed: 540, blazeLife: 0.2,      // Ember Breath: about 130 px, through everybody
+  triple: 85, tripleFan: 0.21, pierce: 85, pierceDamage: 2,           // shots in a relic: about 12 s of fire
+  bounce: 85, bounceDamage: 1.5, bounces: 4, bounceSpeed: 560, bounceLife: 1.5,      // Crystal Prism: off walls, floor and ceiling
+  blaze: 160, blazeDamage: 2, blazeRate: 0.07, blazeSpeed: 540, blazeLife: 0.2,      // Ember Breath: about 130 px, through everybody
   torchWax: 2
 };
 
@@ -74,12 +74,12 @@ function newGame(i = 0, keep = null, from = 0) {   // keep: the hero who comes f
   vigils = (L.vigils || []).map(([c, r]) => ({ x: (c + 0.5) * T, y: r * T, k: 0 }));
   const at = L.torches.find(q => q[0] === from) || L.start, x = (at[0] + 0.5) * T, y = at[1] * T;
   P = { x, y, px: x, py: y, vx: 0, vy: 0, face: 1, ax: 1, ay: 0, hp: FEEL.wax, maxHp: FEEL.wax, ground: true, crouch: 0,
-    coy: 0, buf: 0, cut: false, drop: 0, cd: -1, tap: 0, recoil: 0, inv: 0, warp: 0, squash: 0, lean: 0, step: 0, safe: { x, y },
+    coy: 0, buf: 0, cut: false, drop: 0, cd: -1, tap: 0, recoil: 0, inv: 0, warp: 0, squash: 0, lean: 0, step: 0, safe: { x, y }, raft: null,
     flares: FEEL.flares, flareCd: 0, weapon: null, ammo: 0, check: { x, y, pals: with_ }, out: false, ouch: 0, shove: 0 };
   setPals(with_);
   if (keep) { P.flares = Math.max(FEEL.flares, keep.flares); P.weapon = keep.weapon; P.ammo = keep.ammo; }
   shots = []; parts = []; broken = 0; runT = 0; hitStop = 0; shake = 0;
-  score = { foes: 0, deaths: 0 }; torches = L.torches.map(([c, r]) => ({ x: (c + 0.5) * T, y: r * T, lit: false })); setMoments();
+  score = { foes: 0, deaths: 0 }; torches = L.torches.map(([c, r]) => ({ x: (c + 0.5) * T, y: r * T, lit: false })); setMoments(); setWater();
   ambushes = (L.ambush || []).map(a => ({ ...a, st: 'wait', k: 0 })); urns = []; foes = []; cages = []; picks = []; chands = []; fill(-1);
   if (from) { for (const q of torches) if (q.x <= x) q.lit = true; foes = foes.filter(e => e.x > x); }
   moveCam(1); cam.px = cam.x; cam.py = cam.y;
@@ -129,13 +129,14 @@ function kick(k) { shake = Math.max(shake, CALM ? k * 0.25 : k); }
 
 /* ---------- hero ---------- */
 const HW = 10, tall = () => P.crouch > 0.5 ? 26 : 40;
-function onFloor(x, y) {                           // stone or plank right under the feet?
+function onFloor(x, y) {                           // stone, plank or a floating coffin right under the feet?
+  if (P.raft) { if (Math.abs(x - P.raft.x) < RAFT.half + 4) return true; P.raft = null; }
   const r = Math.floor((y + 1) / T); if ((r * T) < y - 0.5) return false;
   for (const c of [Math.floor((x - HW + 1) / T), Math.floor((x + HW - 1) / T)]) { const v = L.at(c, r); if (v === 1 || (v === 2 && P.drop <= 0)) return true; }
   return false;
 }
 function jumpNow() {
-  P.vy = -FEEL.jump; P.ground = false; P.coy = 0; P.buf = 0; P.cut = false; P.squash = -0.34;
+  if (P.raft) ripple(P.raft.x, 70); P.raft = null; P.vy = -FEEL.jump; P.ground = false; P.coy = 0; P.buf = 0; P.cut = false; P.squash = -0.34;
   dust(P.x, P.y, 7); snd(260, 0.16, 'triangle', 0.06, 520);
 }
 function say(x, y, t, c) { texts.push({ x, y, px: x, py: y, t, c, l: 1.3 }); }
@@ -158,11 +159,12 @@ function movePlayer(dt) {
     if (was > 0.35 && P.warp <= 0.35) {
       if (P.back && !P.out) { P.back = false; P.safe = { ...P.check }; P.inv = 2; fill(P.check.x + 1); }   // the dark caught him: back to the torch
       if (P.out) { P.out = P.back = false; P.hp = P.maxHp; P.flares = Math.max(P.flares, 5); P.safe = { ...P.check }; P.inv = 2; setPals(P.check.pals); fill(P.check.x + 1); }
-      P.x = P.px = P.safe.x; P.y = P.py = P.safe.y; P.vx = P.vy = 0; P.ground = true; P.squash = 0;
+      P.x = P.px = P.safe.x; P.y = P.py = P.safe.y; P.vx = P.vy = 0; P.ground = true; P.raft = null; P.squash = 0;
       moveCam(1); cam.px = cam.x; cam.py = cam.y;
     }
     return;
   }
+  if (P.raft) P.y = P.raft.y;                      // the coffin under him carries him down
   const ix = Input.x(), iy = Input.y();
   // aim: eight directions; straight down only in the air. Down on the ground = duck and fire low.
   const duck = P.ground && iy > 0 && !ix;
@@ -179,7 +181,7 @@ function movePlayer(dt) {
   P.coy = P.ground ? FEEL.coyote : P.coy - dt; P.buf -= dt; P.drop -= dt;
   if (P.buf > 0 && P.coy > 0) {
     const r = Math.floor((P.y + 1) / T), cols = [Math.floor((P.x - HW + 1) / T), Math.floor((P.x + HW - 1) / T)];
-    if (P.ground && iy > 0 && cols.every(c => L.at(c, r) !== 1)) { P.drop = 0.2; P.buf = 0; P.coy = 0; P.ground = false; P.vy = 60; }
+    if (P.ground && !P.raft && iy > 0 && cols.every(c => L.at(c, r) !== 1)) { P.drop = 0.2; P.buf = 0; P.coy = 0; P.ground = false; P.vy = 60; }
     else jumpNow();
   }
   if (P.vy < 0 && !P.cut && !Input.jump()) { P.vy *= FEEL.jumpCut; P.cut = true; }
@@ -205,12 +207,14 @@ function movePlayer(dt) {
   } else if (!P.ground) {
     P.y += P.vy * dt; const r = Math.floor(P.y / T);
     if (y0 <= r * T + 0.01) for (let c = c0; c <= c1; c++) { const v = L.at(c, r); if (v === 1 || (v === 2 && P.drop <= 0)) { land(r * T); break; } }
+    const f = !P.ground && raftUnder(P.x, y0, P.y, RAFT.half + 4); if (f) { land(f.y); P.raft = f; f.y += 2; ripple(f.x, 72); snd(130, 0.12, 'square', 0.04, 60); }
   }
   if (P.ground && !onFloor(P.x, P.y)) P.ground = false;
   if (P.ground) {                                  // remember a safe place: a full tile away from any edge
     const c = Math.floor(P.x / T), r = Math.round(P.y / T);
     if ([c - 1, c, c + 1].every(q => L.at(q, r) && L.at(q, r - 1) !== 1)) { P.safe.x = (c + 0.5) * T; P.safe.y = P.y; }
   }
+  const wet = waterAt(P.x); if (wet && !P.raft && P.y > surface(wet) + 26) { splash(P.x, wet, true); hurt(1); P.vx = P.vy = 0; if (!P.out) P.warp = 0.7; P.buf = 0; return; }
   if (P.y > camBottom() * T + 60) { P.warp = 0; hurt(1); if (!P.out) P.warp = 0.7; P.buf = 0; return; }
 
   // the look of it
@@ -248,7 +252,11 @@ function moveShots(dt) {
     b.x += b.vx * dt; b.y += b.vy * dt; b.l -= dt;
     const box = (o, w, h) => o.hp > 0 && b.l > 0 && !b.hit.has(o) && Math.abs(b.x - o.x) < w && b.y > o.y - h && b.y < o.y + 3;
     const took = o => { if (b.k === 'pierce' || b.k === 'blaze') b.hit.add(o); else b.l = 0; };
-    for (const e of foes) if (b.l > 0 && !b.hit.has(e) && Math.hypot(b.x - e.x, b.y - e.y) < e.r + b.r) { took(e); hitFoe(e, b.dmg, b); }
+    const wet = waterAt(b.x); if (wet && b.y > surface(wet)) { b.l = 0; if (b.k !== 'blaze') { ripple(b.x, 3); part(b.x, surface(wet) - 2, rnd(-10, 10), rnd(-50, -20), 0.4, 'rgba(200,214,222,.7)', 3); } continue; }
+    for (const e of foes) {
+      if (b.l <= 0 || b.hit.has(e)) continue; if (capStops(e, b)) { blockSpark(e, b); continue; }
+      if (Math.hypot(b.x - e.x, b.y - e.y - (e.sag || 0)) < e.r + b.r) { if (e.k === 'shade' && !e.lit) passThrough(e, b); else { took(e); hitFoe(e, b.dmg, b); } }
+    }
     for (const o of eb) if (b.l > 0 && o.l > 0 && Math.hypot(b.x - o.x, b.y - o.y) < o.r + b.r + 4) { took(o); o.l = 0; puff(o.x, o.y, '#c47dff', 8); snd(620, 0.08, 'square', 0.02); }
     if (b.l > 0 && bossUp() && !b.hit.has(W) && shotAtBoss(b)) took(W);
     if (b.l > 0 && G && !b.hit.has(G) && shotAtSnuffer(b)) took(G);
@@ -273,7 +281,7 @@ function hitFoe(e, n, b) {
   if (e.hp <= 0) return; e.hp -= n; e.hot = 0.07; puff(b.x, b.y, '#ffcf5a', 4);
   if (e.hp > 0) { if (b.k !== 'blaze' && b.k !== 'pal') hitStop = Math.max(hitStop, 0.014); snd(340, 0.06, 'square', 0.025, 200); return; }
   score.foes++; hitStop = Math.max(hitStop, FEEL.hitStop); kick(0.3);
-  puff(e.x, e.y, { bat: '#bfae8a', skull: '#8a8090', spider: '#6a5a66', charger: '#7a6248' }[e.k], 16, 210); puff(e.x, e.y, '#ffb12e', 8, 160);
+  puff(e.x, e.y, { bat: '#bfae8a', skull: '#8a8090', spider: '#6a5a66', charger: '#7a6248', shade: '#6b5a90', snuffer: '#c9a046' }[e.k], 16, 210); puff(e.x, e.y, '#ffb12e', 8, 160);
   for (let i = 0; i < 7; i++) part(e.x, e.y, b.vx * 0.2 + rnd(-140, 140), rnd(-240, -60), rnd(0.4, 0.8), '#3a3038', rnd(3, 6), 900);
   snd(160, 0.22, 'sawtooth', 0.05); Sound.hiss(0.15, 0.06, 1200);
 }
@@ -299,7 +307,8 @@ function moveFlares(dt) {
     const y0 = f.y; f.vy += FEEL.flareGravity * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.a += dt * 11 * (f.vx < 0 ? -1 : 1);
     if (Math.random() < dt * 50) part(f.x, f.y, rnd(-20, 20), rnd(-40, 0), 0.3, '#ffb12e', 2.4);
     const c = Math.floor(f.x / T), r = Math.floor(f.y / T), v = L.at(c, r);
-    if (v === 1 || (bossUp() && bossPart(f.x, f.y, 4)) || (G && snufferPart(f.x, f.y, 4)) || (v === 2 && f.vy > 0 && y0 <= r * T) || foes.some(e => e.hp > 0 && Math.hypot(e.x - f.x, e.y - f.y) < e.r + 8) || cages.some(q => q.hp > 0 && Math.abs(q.x - f.x) < 20 && f.y > q.y - 50 && f.y < q.y)) blast(f, v ? y0 : f.y);
+    const wet = waterAt(f.x); if (wet && f.y > surface(wet)) { f.gone = true; splash(f.x, wet, false); snd(900, 0.3, 'triangle', 0.03, 200); Sound.hiss(0.3, 0.07, 3000); continue; }
+    if (v === 1 || (wet && raftUnder(f.x, y0, f.y)) || (bossUp() && bossPart(f.x, f.y, 4)) || (G && snufferPart(f.x, f.y, 4)) || (v === 2 && f.vy > 0 && y0 <= r * T) || foes.some(e => e.hp > 0 && Math.hypot(e.x - f.x, e.y - f.y) < e.r + 8) || cages.some(q => q.hp > 0 && Math.abs(q.x - f.x) < 20 && f.y > q.y - 50 && f.y < q.y)) blast(f, v ? y0 : f.y);
     else if (f.y > L.h * T + 80) f.gone = true;
   }
   flares = flares.filter(f => !f.gone);
@@ -373,12 +382,14 @@ function moveCam(k) {
 }
 
 /* ---------- one physics step ---------- */
+const stay = o => { o.px = o.x; o.py = o.y; };     // where it was, for the smooth picture between two steps
 function update(dt) {
-  for (const o of [P, cam, ...shots, ...parts, ...foes, ...eb, ...flares, ...picks, ...friends, ...pals, ...chands, ...texts, ...debris, ...(G ? [G, G.cap] : []), ...(chase ? [chase] : []), ...(W ? [W.fist, ...W.waves, ...W.stones] : [])]) { o.px = o.x; o.py = o.y; }
+  stay(P); stay(cam); for (const all of [shots, parts, foes, eb, flares, picks, friends, pals, chands, texts, debris, rafts]) for (const o of all) stay(o);
+  if (chase) stay(chase); if (G) { stay(G); stay(G.cap); } if (W) { stay(W.fist); for (const o of W.waves) stay(o); for (const o of W.stones) stay(o); }
   now += dt; shake = Math.max(0, shake - dt * 1.7);
   if (hitStop > 0) { hitStop -= dt; return; }
   runT += dt;
-  movePlayer(dt); movePals(dt); shootSparks(dt); moveShots(dt); moveFlares(dt); moveWorld(dt); moveChands(dt); moveAmbush(dt); moveBoss(dt); moveSnuffer(dt); moveMoments(dt); if (P.warp <= 0) moveCam(dt);
+  moveWater(dt); movePlayer(dt); movePals(dt); shootSparks(dt); moveShots(dt); moveFlares(dt); moveWorld(dt); moveChands(dt); moveAmbush(dt); moveBoss(dt); moveSnuffer(dt); moveMoments(dt); if (P.warp <= 0) moveCam(dt);
   for (const u of urns) u.hot -= dt;
   for (const v of vigils) if (v.dark) v.k = Math.max(0, v.k - dt * 5); else if (v.k || Math.abs(P.x - v.x) < 100) v.k = Math.min(1, v.k + dt * 1.4);     // old candles wake as he passes
   for (const p of parts) { p.l -= dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (!p.g) { p.vx *= 1 - 2.2 * dt; p.vy *= 1 - 2.2 * dt; } }
@@ -421,7 +432,8 @@ function paintAhead() {
 }
 let slabPic = null;                                // the floor that will give way: painted alone, so that it can fall in pieces
 const getSlab = () => slabPic || (slabPic = withPal(placeAt(L.collapse.x0, 0), () => piece((L.collapse.x1 - L.collapse.x0 + 1) * T, L.collapse.thick * T, x => Art.slab(x, L), sliceK())));
-const lightR = () => (92 + P.hp * 26 + pals.length * PAL.light) * (1 + 0.03 * Math.sin(now * 9) + 0.012 * Math.sin(now * 23));   // less wax, less light
+const lightBase = () => 92 + P.hp * 26 + pals.length * PAL.light;   // less wax, less light
+const lightR = () => lightBase() * (1 + 0.03 * Math.sin(now * 9) + 0.012 * Math.sin(now * 23));
 
 /* the places of the stage. Between two of them the backdrops melt into each other: { a, b, f }, f: how much of b */
 const LAYH = 560; let vigils = [], mixed = null;
@@ -503,7 +515,7 @@ function draw(a = 1) {
   for (const q of ambushes) if (seen((q.x0 + q.x1) / 2 * T, 700)) Art.hush(ctx, q.x0 * T, (q.x1 + 1) * T, cy, VIEW_H);   // a calm wall behind an ambush: the foes stand out
   if (L.boss) Art.seal(ctx, L.boss.x * T, L.boss.y * T, opened(), now);
   for (let i = Math.max(0, Math.floor(cx / (SL * T))); i <= Math.floor((Math.min(cx + VW, L.w * T) - 1) / (SL * T)); i++) for (let j = Math.max(0, Math.floor(cy / (SR * T))); j <= Math.floor((Math.min(cy + VIEW_H, L.h * T) - 1) / (SR * T)); j++) { const c = getSlice(i, j); ctx.drawImage(c, i * SL * T, j * SR * T, c.width / sliceK(), c.height / sliceK()); }
-  drawMoments(ctx, seen, a);
+  drawMoments(ctx, seen, a); drawRafts(ctx, seen, a);
   if (L.exit !== null && seen(L.exit * T)) Art.gate(ctx, L.exit * T + 24, exitY(), true, now);
   if (L.boss) Art.bars(ctx, L.boss.gate * T, L.boss.y * T, L.shut ? (W.phase === 1 && W.st === 'wake' ? Math.min(1, 0.12 + W.t * 5) : 1) : 0.12);
   for (const a of ambushes) if (a.k > 0) for (const x of [a.x0, a.x1]) if (seen(x * T)) Art.bars(ctx, x * T, a.y * T, a.k, 380);
@@ -542,7 +554,7 @@ function draw(a = 1) {
   for (const e of foes) if (seen(e.x)) Art.foeSigns(ctx, e, mix(e.px, e.x, a), mix(e.py, e.y, a), e.clock);
   for (const q of ambushes) if (q.st === 'on' && !q.out) for (const e of q.coming) Art.omen(ctx, e, q.t / OMEN, now);
   if (W && W.st !== 'gone') Art.wardenSigns(ctx, W, WARDEN, now, a);
-  drawMomentSigns(ctx, cx, cy, a); if (G) Art.snufferSigns(ctx, G, SNUFFER, mix(G.px, G.x, a), mix(G.py, G.y, a), now);
+  drawRaftSigns(ctx, seen, a); drawMomentSigns(ctx, cx, cy, a); if (G) Art.snufferSigns(ctx, G, SNUFFER, mix(G.px, G.x, a), mix(G.py, G.y, a), now);
   for (const k of picks) Art.pickup(ctx, k.k, k.x, mix(k.py, k.y, a) - 18 + (k.rest ? Math.sin(now * 3 + k.x) * 3 : 0), now);
   for (const b of eb) Art.glowDot(ctx, mix(b.px, b.x, a), mix(b.py, b.y, a), b.r, '#c47dff', 'rgba(160,80,255,.35)');
   for (const b of booms) {
@@ -559,6 +571,7 @@ function draw(a = 1) {
   ctx.textAlign = 'center'; ctx.font = '700 18px "Alegreya SC",Georgia,serif';
   for (const t of texts) { ctx.globalAlpha = Math.min(1, t.l * 2); ctx.fillStyle = 'rgba(0,0,0,.75)'; ctx.fillText(t.t, t.x + 1.5, t.y + 1.5); ctx.fillStyle = t.c; ctx.fillText(t.t, t.x, t.y); } ctx.globalAlpha = 1;
   ctx.restore();
+  drawWater(ctx, cx, cy);
 
   if (P.warp > 0) { ctx.fillStyle = `rgba(5,2,8,${lim(P.warp > 0.35 ? (0.7 - P.warp) / 0.25 : P.warp / 0.3, 0, 1)})`; ctx.fillRect(-20, -20, VW + 40, VIEW_H + 40); }
   if (state !== 'title') hud();
@@ -660,9 +673,12 @@ function pace(dt) {
   if (pacer.was && mean > pacer.was * 0.93) { sharp--; pacer.done = true; fit(); return; }
   pacer.was = 0; if (mean > 0.0195) { if (sharp === SHARP.length - 1) pacer.done = true; else { pacer.was = mean; sharp++; fit(); } }
 }
+/* what should be playing now: the boss, the chase, or the place he is in */
+const songNow = () => !P ? 'chapel' : state === 'descend' ? LEVELS[stage + 1].zones[0].place : snufferUp() && G.st !== 'die' ? 'snuffer' : bossUp() && W.st !== 'die' ? 'warden' : chasing() ? 'chase' : placeAt(P.x / T, P.y / T).place;
+const fighting = () => chasing() || foes.some(e => e.st !== 'idle' && Math.abs(e.x - P.x) < VW / 2 + 100);
 function frame(t) {
   requestAnimationFrame(frame);                    // first, so that one bad picture can never freeze the game
   const dt = last ? (t - last) / 1000 : 0; last = t; advance(dt); if (state === 'play') { paintAhead(); pace(dt); }
-  Sound.music.set({ on: state === 'play' || state === 'descend', biome: 0, combat: foes.some(e => e.st !== 'idle') || chasing(), boss: !!bossUp() || snufferUp(), danger: P ? lim((3 - P.hp) / 3, 0, 1) * 0.8 : 0 });
+  Sound.music.set({ on: state === 'play' || state === 'descend', theme: songNow(), combat: !!P && fighting(), fury: !!(bossUp() && W.phase === 2 && W.st !== 'die') || (snufferUp() && G.phase === 2 && G.st !== 'die'), danger: P ? lim((3 - P.hp) / 3, 0, 1) * 0.8 : 0 });
 }
 Save.load(); Sound.load(); resize(); addEventListener('resize', resize); showTitle(); requestAnimationFrame(frame);

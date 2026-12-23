@@ -22,14 +22,19 @@ function losePal(fromX) {                          // it takes the blow for him
   const f = pals.pop(); puff(f.x, f.y - 16, '#8a8090', 16, 90); puff(f.x, f.y - 20, '#ffb12e', 8, 160); say(f.x, f.y - 46, 'It took the blow', '#d8c8bd');
   P.vx = (P.x < fromX ? -1 : 1) * 190; P.inv = FEEL.inv; P.ouch = 0.42; kick(0.35); hitStop = Math.max(hitStop, 0.06); snd(520, 0.4, 'triangle', 0.05, 120); Sound.hiss(0.3, 0.08, 1600);
 }
+/* what comes down on him comes down on them too: a cap, a stone fist, the heat of a heart */
+function crushPals(x, y, reach) { for (const f of [...pals]) if (!f.join && Math.abs(f.x - x) < reach && Math.abs(f.y - y) < 60) snuffPal(f); }
+function snuffPal(f) {
+  pals = pals.filter(q => q !== f); puff(f.x, f.y - 16, '#8a8090', 18, 90); say(f.x, f.y - 46, 'Snuffed out', '#d8c8bd'); hitStop = Math.max(hitStop, 0.05); snd(420, 0.5, 'triangle', 0.05, 110); Sound.hiss(0.3, 0.1, 2200);
+}
 function movePals(dt) {
   if (P.warp > 0) { trail = []; return; }          // he is out of the world for a moment: they wait, then stand beside him
-  trail.push({ x: P.x, y: P.y }); if (trail.length > 60) trail.shift();
+  trail.push({ x: P.x, y: P.y, raft: P.raft }); if (trail.length > 60) trail.shift();
   pals.forEach((f, i) => {
     const s = trail[Math.max(0, trail.length - 1 - PAL.lag[i])], run = Math.min(1, Math.abs(P.vx) / FEEL.run), row = Math.floor((s.y + 1) / T), floor = L.at(Math.floor(s.x / T), row);
-    const fits = o => { for (const d of [-7, 7]) { const c = Math.floor((s.x + o + d) / T); if (L.at(c, Math.floor((s.y - 4) / T)) === 1 || L.at(c, Math.floor((s.y - 22) / T)) === 1 || (floor && !L.at(c, row))) return false; } return true; };
+    const fits = o => { if (s.raft) return Math.abs(s.x + o - s.raft.x) < RAFT.half - 6; for (const d of [-7, 7]) { const c = Math.floor((s.x + o + d) / T); if (L.at(c, Math.floor((s.y - 4) / T)) === 1 || L.at(c, Math.floor((s.y - 22) / T)) === 1 || (floor && !L.at(c, row))) return false; } return true; };
     const want = -P.face * PAL.side[i] * (1 - run); f.off += lim(want - f.off, -170 * dt, 170 * dt); if (!fits(f.off)) f.off -= lim(f.off, -400 * dt, 400 * dt);
-    let x = s.x + f.off, y = s.y; f.join = Math.max(0, f.join - dt * 2.2);
+    let x = s.x + f.off, y = s.raft ? s.raft.y : s.y; f.join = Math.max(0, f.join - dt * 2.2);
     if (f.join) { const u = 1 - f.join; x = mix(f.fx, x, u); y = mix(f.fy, y, u) - 70 * u * (1 - u); }
     f.go = Math.abs(x - f.x) / dt; f.x = x; f.y = y; f.t += dt; f.cd -= dt;
   });
