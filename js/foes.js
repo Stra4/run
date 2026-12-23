@@ -98,13 +98,14 @@ const ACT = {
   snuffer(e, F, dt) {                                // comes with the cap before it, raises it, leaps. Leave the mark, then strike while it is stuck
     let q = P; for (const f of pals) if (!f.join && Math.abs(f.y - e.floor) < 50 && Math.abs(f.x - e.x) < F.sight && (q === P || Math.abs(f.x - e.x) < Math.abs(q.x - e.x))) q = f;     // a friend of his is what it wants most
     const dx = q.x - e.x, near = Math.abs(dx) < F.sight && Math.abs(q.y - e.floor) < 130 && q.x > e.lo - 90 && q.x < e.hi + 90;
+    const aim = () => { const p = pals.includes(e.prey) ? e.prey : P; e.tx = lim(p.x, Math.max(e.lo, e.x - F.far - 30), Math.min(e.hi, e.x + F.far + 30)); if (Math.abs(e.tx - e.x) > 4) e.face = Math.sign(e.tx - e.x); };     // the mark
     if (e.st === 'idle') {
       e.go = false; if (!near) return;
       if ((dx > 0) !== (e.face > 0) && Math.abs(dx) > 6) { e.back += dt; if (e.back > F.turn) { e.face *= -1; e.back = 0; } return; } e.back = 0;       // slow to turn around
       if (Math.abs(dx) > 100) { const x = e.x + e.face * F.walk * dt; if (x > e.lo && x < e.hi) { e.x = x; e.go = true; } }
-      if (e.cool <= 0 && Math.abs(dx) < F.far && Math.abs(q.y - e.floor) < 60) { e.prey = q; go(e, 'wind'); snd(170, 0.6, 'sawtooth', 0.035, 330); }
+      if (e.cool <= 0 && Math.abs(dx) < F.far && Math.abs(q.y - e.floor) < 60) { e.prey = q; go(e, 'wind'); aim(); snd(170, 0.6, 'sawtooth', 0.035, 330); }
     } else if (e.st === 'wind') {
-      if (e.t < F.wind - F.lock) { const p = pals.includes(e.prey) ? e.prey : P; e.tx = lim(p.x, Math.max(e.lo, e.x - F.far - 30), Math.min(e.hi, e.x + F.far + 30)); if (Math.abs(e.tx - e.x) > 4) e.face = Math.sign(e.tx - e.x); }
+      if (e.t < F.wind - F.lock) aim();
       if (e.t >= F.wind) { e.from = e.x; go(e, 'leap'); snd(260, 0.3, 'triangle', 0.045, 520); dust(e.x, e.floor, 5); }
     } else if (e.st === 'leap') {
       const u = Math.min(1, e.t / F.leap); e.x = e.from + (e.tx - e.from) * u; e.y = e.floor - 17 - 4 * F.up * u * (1 - u);

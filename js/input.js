@@ -43,6 +43,8 @@
   }
 
   /* ---------- touch ---------- */
+  // The buttons hide when a key is pressed, and hidden buttons feel nothing: a finger anywhere brings them back.
+  addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !Input.touchy) setTouch(true); }, true);
   let el = null;                                    // { layer, dpad, knob, buttons: { jump, fire, flare } }
   function setTouch(on) { document.body.classList.toggle('touch', on); Input.touchy = on; }
 

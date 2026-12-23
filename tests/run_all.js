@@ -346,6 +346,14 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
     ok(r.front === 0 && r.wind === 0 && r.back === 1 && r.above === 1 && r.top === 1 && r.stuck === 1 && r.lifted === 1, 'snuffer: the cap stops what comes from the front while it is there, nothing else', JSON.stringify([r.front, r.wind, r.back, r.above, r.top, r.stuck, r.lifted])); ok(r.stand[0] >= 0.5 && r.stand[1] && r.step[0] === null, 'snuffer: warns, leaps on who stands on the mark, misses who leaves it', JSON.stringify([r.stand, r.step]));
     ok(r.friend[0] === 1 && r.friend[1] === 6, 'snuffer: goes for a friend before him', JSON.stringify(r.friend)); ok(r.cap < 2 && r.fist < 2, 'the cap of the Great Snuffer and the fist of the Warden put out friends too', JSON.stringify([r.cap, r.fist])); await p.context().close();
   });
+  jobs.push(async () => { // the marks on the floor show the right place from their very first moment, for all three who leap or strike from above
+    const p = await open(), r = await p.evaluate(() => {
+      const o = {}, watch = (get, sec) => { let was = null, fresh = false, n = 0, jumps = 0; for (let i = 0; i < sec * 120; i++) { P.hp = 6; P.inv = 9; const x = get(); if (x !== null && was !== null && fresh && Math.abs(x - was) > 12) jumps++; fresh = x !== null && was === null; if (fresh) n++; was = x; update(1 / 120); key('ArrowLeft', i % 500 < 120); key('ArrowRight', i % 500 > 250 && i % 500 < 370); } key('ArrowLeft', false); key('ArrowRight', false); return [n > 2, jumps].join(); };
+      newGame(1, null, before(1, 153)); show('play'); ambushes = []; cages = []; chands = []; urns = []; P.x = 158 * T; P.y = 11 * T; P.safe = { x: P.x, y: P.y }; moveCam(1); foes = [makeFoe(['snuffer', 164, 11], 0)]; o.small = watch(() => foes[0] && (foes[0].st === 'wind' || foes[0].st === 'leap') ? foes[0].tx : null, 20);
+      newGame(0, null, AT.snuffer); show('play'); P.x = (AT.snuffer + 10) * T; o.great = watch(() => G && (G.st === 'crouch' || G.st === 'air') ? G.tx : null, 40); newGame(1, null, AT.warden); show('play'); P.x = (LEVELS[1].boss.wake + 1) * T; o.fist = watch(() => W && (W.st === 'slam' || W.st === 'fall') ? W.tx : null, 50); return o;
+    });
+    ok(Object.values(r).every(q => q === 'true,0'), 'marks on the floor are right from their first moment', JSON.stringify(r)); await p.context().close();
+  });
   jobs.push(async () => { // black water: coffins sink under him, come back, and nobody shoots at him there
     const p = await open(), r = await p.evaluate(() => {
       const o = { sink: [], lost: [], back: [], hit: [], wait: [] }, all = LEVELS[1].water.flatMap(w => w.rafts.map(c => [c, w])), on = c => { newGame(1, null, before(1, c)); show('play'); const r = rafts.find(r => r.x === c * T); P.x = P.px = r.x; P.y = P.py = r.top - 8; P.vx = P.vy = 0; P.ground = false; moveCam(1); run(0.1); return r; };
@@ -404,6 +412,8 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
     });
     ok(r.in && r.size >= 64 && r.flare >= 64 && r.gap >= 20 && r.mid >= 20, n + ': buttons are large and apart', `Fire ${r.size.toFixed(0)}px, gap ${r.gap.toFixed(0)}px, pad to Jump ${r.mid.toFixed(0)}px`);
     ok(r.moved > 60 && r.diag && r.fired > 0 && r.both && r.still && r.threw, n + ': pad, fire, slide from Fire to Jump, release', JSON.stringify(r));
+    const shown = () => p.evaluate(() => Input.touchy && document.getElementById('bFire').offsetWidth > 0), seen = []; await p.keyboard.press('KeyA'); seen.push(await shown()); await p.touchscreen.tap(o.width / 2, o.height / 2); seen.push(await shown());
+    ok(seen.join() === 'false,true', n + ': a key hides the buttons, a finger brings them back', seen.join());
     await p.context().close();
   });
   const todo = [...jobs], worker = async () => { while (todo.length) await todo.shift()().catch(e => ok(false, String(e))); };   // a few at a time: more pages than that only wait for each other

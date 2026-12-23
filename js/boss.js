@@ -13,7 +13,7 @@
 const WARDEN = {
   hp: 105, skin: 0.2, heart: { dx: -14, dy: -122, r: 38 }, half: 104, tall: 246, fist: 42,
   flare: 8, flareSkin: 2, scorch: 2.5,             // a flare burns him in full once every `scorch` seconds, others count as flareSkin
-  relic: { triple: 0.47, pierce: 0.55, bounce: 0.6, blaze: 0.28, pal: 0.12 },            // relics are made for crowds: each of their sparks does this part to him
+  relic: { triple: 0.47, pierce: 0.55, bounce: 0.67, blaze: 0.32, pal: 0.12 },            // relics are made for crowds: each of their sparks does this part to him
   1: { rest: 1.25, slam: 1.15, quake: 1.0, waves: 1, waveV: 285, stones: 4, order: [['slam'], ['quake'], ['stones'], ['slam'], ['stones'], ['quake']] },
   2: { rest: 1.05, slam: 0.95, quake: 0.95, waves: 2, waveV: 310, stones: 5, order: [['slam', 'stones'], ['quake', 'slam'], ['stones', 'quake'], ['slam', 'slam', 'stones']] },
   heat: { reach: 115, after: 1.2, warn: 1.0, shove: 0.4 },   // px from his body, s near him before it starts, s of warning, s of being pushed
@@ -29,7 +29,8 @@ function makeBoss() {
 }
 const bossUp = () => W && W.st !== 'sleep' && W.st !== 'gone';
 const bossFights = () => bossUp() && W.st !== 'die' && W.st !== 'wake';
-function bossGo(st) { W.st = st; W.t = 0; }
+function bossGo(st) { W.st = st; W.t = 0; if (st === 'slam') slamAim(); }
+function slamAim() { W.tx = lim(P.x, W.left + 40, W.x - WARDEN.half - 46); }     // the mark on the floor: right from its first moment
 
 const nearHim = () => P.x > W.x - WARDEN.half - WARDEN.heat.reach;
 /* the heart is open once a blow has fallen, and while he rests */
@@ -74,7 +75,7 @@ function moveBoss(dt) {
     else if (W.near > B.heat.after && W.t > 0.25 && !W.stones.length) { bossGo('heat'); W.blown = false; snd(110, 0.9, 'sawtooth', 0.07, 420); }
     else if (W.t > C.rest) { W.then = [...C.order[W.n++ % C.order.length]]; attack(W.then.shift()); }
   } else if (W.st === 'slam') {                    // the mark follows you, then stops: walk away
-    if (W.t < C.slam - B.lock) W.tx = lim(P.x, W.left + 40, W.x - B.half - 46);
+    if (W.t < C.slam - B.lock) slamAim();
     glide(W.tx, W.y - 262, 9); if (W.t >= C.slam) { F.x = W.tx; F.v = 500; bossGo('fall'); }
   } else if (W.st === 'fall') {
     F.v += 5200 * dt; F.y += F.v * dt;

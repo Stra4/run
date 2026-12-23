@@ -12,7 +12,7 @@
  */
 'use strict';
 const SNUFFER = {
-  hp: 90, half: 34, tall: 104, speed: 285, snuff: 0.55, glow: 3.4, back: 0.35, relic: { triple: 0.38, pierce: 0.53, bounce: 0.62, blaze: 0.24, pal: 0.12 }, flare: 6, scorch: 2.5,
+  hp: 90, half: 34, tall: 104, speed: 285, snuff: 0.55, glow: 3.4, back: 0.35, relic: { triple: 0.38, pierce: 0.53, bounce: 0.62, blaze: 0.52, pal: 0.12 }, flare: 6, scorch: 2.5,
   1: { rest: 0.75, leap: 1.15, dash: 1.1, order: ['steal', 'leap', 'steal', 'dash'] },
   2: { rest: 0.5, leap: 1.0, dash: 0.95, order: ['steal', 'leap', 'leap', 'steal', 'dash', 'dash'] },
   lock: 0.35, lead: 0.85, air: 0.75, high: 200, reach: 62, above: 140, run: 540, low: 74, stuck: 1.0, dizzy: 1.5, wake: 2.0, die: 2.6
@@ -27,7 +27,8 @@ function makeSnuffer() {
 }
 const snufferUp = () => !!G && G.st !== 'sleep' && G.st !== 'gone';
 const snufferFights = () => snufferUp() && G.st !== 'wake' && G.st !== 'die';
-function snuffGo(st) { G.st = st; G.t = 0; }
+function snuffGo(st) { G.st = st; G.t = 0; if (st === 'crouch') snuffAim(); }
+function snuffAim() { const B = SNUFFER; G.tx = lim(P.x + (G.phase === 2 ? P.vx * B.lead : 0), G.lo, G.hi); }     // the mark on the floor: right from its first moment
 
 function snufferNext() {
   const C = SNUFFER[G.phase];
@@ -63,7 +64,7 @@ function moveSnuffer(dt) {
     if (G.goal.lit && G.t > 0.35) { G.goal.lit = false; G.glow = B.glow; puff(G.goal.x, G.goal.y - 96, '#8a8090', 14); puff(G.goal.x, G.goal.y - 96, '#ffb12e', 10); snd(420, 0.5, 'triangle', 0.05, 110); Sound.hiss(0.3, 0.1, 2200); }
     if (G.t > B.snuff) snuffGo('rest');
   } else if (G.st === 'crouch') {
-    if (G.t < C.leap - B.lock) G.tx = lim(P.x + (G.phase === 2 ? P.vx * B.lead : 0), G.lo, G.hi);
+    if (G.t < C.leap - B.lock) snuffAim();
     if (away) snuffGo('rest'); else if (G.t >= C.leap) { G.from = G.x; snuffGo('air'); snd(240, 0.5, 'triangle', 0.06, 620); dust(G.x, G.floor, 10); }
   } else if (G.st === 'air') {
     const u = Math.min(1, G.t / B.air); G.x = G.from + (G.tx - G.from) * u; G.y = G.floor - 4 * B.high * u * (1 - u);

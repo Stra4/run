@@ -32,7 +32,7 @@ function snufferMove(react) {
   if (G.st === 'gone') return null;
   if ((G.st === 'crouch' && G.t > 0.4 || G.st === 'air') && !late) { if (Math.abs(P.x - G.tx) < 105) to = G.tx + (G.tx - G.lo < 150 ? 1 : G.hi - G.tx < 150 ? -1 : Math.sign(P.x - G.tx) || 1) * 125; }
   else if (G.st === 'dash') { if (Math.abs(dx) < 175 && Math.sign(dx) !== G.face) jump = true; }
-  else if (G.glow > 0 || G.st === 'dizzy' || G.st === 'aim') to = Math.abs(dx) > 240 ? P.x + Math.sign(dx) * 40 : Math.abs(dx) < 90 ? P.x - (Math.sign(dx) || 1) * 40 : P.x;
+  else if (G.glow > 0 || G.st === 'dizzy' || G.st === 'aim') { const far = P.weapon === 'blaze' && G.st !== 'aim' ? 115 : 240; to = Math.abs(dx) > far ? P.x + Math.sign(dx) * 40 : Math.abs(dx) < 90 ? P.x - (Math.sign(dx) || 1) * 40 : P.x; }     // Ember Breath wants him close
   else { const q = G.lamps.filter(q => !q.lit).sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x))[0]; if (q) { to = q.x; up = Math.abs(q.x - P.x) < 14; } }
   let dir = Math.abs(to - P.x) < 9 ? 0 : Math.sign(to - P.x); if (!dir && !up && Math.sign(dx) !== P.face) dir = Math.sign(dx);
   return { dir, up, jump };
