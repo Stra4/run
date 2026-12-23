@@ -601,8 +601,8 @@ function show(s, html) {
   if (s === 'play' && runT === 0) { moveCam(1); cam.px = cam.x; cam.py = cam.y; }
   if (html) { ov.innerHTML = html; ov.querySelector('.main').focus({ preventScroll: true }); } else if (document.activeElement) document.activeElement.blur();
 }
-/* TEST BUILDS: every stage can be picked from the title. Set to false before release (CLAUDE.md). */
-const ALL_STAGES = true;
+/* TEST BUILDS: every stage can be picked from the title, except on GitHub Pages, where friends play. Set to false before release (CLAUDE.md). */
+const ALL_STAGES = !/\.github\.io$/.test(location.hostname);
 const stageName = i => 'Stage ' + (i + 1);
 function showTitle() {
   newGame(0); banner = null;

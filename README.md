@@ -37,7 +37,8 @@ Enemies: Bat, Skull, Spider, Charger, Snuffer (a cap in front of him) and Shade 
 Relics, about 12 seconds of fire each: Triple Spark, Piercing Flame, Crystal Prism, Ember Breath. Up to two freed candles stay and fight.
 
 Flares, the relic weapon and friends come along to the next stage. The title screen lists every stage, with shortcuts
-to the great moments (`jumps` in js/levels.js), while `ALL_STAGES` in js/game.js is true; set it to false for a release, then only reached stages are listed.
+to the great moments (`jumps` in js/levels.js), while `ALL_STAGES` in js/game.js is true. On GitHub Pages (https://stra4.github.io/run/, served from `main`)
+it is false, so players only see the stages they have reached; set it to false everywhere for a release.
 
 ## Controls
 

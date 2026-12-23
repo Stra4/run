@@ -46,13 +46,14 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
     ok(r.state === 'clear', name + ': a bot reaches the end', `${r.runT.toFixed(0)} s, column ${r.at.toFixed(0)}, ${JSON.stringify(r.when)}`); ok(!r.falls.length, name + ': the bot never falls', r.falls.join(' '));
     ok(r.deaths <= n + 1, name + `: fair, a simple bot loses its flame ${n + 1} times at most`, `${r.deaths} times, hit at columns ${r.hits.join(' ')}, foes left ${r.foes}, torches ${r.lit}, ambushes ${r.traps}`); await p.context().close();
   });
+  // The Great Snuffer can only fall while he glows, so fights end at about 32, 45 or 50 s: 32 is a very good one with a relic, hence 30 as the least.
   // the two bosses: whoever heeds the warnings wins, whoever plays blind loses, whatever they carry
-  for (const [who, name, style, lo, hi] of [['warden', 'the Warden', 'near', 60, 95], ['warden', 'the Warden', 'plank', 60, 95], ['snuffer', 'the Great Snuffer', '', 35, 62]]) for (const half of [[[null, 0.15], [null, 0.35]], [['triple', 0.35], ['pierce', 0.35]]]) jobs.push(async () => {
+  for (const [who, name, style, lo, hi] of [['warden', 'the Warden', 'near', 60, 95], ['warden', 'the Warden', 'plank', 60, 95], ['snuffer', 'the Great Snuffer', '', 30, 62]]) for (const half of [[[null, 0.15], [null, 0.35]], [['triple', 0.35], ['pierce', 0.35]]]) jobs.push(async () => {
     const p = await open(), r = await p.evaluate(([who, style, half]) => half.map(([w, react]) => fight(who, style, w, react)), [who, style, half]), n = `${name} (${style || 'all'}, ${half[0][0] || 'sparks'})`;
     ok(r.every(q => q.won && q.two && !q.deaths && q.hits.length <= 3), n + ' falls to one who dodges', r.map(q => `${q.sec} s, hit ${q.hits.length}`).join(' | ')); ok(r.every(q => q.sec >= lo && q.sec <= hi), `${n}: the fight lasts ${lo} to ${hi} s`); await p.context().close();
   });
   // the new relics and two friends beside him: the same rules hold
-  for (const w of [null, 'bounce', 'blaze']) for (const [who, style, lo, hi] of [['snuffer', '', 33, 62], ['warden', 'near', 60, 98], ['warden', 'plank', 50, 95]]) jobs.push(async () => {
+  for (const w of [null, 'bounce', 'blaze']) for (const [who, style, lo, hi] of [['snuffer', '', 30, 62], ['warden', 'near', 60, 98], ['warden', 'plank', 50, 95]]) jobs.push(async () => {
     const p = await open(), r = await p.evaluate(([who, style, w]) => [0, 2].map(n => fight(who, style, w, 0.25, n)), [who, style, w]);
     ok(r.every(q => q.won && !q.deaths && q.hits.length <= 3 && q.sec >= lo && q.sec <= hi), `${who} ${style}: a fair fight with ${w || 'sparks'}, alone and with two friends`, r.map(q => `${q.won} ${q.sec} s, hit ${q.hits.length}`).join(' | ')); await p.context().close();
   });
@@ -353,6 +354,12 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
       newGame(0, null, AT.snuffer); show('play'); P.x = (AT.snuffer + 10) * T; o.great = watch(() => G && (G.st === 'crouch' || G.st === 'air') ? G.tx : null, 40); newGame(1, null, AT.warden); show('play'); P.x = (LEVELS[1].boss.wake + 1) * T; o.fist = watch(() => W && (W.st === 'slam' || W.st === 'fall') ? W.tx : null, 50); return o;
     });
     ok(Object.values(r).every(q => q === 'true,0'), 'marks on the floor are right from their first moment', JSON.stringify(r)); await p.context().close();
+  });
+  jobs.push(async () => { // friends on GitHub Pages do not see the test buttons, only the stages they have reached
+    const c = await br.newContext(), p = await c.newPage(), bad = []; p.on('pageerror', e => bad.push(String(e)));
+    await p.route('**/*', r => { const f = path.join(ROOT, new URL(r.request().url()).pathname.replace('/run/', '/').replace(/\/$/, '/index.html')); return fs.existsSync(f) ? r.fulfill({ path: f }) : r.fulfill({ status: 404 }); });
+    const names = () => p.evaluate(() => [...document.querySelectorAll('.stages button')].map(b => b.textContent).join()); await p.goto('https://stra4.github.io/run/'); const first = await names(); await p.evaluate(() => { Save.set('stage', 1); showTitle(); }); const later = await names();
+    ok(first === '' && later === 'Stage 1,Stage 2' && !bad.length, 'GitHub Pages: no test buttons, only reached stages', JSON.stringify([first, later, bad])); await c.close();
   });
   jobs.push(async () => { // black water: coffins sink under him, come back, and nobody shoots at him there
     const p = await open(), r = await p.evaluate(() => {
