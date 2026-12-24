@@ -355,6 +355,49 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
     });
     ok(Object.values(r).every(q => q === 'true,0'), 'marks on the floor are right from their first moment', JSON.stringify(r)); await p.context().close();
   });
+  jobs.push(async () => { // the bookmark: close the game, open it again, go on from the last torch
+    const p = await open(); await play(p);
+    const a = await p.evaluate(() => {
+      const c = L.torches[2][0], row = L.torches[2][1], o = {}; foes = []; o.none = Save.get('mark'); cages = cages.filter(q => q.x > 40 * T); picks = picks.filter(q => q.k !== 'triple' || q.x > 60 * T); take('pierce'); P.ammo = 41; P.flares = 7; setPals(1); runT = 90;
+      P.x = c * T; P.y = row * T; P.ground = true; moveCam(1); run(0.2); P.x += 60; run(0.2); cages = []; const hp = P.hp; P.inv = 0; setPals(0); P.hp = 1; hurt(1, P.x + 9); run(2.5); key('KeyP'); o.state = state; o.t = runT; o.c = c; return o;
+    });
+    await p.reload(); const label = await p.textContent('.main'); await p.click('.main');
+    const b = await p.evaluate(c => ({ x: P.x / T - 0.5, w: [P.weapon, P.ammo, P.flares, pals.length, P.hp], t: runT, deaths: score.deaths, cages: cages.map(q => Math.floor(q.x / T)), triple: picks.some(q => q.k === 'triple'), lit: torches.filter(q => q.lit).length, behind: foes.filter(e => e.x < P.x).length, ahead: foes.length, all: L.cages.filter(q => q[0] > c).length }), a.c);
+    ok(!a.none && a.state === 'pause' && label === 'Continue · Stage 1' && b.x === a.c && b.lit === 3, 'closed in the middle: Continue brings him back to the last torch', JSON.stringify([label, b.x, b.lit]));
+    ok(b.w.join() === 'pierce,41,7,1,6' && Math.abs(b.t - a.t) < 0.5 && b.deaths === 1, 'relic, flares and friend are as they were at the torch, time and defeats go on', JSON.stringify([b.w, b.t, a.t, b.deaths]));
+    ok(!b.cages.includes(33) && b.cages.filter(c => c > a.c).length === b.all && b.cages.includes(73) && !b.triple && !b.behind && b.ahead > 9, 'what he took stays taken, what he missed is still there, what is ahead is back', JSON.stringify(b));
+    const bad = await p.evaluate(() => { const bad = []; for (const m of [5, 'x', {}, { stage: 9, torch: 0 }, { stage: 0, torch: 61 }, { stage: '0', torch: null }, { stage: 1, torch: 34, weapon: 'x', ammo: 'y', flares: -3, pals: 99, gone: 4, t: null }]) { Save.set('mark', m); showTitle(); document.querySelector('.main').click(); run(0.3); if (state !== 'play' || !Number.isFinite(P.x + P.flares + runT) || pals.length > 2) bad.push(JSON.stringify(m)); } return bad; });
+    ok(!bad.length, 'a broken bookmark never breaks the game', bad.join(' '));
+    const far = await p.evaluate(() => { const bad = []; LEVELS.forEach((l, s) => l.torches.forEach(q => { Save.set('mark', { stage: s, torch: q[0], t: 5, deaths: 0, flares: 10, gone: [] }); goOn(); show('play'); foes = []; run(0.6); if (Math.abs(P.x / T - 0.5 - q[0]) > 0.1 || P.warp > 0 || !P.ground || P.hp < 6 || ambushes.some(a => a.x1 < q[0] && a.st !== 'done')) bad.push(s + ':' + q[0]); })); return bad; });
+    ok(!far.length, 'every torch of both stages can be a bookmark', far.join(' ')); await p.context().close();
+  });
+  jobs.push(async () => { // one to three flames
+    const p = await open(); await play(p);
+    const lost = await p.evaluate(() => LEVELS.flatMap((d, s) => {       // from the torches: up 2 tiles, across 3 (2 when landing higher), or down
+      const L = loadLevel(d), free = (c, r) => L.at(c, r) !== 1, stand = (c, r) => L.at(c, r) && free(c, r - 1), seen = new Set(), todo = [d.start, ...d.torches].map(q => [q[0], q[1]]); for (const w of d.water || []) for (let r = 1; r < d.h; r++) todo.push([w.x1 + 1, r]);      // the far bank of each water: the bot gets there on the coffins
+      while (todo.length) { const [c, r] = todo.pop(), k = c + ',' + r; if (seen.has(k) || !stand(c, r)) continue; seen.add(k);
+        for (let e = -4; e <= 4; e++) for (let v = -2; v <= 8; v++) { if (Math.abs(e) > (v < 0 ? 3 : 4)) continue; const x = c + e, y = r + v, hi = Math.min(r, y) - 1; let way = stand(x, y); for (let i = c; way && i !== x + Math.sign(e || 1); i += Math.sign(e || 1)) way = free(i, hi); for (let j = hi; way && j < y; j++) way = free(x, j); for (let j = hi; way && j < r; j++) way = free(c, j); if (way) todo.push([x, y]); } }
+      return d.cages.filter(q => !seen.has(q[0] + ',' + q[1])).map(q => s + ':' + q);
+    })); ok(!lost.length, 'every cage can be reached: three flames are possible', lost.join(' '));
+    const r = await p.evaluate(() => {
+      const o = {}, end = (s, left, deaths) => { newGame(s); show('play'); foes = []; cages = cages.slice(0, left); score.deaths = deaths; runT = 100; clearStage(); return [rank.n, bestFlames(s)].join(); };
+      o.n = [end(0, 9, 0), end(0, 4, 5), end(0, 5, 0), end(0, 0, 1), end(0, 0, 0), end(0, 9, 0)]; o.mark = Save.get('mark'); run(0.3); o.dark = rank.t < RANK.first; const e = end(1, 1, 0); o.last = [e, Save.get('mark')];
+      showTitle(); o.on = [...document.querySelectorAll('.stages button:not([data-x])')].map(b => b.querySelectorAll('.on').length).join(); o.main = document.querySelector('.main').textContent;
+      newGame(0, null, AT.snuffer); show('play'); const best = Save.get('bestTimes')['crypt-a']; runT = 3; clearStage(); o.cheat = Save.get('bestTimes')['crypt-a'] === best; return o;
+    });
+    ok(r.n.join(' ') === '1,1 2,2 1,2 2,2 3,3 1,3', 'one flame for the end, two for most candles, three for all without a defeat; the best stays', r.n.join(' '));
+    ok(r.mark.stage === 1 && r.mark.torch === 0 && r.last[1] === null && r.main === 'Play' && r.on === '3,2' && r.cheat, 'the title shows the flames, and Play begins again after the end', JSON.stringify(r)); await p.context().close();
+  });
+  for (const [n, o] of [['desktop', { viewport: { width: 1280, height: 720 } }], ['phone', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }], ['small phone', { viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true }], ['upright', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]]) jobs.push(async () => { // menus fit, and nothing is written behind them
+    const p = await open(o);
+    const r = await p.evaluate(() => {
+      const o = {}, fits = () => { const bad = []; for (const e of ov.querySelectorAll('button,h1,h2,p,canvas')) { const b = e.getBoundingClientRect(); if (b.width && (b.left < 0 || b.right > innerWidth + 1 || b.top < 0 || b.bottom > innerHeight + 1)) bad.push((e.textContent || e.id).slice(0, 20) + Math.round(b.bottom)); } return bad.join(); };
+      Save.set('stage', 1); Save.set('flames', { 'crypt-a': 3, 'crypt-b': 2 }); showTitle(); for (const b of document.querySelectorAll('.stages [data-x]')) b.remove(); o.title = fits();
+      newGame(0); show('play'); const F = ctx.fillText, said = []; ctx.fillText = t => said.push(t); banner = { t: 'Boo', d: 'boo', l: 1, ml: 2 }; draw(1); o.shown = said.includes('Boo'); togglePause(); said.length = 0; draw(1); o.hidden = !said.includes('Boo'); ctx.fillText = F; o.pause = fits(); show('play');
+      newGame(0); show('play'); clearStage(); o.clear = fits(); newGame(1); show('play'); clearStage(); o.last = fits(); drawRank(); const c = document.getElementById('rank'); o.rank = c.height > 80; return o;
+    });
+    ok(!r.title && !r.pause && !r.clear && !r.last && r.rank, n + ': title, pause and result fit on the screen', JSON.stringify(r)); if (o.hasTouch) ok(r.shown && r.hidden, n + ': no banner behind Paused'); await p.context().close();
+  });
   jobs.push(async () => { // friends on GitHub Pages do not see the test buttons, only the stages they have reached
     const c = await br.newContext(), p = await c.newPage(), bad = []; p.on('pageerror', e => bad.push(String(e)));
     await p.route('**/*', r => { const f = path.join(ROOT, new URL(r.request().url()).pathname.replace('/run/', '/').replace(/\/$/, '/index.html')); return fs.existsSync(f) ? r.fulfill({ path: f }) : r.fulfill({ status: 404 }); });

@@ -21,11 +21,27 @@ html,body{height:100%;margin:0;overflow:hidden;background:#07040a;color:var(--in
 #ov button:hover{border-color:var(--amber)}
 #ov button.main{background:var(--amber);border-color:var(--amber);color:#2a1606;padding:0 34px}
 #ov button:focus-visible{outline:2px solid #fff2c0;outline-offset:3px}
-#ov .stages{gap:8px}#ov .stages button{font-size:16px;min-height:44px;padding:0 14px}
+#ov .stages{display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:center}#ov .stages .row{gap:6px;align-items:center}#ov .stages button{font-size:16px;min-height:44px;padding:0 14px}
 .keys{display:grid;grid-template-columns:auto auto;gap:4px 14px;font-size:14px;color:var(--dim);text-align:left}
 .keys b{color:var(--ink);text-align:right;font-weight:600}
 .touch .keys{display:none}
 body:not(.touch) .fortouch{display:none!important}
+
+/* the title: the picture is on the left (above, on an upright phone), the menu beside it */
+#ov.title{left:44%;padding-right:calc(20px + var(--sr));background:none}
+#ov.title h1{font-size:clamp(38px,min(6.6vw,17vh),92px)}
+#ov.title h1 span{display:block;font-size:.62em;letter-spacing:.34em;margin:.08em -.34em 0 0;color:#fff2c0}
+#ov.title button.main{font-size:23px;min-height:56px;padding:0 44px}
+#ov.title .stages button{display:inline-flex;align-items:center;gap:9px}
+#ov.title .stages button[data-x]{color:var(--dim);border-style:dashed;font-size:13px;min-height:32px;padding:0 9px}
+.fl{display:inline-flex;gap:2px}.fl svg{width:9px;height:15px;fill:#4a3644}.fl .on ellipse:first-child{fill:#ff8a1e}.fl .on ellipse:last-child{fill:#ffe38a}
+#ov button *{pointer-events:none}
+.keyline b{color:var(--ink);font-weight:600}.touch .keyline{display:none}
+.upright{display:none}
+@media (orientation:portrait){#ov.title{left:0;top:42%;justify-content:safe center;padding-left:16px;padding-right:16px}#ov.title h1{font-size:clamp(38px,13vw,84px)}.upright{display:block}}
+/* the result */
+#rank{width:min(300px,80vw);height:clamp(84px,24vh,150px);flex:none}
+#ov .goal{color:var(--amber)}
 
 #pz{position:fixed;z-index:4;top:calc(8px + var(--st));right:calc(8px + var(--sr));width:46px;height:46px;padding:0;border:0;border-radius:12px;background:rgba(18,11,20,.45);cursor:pointer;display:none;align-items:center;justify-content:center;gap:5px}
 #pz i{width:5px;height:18px;border-radius:2px;background:#d9c8d2}
@@ -44,4 +60,4 @@ body:not(.touch) .fortouch{display:none!important}
 #bFlare{width:calc(var(--b)*.82);height:calc(var(--b)*.82);font-size:17px;right:calc(18px + var(--sr) + var(--b)*.09);bottom:calc(30px + var(--sb) + var(--b) + 24px);background:rgba(176,48,42,.28);border-color:rgba(255,120,90,.5)}
 .tb.on{background:rgba(255,177,46,.45);border-color:var(--amber)}
 @media (orientation:portrait){#dpad{bottom:calc(9vh + var(--sb))}#bFire{bottom:calc(20vh + var(--sb))}#bFlare{bottom:calc(20vh + var(--sb) + var(--b) + 24px)}#bJump{right:calc(18px + var(--sr) + var(--b)*.6);bottom:calc(5vh + var(--sb))}}
-@media (max-height:430px){#ov{gap:9px}#ov p{font-size:15px}}
+@media (max-height:430px){#ov{gap:9px}#ov p{font-size:15px}#ov .small{font-size:13px}#ov.clear{gap:5px}#ov.title button.main{min-height:50px}#ov.title{gap:8px;padding-top:8px;padding-bottom:8px}}

@@ -23,6 +23,8 @@ js/snuffer.js       The Great Snuffer: attacks and numbers (SNUFFER)
 js/allies.js        freed candles that fight beside him (PAL), chandeliers (FALL)
 js/moments.js       the floor that gives way (CAVE), the chase (CHASE), coffins in the way
 js/water.js         black water and the coffins that sink in it (RAFT)
+js/progress.js      the bookmark (go on from the last torch) and the one to three flames of each stage
+js/title.js         the picture behind the title, and the candle of the result
 js/game.js          physics, weapons, torches, sparks, camera, screens; all feel numbers are in FEEL at the top
 tests/run_all.js    automated tests (not part of the game)
 tests/bots.js       the players: whole stages, careful and blind for the two bosses, the chase
