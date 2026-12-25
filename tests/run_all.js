@@ -447,6 +447,16 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
     ok(!r.bad.length, `the shaft: never stuck, nobody falls off, he walks on below (${part + 1}/2)`, `${r.n} rides, ${r.long.join(' ')} s ${[...new Set(r.bad)].slice(0, 6).join(' | ')}`); ok(r.long.every(s => s >= 40 && s <= 52), `the shaft: the ride lasts 40 to 50 s (${part + 1}/2)`, r.long.join(' '));
     if (!part) { ok(r.warn.length === 5 && r.warn.every(w => w >= 1.3) && !r.snap && r.most <= 6 && r.pals && r.cam, 'the shaft: five waves, each shown 0.9 s before, none while the root snaps, friends come along', JSON.stringify([r.warn, r.snap, r.most, r.pals, r.cam])); ok(r.mid && r.again === 'wait,0,0,true,true,false' && r.below === 'done,67,67' && r.flare === 'ride', 'the shaft: after a defeat it waits above again; from the torch below it is already down', JSON.stringify([r.mid, r.again, r.below, r.flare])); } await p.context().close();
   });
+  jobs.push(async () => { // after a real ride: Candle is drawn on the floor he stands on, all the way to the boss, hit or not (build 16 drew him inside it)
+    const p = await open({ live: true }), r = await p.evaluate(() => {
+      window.requestAnimationFrame = () => 0; const DRAW = draw; window.draw = () => {}; const run = s => { for (let i = 0; i < Math.round(s * 60); i++) advance(1 / 60); };
+      const o = [], feet = () => { let y = null; const f = Art.candle, v = P.inv; P.inv = 0; shake = 0; P.px = P.x; P.py = P.y; cam.px = cam.x; cam.py = cam.y; Art.candle = (c, q) => { const m = c.getTransform(); if (y === null) y = m.b * q.x + m.d * q.y + m.f; }; DRAW(1); Art.candle = f; P.inv = v; return y === null ? 99 : Math.abs((y - Math.round(dpr * OY)) / px() - (P.y - cam.y)); };
+      newGame(2, null, AT.lift); show('play'); P.x = 260 * T; let t = 0; while (lift.st !== 'done' && t < 90) { advance(1 / 60); t += 1 / 60; P.hp = 6; P.inv = 9; if (Math.floor(t * 60) % 90 === 0) for (const e of foes) if (e.trap) hitFoe(e, 9, { x: e.x, y: e.y, vx: 0 }); }
+      o.push(feet()); let hits = 0; for (const c of [275, 285, L.great.x0 + 4]) { P.x = P.px = c * T; foes = []; run(0.5); o.push(feet()); } P.inv = 0; for (let i = 0; i < 60 * 14; i++) { if (P.hp < 4) P.hp = 6; const h = P.hp; advance(1 / 60); if (P.hp < h) hits++; if (i % 20 === 0) o.push(feet()); }
+      return { worst: +Math.max(...o).toFixed(1), n: o.length, hits, st: lift.st };
+    });
+    ok(r.st === 'done' && r.hits >= 2 && r.worst < 1.5, 'after the shaft he is drawn on the floor, never inside it, also when he is hit', JSON.stringify(r)); await p.context().close();
+  });
   jobs.push(async () => { // the Great Blob step by step
     const p = await open(), r = await p.evaluate(() => {
       const o = { each: {} }, start = (size = 3, a = 'leap') => { newGame(2, null, AT.blob); show('play'); P.x = (AT.blob + 8) * T; run(0.1); o.up = greatUp() && L.bars.length === 2; GB.st = 'fight'; GB.cool = 0.1; GB.parts = [greatPart(size, P.x + 260, GB.floor)]; GB.n = GREAT.order[size].indexOf(a); };

@@ -69,7 +69,7 @@ function moveLift(dt) {
     q.off = Math.min(D, q.off + q.v * dt); if (q.v > 20 && Math.floor(q.t * 1.4) !== Math.floor((q.t - dt) * 1.4)) snd(rnd(64, 84), 0.3, 'sawtooth', 0.018, 58);
     if (q.off >= D) { q.st = 'hold'; q.v = 0; kick(0.6); snd(60, 0.5, 'square', 0.1, 28); Sound.hiss(0.3, 0.16, 500); for (let i = 0; i < 8; i++) dust(rnd(q.x0, q.x1 + 1) * T, q.y * T, 3); }
   }
-  const lean = q.snap >= 0 && q.snap < 3.2; q.a += ((lean ? LIFT.lean : q.snap >= 0 ? 0.008 : 0) + (q.v ? Math.sin(now * 1.3) * 0.004 : 0) - q.a) * Math.min(1, dt * (lean ? 9 : 2.2));
+  const lean = q.snap >= 0 && q.snap < 3.2; q.a += (q.st === 'hold' ? 0 : (lean ? LIFT.lean : q.snap >= 0 ? 0.008 : 0) + (q.v ? Math.sin(now * 1.3) * 0.004 : 0) - q.a) * Math.min(1, dt * (lean ? 9 : 2.2));
   if (q.coming.length) moveGuests(q, dt);
   else if (q.n < q.waves.length && (q.st === 'hold' || q.t >= q.waves[q.n].t) && !lean && foes.filter(e => e.trap === q.trap).length <= LIFT.few) nextGuests(q);
   else if (q.st === 'hold' && q.n >= q.waves.length && !foes.some(e => e.trap === q.trap) && !born.length) landLift(q, D);
@@ -78,7 +78,7 @@ function moveLift(dt) {
 function landLift(q, D) {
   const down = o => { o.y += D; if (o.py !== undefined) o.py += D; }; eb = [];
   for (const all of [[P, cam, P.safe], shots, parts, flares, booms, glows, texts, trail, pals, picks.filter(o => Math.abs(o.x - liftMid()) < 7 * T)]) for (const o of all) down(o); for (const f of pals) f.fy += D;
-  q.st = 'done'; q.off = q.poff = 0; L.liftRow = q.y + q.drop; L.bars = []; snd(392, 0.3, 'triangle', 0.05, 523); snd(120, 0.6, 'sawtooth', 0.04, 240);
+  q.st = 'done'; q.off = q.poff = q.a = q.pa = 0; L.liftRow = q.y + q.drop; L.bars = []; snd(392, 0.3, 'triangle', 0.05, 523); snd(120, 0.6, 'sawtooth', 0.04, 240);
 }
 
 /* ---------- drawing ---------- */
@@ -89,7 +89,8 @@ function drawShaft(c, cy, a) {                     // the back of the shaft, hal
   const s = getShaft(), k = px(), z = sliceK(), x = (lift.x0 - 1) * T; c.globalAlpha = f; for (let y = cy - Math.round((o * 0.55) % SHAFT_H * k) / k; y < cy + VIEW_H; y += SHAFT_H) if (y + SHAFT_H > cy) c.drawImage(s, x, y, s.width / z, s.height / z); c.globalAlpha = 1;
 }
 function tiltLift(c, a) {                          // everything on the platform leans with it
-  const t = lift ? mix(lift.pa, lift.a, a) : 0; if (!t) return; const x = liftMid(), y = L.liftRow * T; c.translate(x, y); c.rotate(t); c.translate(-x, -y);
+  const t = lifting() ? mix(lift.pa, lift.a, a) : 0;     // only on the way: far from the platform even a tiny angle would draw everybody inside the floor
+  if (!t) return; const x = liftMid(), y = L.liftRow * T; c.translate(x, y); c.rotate(t); c.translate(-x, -y);
 }
 function drawLift(c, seen, a) {
   if (!lift || !seen(liftMid(), 420)) return; const q = lift, x0 = q.x0 * T, x1 = (q.x1 + 1) * T, y = L.liftRow * T, torn = q.snap >= 0, k = q.k, z = sliceK();
