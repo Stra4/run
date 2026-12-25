@@ -24,11 +24,13 @@
  *   decor   [kind, x, row, size]      only to look at
  *   vigils  [x, row]             old candles that wake when Candle passes; only to look at
  *   jumps   [name, column of a torch]   shortcuts on the title of a test build
- * The great moments (js/moments.js, js/snuffer.js, js/boss.js):
+ * The great moments (js/moments.js, js/lift.js, js/snuffer.js, js/greatblob.js, js/boss.js):
  *   collapse { x0, x1, y, thick, at, low, land, torch }   the floor (columns x0-x1, rows y and below) gives way when Candle passes column `at`;
  *                                he lands on row `land`, beside the torch at column `torch`; from there the picture starts at row `low`
  *   chase    { x0, gate, y }     past column x0 the dark comes after him, until the gate at column `gate` shuts behind him
  *   snuffer  { x0, x1, y, lamps }   the hall of the Great Snuffer: bars at x0 and x1, four torches
+ *   lift     the platform that goes down the shaft with him: see js/lift.js
+ *   great    { x0, x1, y }       the hall of the Great Blob: bars at x0 and x1 (js/greatblob.js)
  *   boss     { x, gate, wake, y }   the Warden stands at column x; crossing `wake` drops the gate behind you
  *
  * What Candle can do (tests/run_all.js checks every level against it):
@@ -179,40 +181,49 @@ window.LEVELS = [
     ]
   },
   {
-    // the second world. First half: the first mushroom -> the first Blob -> the first Gloom -> the high road -> an ambush -> the black hollow -> the great climb -> all of them
-    id: 'caverns-a', name: 'The Rootway', world: 'The Caverns', w: 256, h: 22, start: [3, 11], exit: 250,
-    zones: [{ place: 'caverns' }],
-    mushrooms: [[19, 11], [56, 11], [99, 13], [124, 13], [178, 17], [184, 13], [190, 9], [228, 11]],
+    // the second world. First half: the first mushroom -> the first Blob -> the first Gloom -> the high road -> an ambush -> the black hollow -> the great climb -> all of them ->
+    // the shaft (rows 11 to 67) -> a short breath -> the Great Blob
+    id: 'caverns-a', name: 'The Rootway', world: 'The Caverns', w: 340, h: 78, start: [3, 11], exit: 333,
+    zones: [{ place: 'caverns', rows: 22 }, { place: 'caverns', y: 50, top: 56, rows: 22 }],
+    lift: { x0: 256, x1: 267, y: 11, drop: 56, at: 259, rows: 22, low: 56, waves: [
+      { t: 2, from: [['bat', 258, 7, 'left'], ['bat', 265, 7, 'right']] },
+      { t: 8.5, from: [['blob', 264, 11, 'up'], ['spider', 259, 4, 'up']] },
+      { t: 15.5, from: [['charger', 266, 11, 'right'], ['skull', 257, 11, 'up']] },
+      { t: 27, from: [['spider', 258, 4, 'up'], ['spider', 265, 4, 'up'], ['blob', 261, 11, 'up']] },
+      { t: 35, from: [['skull', 266, 11, 'up'], ['charger', 257, 11, 'left'], ['bat', 262, 6, 'right']] }] },
+    great: { x0: 299, x1: 326, y: 67 },
+    mushrooms: [[19, 11], [56, 11], [99, 13], [124, 13], [178, 17], [184, 13], [190, 9], [228, 11], [282, 67]],
     ambush: [{ x0: 135, x1: 151, y: 9, gift: 'wax', waves: [[['blob', 147, 9], ['skull', 141, 5], ['charger', 149, 9]], [['blob', 138, 9], ['charger', 148, 9], ['gloom', 143, 9]]] }],
-    jumps: [['Wax Blob', 26], ['Gloom', 75], ['The climb', 176]],
+    jumps: [['The climb', 176], ['The shaft', 250], ['The Great Blob', 296]],
     hints: [
       [11, 22, '{Space} Drop onto a great mushroom', '{Jump} Drop onto a great mushroom'],
       [77, 92, 'A flare dissolves a Gloom    {K}', 'A flare dissolves a Gloom    {Flare}']
     ],
     ground: [
       [0, 22, 11], [23, 44, 7], [45, 48, 9], [49, 70, 11], [73, 90, 11], [91, 94, 12], [95, 127, 13], [128, 153, 9], [154, 157, 11], [158, 180, 17],
-      [181, 186, 13], [187, 192, 9], [193, 208, 5], [212, 216, 7], [217, 220, 9], [221, 255, 11]
+      [181, 186, 13], [187, 192, 9], [193, 208, 5], [212, 216, 7], [217, 220, 9], [221, 255, 11], [256, 267, 68], [268, 339, 67]
     ],
     ceil: [
-      [0, 9, 4], [161, 173, 11]
+      [0, 9, 4], [161, 173, 11], [268, 339, 57]
     ],
     ledges: [
-      [59, 7, 5], [65, 9, 3], [101, 8, 5], [108, 7, 5], [115, 8, 4], [121, 8, 4], [139, 7, 4], [146, 7, 3], [140, 5, 3], [231, 6, 6], [239, 8, 3]
+      [59, 7, 5], [65, 9, 3], [101, 8, 5], [108, 7, 5], [115, 8, 4], [121, 8, 4], [139, 7, 4], [146, 7, 3], [140, 5, 3], [231, 6, 6], [239, 8, 3], [284, 62, 5]
     ],
     urns: [
       [14, 11], [32, 7], [33, 7], [42, 7, 'wax'], [53, 11], [79, 11], [94, 12, 'wax'], [109, 7, 'wax'], [118, 8], [131, 9], [156, 11], [161, 17, 'wax'],
-      [182, 13], [188, 9, 'wax'], [205, 5], [214, 7], [223, 11, 'wax'], [235, 6]
+      [182, 13], [188, 9, 'wax'], [205, 5], [214, 7], [223, 11, 'wax'], [235, 6], [247, 11], [248, 11, 'wax'], [270, 67], [279, 67], [295, 67, 'wax'], [330, 67]
     ],
     foes: [
       ['blob', 37, 7], ['skull', 64, 11], ['charger', 66, 11], ['blob', 68, 11], ['bat', 67, 6], ['gloom', 86, 11], ['snuffer', 104, 13], ['charger', 106, 13], ['skull', 111, 7], ['gloom', 114, 13], ['blob', 119, 13],
       ['bat', 121, 9], ['spider', 165, 12], ['shade', 168, 17], ['gloom', 172, 17], ['spider', 173, 12], ['skull', 185, 13], ['charger', 199, 5], ['bat', 201, 1], ['blob', 203, 5],
-      ['snuffer', 226, 11], ['bat', 232, 3], ['blob', 233, 11], ['blob', 236, 11], ['gloom', 238, 11], ['skull', 243, 11], ['charger', 246, 11]
+      ['snuffer', 226, 11], ['bat', 232, 3], ['blob', 233, 11], ['blob', 236, 11], ['gloom', 238, 11], ['skull', 243, 11], ['charger', 246, 11],
+      ['gloom', 288, 67], ['skull', 290, 67], ['charger', 292, 67]
     ],
     torches: [
-      [6, 11], [26, 7], [52, 11], [75, 11], [97, 13], [130, 9], [159, 17], [176, 17], [195, 5], [222, 11]
+      [6, 11], [26, 7], [52, 11], [75, 11], [97, 13], [130, 9], [159, 17], [176, 17], [195, 5], [222, 11], [250, 11], [271, 67], [296, 67]
     ],
     cages: [
-      [61, 7, 'friend'], [77, 11, 'flares'], [117, 8, 'bounce'], [207, 5, 'friend'], [233, 6, 'triple']
+      [61, 7, 'friend'], [77, 11, 'flares'], [117, 8, 'bounce'], [207, 5, 'friend'], [233, 6, 'triple'], [252, 11, 'flares'], [274, 67, 'pierce'], [287, 62, 'friend']
     ],
     relics: [
       ['pierce', 43, 7], ['blaze', 142, 7]
@@ -225,7 +236,9 @@ window.LEVELS = [
       ['spikes', 93, 12], ['giant', 104, 0, 6], ['amber', 103, 13, 1.3], ['spikes', 110, 13], ['amber', 116, 13, 1], ['giant', 120, 0, 6], ['spikes', 122, 13], ['amber', 133, 9, 1],
       ['giant', 137, 0, 5], ['giant', 150, 0, 6], ['amber', 153, 9, 1], ['spikes', 162, 17], ['amber', 170, 17, 0.8], ['spikes', 175, 17], ['giant', 179, 0, 9],
       ['amber', 181, 13, 1], ['spikes', 187, 9], ['giant', 197, 0, 3], ['amber', 201, 5, 1.2], ['spikes', 206, 5], ['amber', 213, 7, 1], ['giant', 219, 0, 6],
-      ['spikes', 224, 11], ['giant', 236, 0, 5], ['amber', 241, 11, 1.2], ['spikes', 244, 11], ['amber', 254, 11, 1.4], ['spikes', 253, 11]
+      ['spikes', 224, 11], ['giant', 236, 0, 5], ['amber', 241, 11, 1.2], ['spikes', 244, 11], ['amber', 254, 11, 1.4], ['spikes', 253, 11],
+      ['spikes', 269, 67], ['amber', 276, 67, 1.3], ['giant', 279, 58, 7], ['spikes', 285, 67], ['amber', 293, 67, 1], ['giant', 298, 58, 5], ['amber', 303, 67, 1.1], ['roots', 308, 58, 3],
+      ['giant', 313, 58, 4], ['amber', 322, 67, 1.3], ['spikes', 325, 67], ['giant', 329, 58, 6], ['amber', 336, 67, 1.4]
     ]
   }
 ];

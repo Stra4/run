@@ -47,6 +47,54 @@
   const spike = (c, x, y, w, h, f) => { c.fillStyle = f; c.beginPath(); c.moveTo(x - w, y); c.quadraticCurveTo(x - w * 0.25, y + h * 0.4, x, y + h); c.quadraticCurveTo(x + w * 0.25, y + h * 0.4, x + w, y); c.fill(); };      // h < 0: it stands on the floor
   const wrap = (W, f) => { for (const o of [-W, 0, W]) f(o); };      // what crosses the seam of a backdrop is there on both sides
 
+  /* the back of the shaft (js/lift.js): it passes by again and again, so the top fits the bottom */
+  Art.SHAFT_LIGHTS = [[-230, 170], [215, 470]];
+  Art.shaft = (c, W, H) => {
+    c.fillStyle = '#23150a'; c.fillRect(0, 0, W, H); const loop = (y, f) => { for (const o of [-H, 0, H]) f(y + o); };
+    for (let i = 0; i < 90; i++) { const h = hash(i, 51), x = hash(i, 52) * W, r = 26 + h * 40; loop(hash(i, 53) * H, y => { ell(c, x, y + 4, r * 1.2, r * 0.72, '#180e06', h - 0.5); ell(c, x, y, r * 1.1, r * 0.62, `hsl(28,38%,${9 + h * 5}%)`, h - 0.5); }); }
+    for (const [x, w, s] of [[120, 70, 1], [330, 46, -1], [540, 82, -1]]) giant(c, [[x, -H * 0.25, w * 0.9], [x + s * 34, 0, w], [x, H * 0.25, w * 0.8], [x - s * 34, H * 0.5, w], [x, H * 0.75, w * 0.8], [x + s * 34, H, w], [x, H * 1.25, w * 0.9]], '#2f1c0d', '#4d3118');
+    for (const [dx, y] of Art.SHAFT_LIGHTS) { const x = W / 2 + dx; halo(c, x, y - 10, 120, 'rgba(255,176,84,.5)'); ell(c, x, y + 8, 46, 13, '#2b1a0c'); amber(c, x, y, 1.5, x); }
+    const g = c.createLinearGradient(0, 0, W, 0); g.addColorStop(0, 'rgba(8,5,2,.75)'); g.addColorStop(0.25, 'rgba(8,5,2,.1)'); g.addColorStop(0.75, 'rgba(8,5,2,.1)'); g.addColorStop(1, 'rgba(8,5,2,.75)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  };
+  /* the platform: old planks on two beams, hung from four roots. k: 0..1 the thin roots that close both ends. snapped: one of the four is torn (tornRoot: what is left of it) */
+  Art.tornRoot = (c, x1, y, t, now) => { const s = Math.sin(now * 2.2) * 6, u = Math.min(160, t * 90); giant(c, [[x1 - 16, y + 8, 19], [x1 - 10, y - 26, 15], [x1 + 2 + s * 0.4, y - 54, 3]], '#4a301b', '#7a5430'); if (u < 160) giant(c, [[x1 - 18, y - 430 - u, 19], [x1 - 12 + s, y - 330 - u, 12], [x1 - 22 + s * 2, y - 270 - u, 2]], '#4a301b', '#7a5430'); };
+  Art.platform = (c, x0, x1, y, k, snapped) => {
+    const W = x1 - x0, rope = (x, s, w) => giant(c, [[x + s * 10, y + 8, w], [x - s * 6, y - 120, w * 0.8], [x + s * 8, y - 260, w * 0.9], [x - s * 4, y - 420, w]], '#4a301b', '#7a5430');
+    rope(x0 + 16, 1, 19); rope(x0 + 52, -1, 12); rope(x1 - 52, 1, 12);
+    if (!snapped) rope(x1 - 16, -1, 19);
+    if (k > 0) for (const [x, s] of [[x0 - 6, 1], [x1 + 6, -1]]) for (let i = 0; i < 4; i++) { c.strokeStyle = i % 2 ? '#5a3c22' : '#40291a'; c.lineWidth = 4 - i * 0.5; c.lineCap = 'round'; c.beginPath(); c.moveTo(x + s * i * 7, y); c.bezierCurveTo(x - s * 12, y - 90 * k, x + s * (26 - i * 9), y - 190 * k, x + s * (i * 5 - 6), y - 330 * k); c.stroke(); }
+    c.fillStyle = '#2a190d'; c.fillRect(x0 + 10, y + 12, W - 20, 13); for (const x of [x0 + 34, x0 + W / 2 - 9, x1 - 52]) { c.fillStyle = '#3a2414'; c.fillRect(x, y + 10, 18, 27); }
+    for (let i = 0; i < W / 32; i++) { const h = hash(i, 61); c.fillStyle = `hsl(28,42%,${24 + h * 8}%)`; rr(c, x0 + i * 32 + 0.8, y, 30.4, 13 + hash(i, 62) * 4, 2.5); c.fill(); c.fillStyle = `hsl(31,42%,${37 + h * 7}%)`; c.fillRect(x0 + i * 32 + 1.5, y, 29, 3); c.fillStyle = '#1c1008'; c.fillRect(x0 + i * 32 + 5, y + 6, 2.5, 2.5); }
+  };
+  /* The Great Blob (js/greatblob.js): the Wax Blob of Candle Crypt, grown. A dull crust; when it cracks, the light inside shows */
+  function greatBody(c, q, R, x, y, now, glow) {
+    const st = q.st, air = st === 'air' || st === 'born', low = st === 'crouch' ? Math.min(1, q.t / 0.4) * (0.26 + 0.02 * Math.sin(now * 44)) : 0, big = st === 'swell' ? Math.min(1, q.t / 0.7) * (0.24 + 0.02 * Math.sin(now * 50)) : 0, flat = st === 'open' ? 0.2 * Math.max(0, 1 - q.t * 2.5) : 0;
+    const s = air ? -0.13 : 0.05 * Math.sin(q.clock * 4) + low + flat - big, rx = R * (1.08 + s * 0.9), ry = R * 0.84 * (1 - s), cy = -ry, k = q.crack, f = q.face;
+    c.save(); c.translate(x, y); if (q.hot > 0) c.translate(Math.sin(now * 190) * 2, 0);
+    ell(c, 0, cy + R * 0.05, rx, ry, '#6a4c18'); ell(c, 0, cy, rx * 0.95, ry * 0.93, q.hot > 0 ? '#e0b85a' : k > 0.5 ? '#b98f34' : '#94762f'); ell(c, -rx * 0.08, cy - ry * 0.18, rx * 0.74, ry * 0.62, k > 0.5 ? '#cda243' : '#a5853a');
+    if (k > 0) { c.save(); c.globalAlpha *= k; const g = c.createRadialGradient(0, cy, 2, 0, cy, R * 0.95); g.addColorStop(0, 'rgba(255,224,130,.95)'); g.addColorStop(0.55, 'rgba(255,150,50,.55)'); g.addColorStop(1, 'rgba(255,110,30,0)'); c.fillStyle = g; c.beginPath(); c.ellipse(0, cy, rx * 0.93, ry * 0.9, 0, 0, 7); c.fill(); c.restore(); }
+    else for (const [a, b, w] of [[-0.55, 0.15, 0.17], [0.5, -0.32, 0.14], [0.2, 0.5, 0.15], [-0.25, -0.62, 0.11], [0.66, 0.24, 0.1]]) ell(c, a * rx, cy + b * ry, rx * w, ry * w * 0.75, 'rgba(60,40,10,.32)');
+    c.strokeStyle = k > 0 ? `rgba(70,34,8,${0.4 + 0.5 * k})` : 'rgba(60,40,10,.45)'; c.lineWidth = R * (0.02 + 0.03 * k); c.lineCap = c.lineJoin = 'round';
+    for (const p of [[[-0.8, -0.1], [-0.5, 0.08], [-0.42, 0.42], [-0.16, 0.62]], [[0.1, -0.92], [0.02, -0.62], [0.24, -0.46], [0.16, -0.3]], [[0.84, 0.06], [0.56, 0.2], [0.5, 0.5], [0.24, 0.74]]]) { c.beginPath(); p.forEach(([a, b], i) => c[i ? 'lineTo' : 'moveTo'](a * rx, cy + b * ry)); c.stroke(); }
+    for (let i = 0; i < 6; i++) { const d = -0.75 + i * 0.3, h = R * (0.16 + 0.13 * Math.abs(Math.sin(q.clock * 1.6 + i * 2))), w = R * 0.1, by = cy + ry * Math.sqrt(1 - d * d) * 0.72; c.fillStyle = k > 0.5 ? '#d8a844' : '#a07c2c'; rr(c, d * rx - w / 2, by, w, Math.min(h, -by), w / 2); c.fill(); }
+    ell(c, -rx * 0.36, cy - ry * 0.52, rx * 0.22, ry * 0.12, 'rgba(255,240,190,.3)', -0.45);
+    if (q.size === 3) for (const [a, h] of [[-0.3, 9], [0.05, 14], [0.34, 8]]) { c.strokeStyle = '#2a1a12'; c.lineWidth = 3.4; const wy = cy - ry * Math.sqrt(1 - a * a) * 0.95; c.beginPath(); c.moveTo(a * rx, wy + 4); c.quadraticCurveTo(a * rx + 1, wy - h * 0.5, a * rx + 5, wy - h); c.stroke(); }      // the wicks of the candles it has swallowed
+    greatEyes(c, f, R, cy - ry * 0.08); c.restore(); return cy - ry * 0.08;
+  }
+  function greatEyes(c, f, R, y) { const w = R * 0.25, h = R * 0.13; for (const s of [-1, 1]) { const x = s * R * 0.32 + f * R * 0.16; c.fillStyle = '#2a1406'; c.beginPath(); c.moveTo(x - w * 0.6, y - h * 1.6 * (s > 0 ? 0.4 : 1)); c.lineTo(x + w * 0.6, y - h * 1.6 * (s > 0 ? 1 : 0.4)); c.lineTo(x + w * 0.5, y + h); c.lineTo(x - w * 0.5, y + h); c.closePath(); c.fill(); circ(c, x, y + h * 0.1, Math.max(2, R * 0.075), '#ff3b3b'); } }
+  const between = (o, a) => [o.px + (o.x - o.px) * a, o.py === undefined ? 0 : o.py + (o.y - o.py) * a];
+  Art.great = (c, g, B, a, now) => { for (const q of g.parts) { const [x, y] = between(q, a); if (q.y < g.floor - 1) ell(c, x, g.floor + 2, B[q.size].r * 0.8, 6, 'rgba(0,0,0,.35)'); greatBody(c, q, B[q.size].r, x, y, now); } };
+  /* above the dark: eyes, where it will come down, the wax that runs along the floor */
+  Art.greatSigns = (c, g, B, a, now) => {
+    for (const q of g.parts) {
+      const [x, y] = between(q, a), F = B[q.size], R = F.r, warn = q.st === 'crouch' || q.st === 'swell'; for (const s of [-1, 1]) Art.glowDot(c, x + s * R * 0.32 + q.face * R * 0.16, y - R * (q.st === 'crouch' ? 0.62 : 0.88), Math.max(2.2, R * 0.06) * (warn ? 1.3 : 1), '#ff3b3b', 'rgba(255,60,40,.3)');
+      if (q.st === 'crouch' || q.st === 'air') Art.floorMark(c, q.tx, g.floor, F.reach, q.st === 'air' || q.t > F.crouch - B.lock, now);
+      if (q.st === 'swell') { const u = q.t / F.swell; for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const X = x + s * (R + 16 + i * 26); c.fillStyle = `rgba(255,120,60,${lim(u * 4 - i, 0, 1) * (0.55 + 0.35 * Math.sin(now * 16 - i))})`; c.beginPath(); c.moveTo(X + s * 12, g.floor - 10); c.lineTo(X, g.floor - 19); c.lineTo(X, g.floor - 1); c.fill(); } }
+      if (warn) { const z = 1 + q.size * 0.18, Y = y - R * 1.75 - 22; c.save(); c.translate(x, Y); c.scale(z, z); for (const [p, f] of [[2, '#2a0a10'], [0, '#ff6a4a']]) { c.fillStyle = f; rr(c, -2.5 - p, -10 - p, 5 + 2 * p, 12 + 2 * p, 2); c.fill(); rr(c, -2.5 - p, 5 - p, 5 + 2 * p, 5 + 2 * p, 2); c.fill(); } c.restore(); }
+    }
+    for (const v of g.waves) { const x = between(v, a)[0], y = g.floor, d = v.d, h = 25 + 3 * Math.sin(now * 20); for (const [k, f] of [[1, '#a8581a'], [0.78, '#ff9a34'], [0.46, '#ffe08a']]) { c.fillStyle = f; c.beginPath(); c.moveTo(x - d * 34 * k, y); c.quadraticCurveTo(x - d * 8 * k, y - h * 0.5 * k, x + d * 2, y - h * k); c.quadraticCurveTo(x + d * 20 * k, y - h * 0.8 * k, x + d * 13 * k, y); c.fill(); } }
+  };
+
   Object.assign(DECOR, {
     amber(c, x, y, n = 1) { halo(c, x + 24, y - 18, 50, 'rgba(255,170,80,.26)'); amber(c, x + 22, y, n, x); },
     giant(c, x, row, n) { const h = n * T, s = hash(x) < 0.5 ? -1 : 1; giant(c, [[x + 24, row, 46], [x + 24 + s * 20, row + h * 0.4, 36], [x + 24 - s * 8, row + h * 0.75, 28], [x + 24 + s * 14, row + h, 2]], '#3a2616', '#553a22'); },

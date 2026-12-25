@@ -177,7 +177,7 @@ function passThrough(e, b) {
 }
 
 function moveFoe(e, dt) {
-  e.hot -= dt; if (Math.abs(e.x - cam.x - VW / 2) > VW / 2 + 90) return;       // asleep until almost on screen
+  e.hot -= dt; if (Math.abs(e.x - cam.x - VW / 2) > VW / 2 + 90 || (lifting() && !e.trap)) return;       // asleep until almost on screen
   e.clock += dt; e.t += dt; if (e.st === 'idle') e.cool -= dt;
   const F = e.small ? FOE.mini : FOE[e.k], calm = P.warp > 0;                                          // nobody attacks a flame that is out
   if (calm && e.st === 'idle') e.cool = Math.max(e.cool, 0.8);

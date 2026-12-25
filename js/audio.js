@@ -70,6 +70,9 @@
     snuffer: { root: 48, scale: MINOR, bpm: 108, bar: 16, cut: 1250, prog: [0, 0, 3, V, 0, 5, V, 0], pad: 'tiptoe', tune: 'sneak', run: 'triangle', runs: [0, 2, 4, 2, 0, 2, 4, 6], quick: true, always: true,
       mel: ['0:4 2:4 4:4 2:4', '5:2 4:6 2:4 -:4', '3:4 5:4 7:4 5:4', '6.5:4 4:4 1:4 -0.5:4', '0:4 2:4 4:4 7:4', '9:2 7:6 5:4 -:4', '6.5:2 8:2 6.5:4 4:4 1:4', '0:4 -:4 0:2 -:6'],
       low: 'x.......o.......', k: 'x.......x.....x.', s: '............x...', h: '..x...x...x...x.', w: '....w..w....w.w.' },
+    // something heavy that hops: one, and one, and two
+    blob: { root: 43, scale: [0, 2, 3, 5, 7, 9, 10], bpm: 116, bar: 12, vol: 0.92, cut: 1000, prog: [0, 0, 3, 4, 0, 6, 3, 4], pad: 'waltz', tune: 'hollow', run: 'triangle', runs: [0, 2, 4, 7, 4, 2], quick: true, always: true,
+      mel: ['0:4 0:2 2:6', '4:4 2:2 0:6', '3:4 5:2 7:6', '4:6 1:6', '7:4 7:2 9:6', '6:4 8:2 6:6', '5:4 3:2 5:6', '4:4 1:2 -1:6'], low: 'x...x.o.....', k: 'x.....x.....', s: '......x...x.', h: 'x.x.x.x.x.x.', w: '..w.......w.' },
     // a march of stone
     warden: { root: 38, scale: MINOR, bpm: 84, bar: 16, vol: 0.88, cut: 1150, prog: [0, 0, 5, V, 0, 3, 5, V], pad: 'choir', tune: 'horn', run: 'square', runs: [0, 4, 7, 4, 2, 4, 7, 4], quick: true, always: true,
       mel: ['0:4 2:4 1:4 -0.5:4', '0:12 -:4', '2:4 5:4 4:4 2:4', '4:8 -0.5:8', '0:4 2:4 1:4 -0.5:4', '3:8 5:8', '7:4 5:4 2:8', '4:8 1:4 -0.5:4'], low: 'x..xx...x..xx...', k: 'x.......x.....x.', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.' }

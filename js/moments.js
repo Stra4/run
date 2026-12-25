@@ -14,7 +14,7 @@ const CHASE = {
 let cave = null, chase = null, coffins = [], debris = [];
 
 function setMoments() {                            // at the start of a stage
-  const q = L.collapse; cave = q ? { ...q, st: 'wait', t: 0 } : null; debris = [];
+  const q = L.collapse; cave = q ? { ...q, st: 'wait', t: 0 } : null; debris = []; setLift();
   if (cave && P.y > cave.low * T) { cave.st = 'done'; L.fell = true; }          // started below
   chase = L.chase ? { ...L.chase, st: 'wait', t: 0, x: 0, px: 0, y: 0, k: 0 } : null;
   if (chase) for (let c = chase.x0 - 1; c < L.chase.gate; c += 4) {             // the way ahead is lit from the start
@@ -24,7 +24,7 @@ function setMoments() {                            // at the start of a stage
 }
 function resetMoments(x0) {                        // from fill(): the start, or back at a torch
   coffins = coffins.filter(o => o.x <= x0).concat((L.coffins || []).map(([c, r]) => ({ x: (c + 0.5) * T, y: r * T, c, r, hp: 2, hot: 0 })).filter(o => o.x > x0));
-  solidCoffins(); G = makeSnuffer();
+  solidCoffins(); G = makeSnuffer(); GB = makeGreat(); resetLift();
   if (chase) { const past = P.check.x > chase.gate * T; chase.st = past ? 'done' : 'wait'; chase.k = 0; if (past) L.bars = [chase.gate]; for (const v of vigils) if (v.path) { v.dark = past; v.k = past ? 0 : 1; } }
 }
 function solidCoffins() { L.solid.clear(); for (const o of coffins) if (o.hp > 0) for (const d of [1, 2]) L.solid.add((o.r - d) * L.w + o.c); }
@@ -37,8 +37,8 @@ function hitCoffin(o, n, b) {
 const falling = () => !!cave && cave.st === 'fall' && !P.ground && P.y > cave.y * T + 4;
 const chasing = () => !!chase && (chase.st === 'wake' || chase.st === 'run');
 /* which rows of the map the picture may show */
-const camTop = () => cave && cave.st === 'done' ? cave.low : 0;
-const camBottom = () => cave && (!L.fell || (cave.st === 'fall' && P.x < cave.x0 * T)) ? L.zones[0].rows : L.h;
+const camTop = () => cave && cave.st === 'done' ? cave.low : lift && lift.st === 'done' ? lift.low : 0;
+const camBottom = () => cave && (!L.fell || (cave.st === 'fall' && P.x < cave.x0 * T)) ? L.zones[0].rows : lift && lift.st !== 'done' ? lift.rows : L.h;
 
 function moveMoments(dt) {
   for (const o of coffins) o.hot -= dt;
@@ -117,6 +117,7 @@ function drawMoments(c, seen, a) {                 // under the darkness
     if (o.k === 'slab') { const s = getSlab(), k = sliceK(), w = 2 * T, h = cave.thick * T / 2; c.drawImage(s, o.i * w * k, o.r * h * k, w * k, h * k, -w / 2, -h / 2, w, h); } else Art.debris(c, o.k, o.s);
     c.restore();
   }
+  if (GB && GB.k > 0) for (const x of [L.great.x0, L.great.x1]) if (seen(x * T)) Art.bars(c, x * T, L.great.y * T, GB.k, 420);
   for (const o of coffins) if (o.hp > 0 && seen(o.x)) Art.coffin(c, o.x, o.y, o.hot > 0);
   if (chase && chase.k > 0 && seen(chase.gate * T)) Art.bars(c, chase.gate * T, chase.y * T, chase.k, 420);
   if (G && G.k > 0) for (const x of [L.snuffer.x0, L.snuffer.x1]) if (seen(x * T)) Art.bars(c, x * T, L.snuffer.y * T, G.k, 420);

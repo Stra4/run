@@ -37,15 +37,29 @@ function snufferMove(react) {
   let dir = Math.abs(to - P.x) < 9 ? 0 : Math.sign(to - P.x); if (!dir && !up && Math.sign(dx) !== P.face) dir = Math.sign(dx);
   return { dir, up, jump };
 }
+// Against the Great Blob: out of the mark, over the wax, away from its body; strikes whatever has cracked open
+function greatMove(react) {
+  const act = GB.parts.find(greatBusy), key_ = act ? act.st + GB.n : 'none'; if (key_ !== seen) { seen = key_; since = 0; } since += 1 / 60;
+  let to = P.x, jump = false, up = false; const R = q => GREAT[q.size].r, mid = (GB.lo + GB.hi) / 2;
+  if (GB.st !== 'fight') return { dir: Math.abs(mid - 200 - P.x) < 12 ? 0 : Math.sign(mid - 200 - P.x) };
+  const clear = x => x > GB.lo + 14 && x < GB.hi - 14 && GB.parts.every(q => q.st === 'air' || Math.abs(x - q.x) > R(q) + 34) && !(act && act.st !== 'swell' && since > react && Math.abs(x - act.tx) < GREAT[act.size].reach + 26);
+  const goal = GB.parts.filter(q => q.st === 'open').sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x))[0] || GB.parts.slice().sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x))[0], far = P.weapon === 'blaze' ? 95 : 190;
+  if (!clear(P.x)) { let bd = 1e9; for (let x = GB.lo + 15; x < GB.hi - 15; x += 8) if (clear(x) && Math.abs(x - P.x) < bd) { bd = Math.abs(x - P.x); to = x; } }
+  else if (goal && goal.st === 'open' && Math.abs(goal.x - P.x) > R(goal) + far) { const x = P.x + Math.sign(goal.x - P.x) * 30; if (clear(x)) to = x; }
+  const v = GB.waves.find(v => (P.x - v.x) * v.d > 0 && Math.abs(P.x - v.x) < 62); if (v && P.ground) jump = true;
+  let dir = Math.abs(to - P.x) < 6 ? 0 : Math.sign(to - P.x); const body = dir && GB.parts.find(q => q.st !== 'air' && (q.x - P.x) * dir > 0 && Math.abs(q.x - P.x) < R(q) + 46 && Math.abs(to - P.x) > 40); if (body && body.size === 1 && P.ground) { if (body.st === 'crouch') to = P.x, dir = 0; else jump = true; }      // never over one that is about to leap
+  if (!dir && goal && Math.sign(goal.x - P.x) !== P.face) dir = Math.sign(goal.x - P.x);
+  return { dir, up, jump };
+}
 const before = (s, c) => LEVELS[s].torches.filter(q => q[0] < c).at(-1)[0];
-window.AT = { warden: before(1, LEVELS[1].boss.gate), chase: before(1, LEVELS[1].chase.x0), x0: LEVELS[1].chase.x0, gate: LEVELS[1].chase.gate, snuffer: before(0, LEVELS[0].snuffer.x0) };     // where the great moments are
-const BOSS = { warden: { i: 1, from: AT.warden, up: () => W.st !== 'die', left: () => W.hp, enter: () => (L.boss.x - 14) * T, two: () => W.phase === 2 }, snuffer: { i: 0, from: 339, up: () => G.st !== 'die' && G.st !== 'gone', left: () => G.hp, enter: () => (L.snuffer.x0 + 3.7) * T, two: () => G.phase === 2 } };
+window.AT = { warden: before(1, LEVELS[1].boss.gate), chase: before(1, LEVELS[1].chase.x0), x0: LEVELS[1].chase.x0, gate: LEVELS[1].chase.gate, snuffer: before(0, LEVELS[0].snuffer.x0), lift: before(2, LEVELS[2].lift.x0), blob: before(2, LEVELS[2].great.x0) };     // where the great moments are
+const BOSS = { warden: { i: 1, from: AT.warden, up: () => W.st !== 'die', left: () => W.hp, enter: () => (L.boss.x - 14) * T, two: () => W.phase === 2 }, snuffer: { i: 0, from: 339, up: () => G.st !== 'die' && G.st !== 'gone', left: () => G.hp, enter: () => (L.snuffer.x0 + 3.7) * T, two: () => G.phase === 2 }, blob: { i: 2, from: AT.blob, up: () => GB.st !== 'die' && GB.st !== 'gone', left: () => GB.hp, enter: () => (L.great.x0 + 3.7) * T, two: () => GB.phase === 2 } };
 const enter = (who, wp, n = 0) => { const B = BOSS[who]; newGame(B.i, null, B.from); show('play'); if (wp) { P.weapon = wp; P.ammo = FEEL[wp]; } P.x = B.enter(); setPals(n); return B; };
 window.fight = (who, style, wp, react = 0.2, n = 0) => {     // n: friends beside him
   const B = enter(who, wp, n), o = { hits: [], two: false }; let hp = P.hp, t = 0; seen = '';
   while (state === 'play' && t < 200 && B.up()) {
-    t += 1 / 60; steer(who === 'warden' ? wardenMove(style, react) : snufferMove(react)); advance(1 / 60);
-    if (P.hp < hp) o.hits.push(who === 'warden' ? W.phase + W.st : G.phase + G.st); hp = P.hp; o.two = o.two || B.two(); if (score.deaths) break;
+    t += 1 / 60; steer(who === 'warden' ? wardenMove(style, react) : who === 'blob' ? greatMove(react) : snufferMove(react)); advance(1 / 60);
+    if (P.hp < hp) o.hits.push(who === 'warden' ? W.phase + W.st : who === 'blob' ? GB.parts.length + (GB.parts.find(greatBusy) || { st: '-' }).st : G.phase + G.st); hp = P.hp; o.two = o.two || B.two(); if (score.deaths) break;
   }
   release(); o.won = !B.up(); o.sec = +t.toFixed(0); o.deaths = score.deaths; o.left = +B.left().toFixed(0); return o;
 };
@@ -66,7 +80,7 @@ window.playStage = (climbs, o = {}) => {
   const falls = [], hits = [], when = {}, stop = (o.stop || []).map(q => [...q]); let ci = 0, hp = P.hp, t = 0; seen = '';
   while (state === 'play' && t < (o.max || 420) && !(o.until && o.until())) {
     t += 1 / 60; const c = P.x / T, run = chasing(); let dir = 1, jump = false, up = false, move = null;
-    if (bossUp()) move = W.st === 'die' ? {} : wardenMove('plank', 0.25); else if (snufferUp()) move = G.st === 'die' ? {} : snufferMove(0.25);
+    if (bossUp()) move = W.st === 'die' ? {} : wardenMove('plank', 0.25); else if (snufferUp()) move = G.st === 'die' ? {} : snufferMove(0.25); else if (greatUp()) move = GB.st === 'die' ? {} : greatMove(0.25);
     if (!move) {
       const z = climbs.findIndex(q => c > q[0] - 3 && c < q[1]); if (z >= 0 && z !== zi) { zi = z; zone = climbs[z]; climb = zone[2]; ci = 0; }
       if (c < zone[0] - 3) ci = 0;
@@ -80,7 +94,7 @@ window.playStage = (climbs, o = {}) => {
       // like a careful beginner: stop and shoot what is ahead, aim up at what flies, jump over a running beetle
       const ahead = foes.filter(e => near(e, 0, 230)), high = foes.some(e => e.y < P.y - 70 && Math.abs(Math.abs(e.x - P.x) - (P.y - 20 - e.y)) < 40 && e.x > P.x);
       if (ahead.length && P.ground && !climbing() && !run && !P.raft) { dir = 0; jump = ahead.some(e => e.st === 'charge' && e.x - P.x < 95) || (L.at(Math.floor(c + 0.75), Math.round(P.y / T) - 1) === 1); if (P.face < 0) dir = 1; }
-      up = high && !ahead.length && !run; const amb = ambushes.find(a => a.st === 'on');
+      up = high && !ahead.length && !run; const amb = lifting() ? lift.trap : ambushes.find(a => a.st === 'on');
       if (amb) {                                   // locked in: go for the nearest one, from below if it is high up
         const e = foes.filter(e => e.trap === amb).sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x))[0]; dir = 0; up = false;
         if (e) { const dx = e.x - P.x, dy = P.y - 20 - e.y; if (dy < 42) dir = Math.abs(dx) > 230 || Math.sign(dx) !== P.face ? Math.sign(dx) : 0; else { up = Math.abs(dx) < 26; dir = Math.abs(dx) < 14 ? 0 : Math.sign(dx); } }
@@ -99,8 +113,8 @@ window.playStage = (climbs, o = {}) => {
     }
     if (o.still) move = {};
     steer(move); const st = [cave && cave.st, chase && chase.st, G && G.st, W && W.st].join(); advance(1 / 60);
-    if (cave && !when.fall && L.fell) when.fall = t; if (chase && !when.chase && chasing()) when.chase = t; if (chase && !when.gate && chase.st === 'shut') when.gate = t; if (G && !when.boss && snufferUp() || W && !when.boss && bossUp()) when.boss = t;
-    if (P.hp < hp) (P.y > camBottom() * T ? falls : hits).push(c.toFixed(0) + (G && snufferUp() ? 'S' : W && bossUp() ? 'W' : '')); hp = P.hp;
+    if (cave && !when.fall && L.fell) when.fall = t; if (chase && !when.chase && chasing()) when.chase = t; if (chase && !when.gate && chase.st === 'shut') when.gate = t; if (lift && !when.lift && lifting()) when.lift = t; if (lift && !when.down && lift.st === 'done') when.down = t; if (GB && !when.boss && greatUp() || G && !when.boss && snufferUp() || W && !when.boss && bossUp()) when.boss = t;
+    if (P.hp < hp) (P.y > camBottom() * T ? falls : hits).push(c.toFixed(0) + (lifting() ? 'L' : greatUp() ? 'B' : G && snufferUp() ? 'S' : W && bossUp() ? 'W' : '')); hp = P.hp;
   }
   release(); for (const k in when) when[k] = +when[k].toFixed(0);
   return { state, t, runT, falls, hits, when, deaths: score.deaths, foes: foes.length, lit: torches.filter(q => q.lit).length, traps: ambushes.filter(a => a.st === 'done').length + '/' + ambushes.length, at: P.x / T, chase: chase && chase.st, back: P.back };

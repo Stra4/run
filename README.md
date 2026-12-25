@@ -12,7 +12,7 @@ index.html          page markup, loads the files below in order
 css/style.css       menus and touch controls
 fonts/              Alegreya SC 700 (SIL Open Font License, see OFL-Alegreya-SC.txt)
 js/storage.js Save  progress and settings, one localStorage record: "candlecryptrun.save.v1"
-js/audio.js   Sound synthesized effects, and a tune for every place, the chase and both bosses
+js/audio.js   Sound synthesized effects, and a tune for every place, the chase and the three bosses
 js/input.js   Input keyboard and touch
 js/levels.js        the stages, designed by hand
 js/art.js     Art   characters, props, the Warden, the HUD
@@ -24,18 +24,20 @@ js/allies.js        freed candles that fight beside him (PAL), chandeliers (FALL
 js/moments.js       the floor that gives way (CAVE), the chase (CHASE), coffins in the way
 js/water.js         black water and the coffins that sink in it (RAFT)
 js/shrooms.js       the great mushrooms that throw him up (SHROOM)
+js/lift.js          the platform that goes down the shaft with him, and the foes that come on the way (LIFT)
+js/greatblob.js     The Great Blob: attacks and numbers (GREAT)
 js/progress.js      the bookmark (go on from the last torch) and the one to three flames of each stage
 js/title.js         the picture behind the title, and the candle of the result
 js/game.js          physics, weapons, torches, sparks, camera, screens; all feel numbers are in FEEL at the top
 tests/run_all.js    automated tests (not part of the game)
-tests/bots.js       the players: whole stages, careful and blind for the two bosses, the chase
+tests/bots.js       the players: whole stages, careful and blind for the three bosses, the chase
 ```
 
 ## Stages
 
 1. The Broken Stairs: chapel, the floor gives way, hanging galleries, The Great Snuffer
 2. The Warden's Stair: catacomb, the flooded part of it, the chase, The Warden
-3. The Rootway (The Caverns, first half): mushrooms, the first Wax Blob, the first Gloom, an ambush, the great climb
+3. The Rootway (The Caverns): mushrooms, the first Wax Blob, the first Gloom, an ambush, the great climb, the shaft, The Great Blob
 
 Enemies: Bat, Skull, Spider, Charger, Snuffer (a cap in front of him) Shade (only hurt in the light),
 Wax Blob (hops, and falls apart into two) and Gloom (swallows the light, a flare dissolves it).

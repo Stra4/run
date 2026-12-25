@@ -41,7 +41,7 @@ function fit() {
   cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
   VW = VIEW_H * lim(w / h, 4 / 3, 20 / 9); S = Math.min(w / VW, h / VIEW_H);
   OX = (w - VW * S) / 2; OY = (h - VIEW_H * S) * (h > w ? 0.2 : 0.5);   // portrait: picture up, thumbs below
-  slices.clear(); layers.clear(); slabPic = null; thumbsKey = '';
+  slices.clear(); layers.clear(); slabPic = null; shaftPic = null; rig = {}; thumbsKey = '';
 }
 
 /* the part of the picture that the thumbs leave free: { l, r } in game pixels (all of it with a keyboard, or on an upright phone) */
@@ -64,7 +64,7 @@ function loadLevel(def) {
   const lv = { ...def, shut: false, bars: [], fell: false, solid: new Set() }, q = def.collapse;   // bars: closed columns · solid: tiles of whole coffins · fell: the floor has given way
   lv.slab = (x, y) => !!q && x >= q.x0 && x <= q.x1 && y >= q.y && y < q.y + q.thick;                // the floor that will give way
   lv.tile = (x, y) => lv.slab(x, y) ? (lv.fell ? 0 : 1) : x < 0 || x >= def.w ? 1 : y < 0 || y >= def.h ? 0 : g[y * def.w + x];   // the stone alone, for painting
-  lv.at = (x, y) => x < 0 || x >= def.w || (lv.shut && x === def.boss.gate) || lv.bars.includes(x) || lv.solid.has(y * def.w + x) || (!lv.fell && lv.slab(x, y)) ? 1 : y < 0 || y >= def.h ? 0 : g[y * def.w + x];
+  lv.at = (x, y) => x < 0 || x >= def.w || (lv.shut && x === def.boss.gate) || lv.bars.includes(x) || lv.solid.has(y * def.w + x) || (def.lift && y === lv.liftRow && x >= def.lift.x0 && x <= def.lift.x1) || (!lv.fell && lv.slab(x, y)) ? 1 : y < 0 || y >= def.h ? 0 : g[y * def.w + x];
   return lv;
 }
 let stage = 0;                                     // index in LEVELS
@@ -141,7 +141,7 @@ function jumpNow() {
 }
 function say(x, y, t, c) { texts.push({ x, y, px: x, py: y, t, c, l: 1.3 }); }
 function hurt(n, fromX) {                          // fromX: who did it (undefined: a fall, which always counts)
-  if ((W && (W.st === 'die' || W.st === 'gone')) || (G && (G.st === 'die' || G.st === 'gone')) || P.warp > 0 || (P.inv > 0 && fromX !== undefined)) return;
+  if ((W && (W.st === 'die' || W.st === 'gone')) || (G && (G.st === 'die' || G.st === 'gone')) || (GB && GB.st === 'die') || P.warp > 0 || (P.inv > 0 && fromX !== undefined)) return;
   if (fromX !== undefined && pals.length) { losePal(fromX); return; }
   if (fromX !== undefined) P.vx = (P.x < fromX ? -1 : 1) * 190;   // a nudge along the floor, never a hop: he blinks at once and stays in your hands
   P.hp = Math.max(0, P.hp - n); P.inv = FEEL.inv; P.ouch = 0.42; kick(0.5); hitStop = Math.max(hitStop, 0.07);
@@ -261,6 +261,7 @@ function moveShots(dt) {
     for (const o of eb) if (b.l > 0 && o.l > 0 && Math.hypot(b.x - o.x, b.y - o.y) < o.r + b.r + 4) { took(o); o.l = 0; puff(o.x, o.y, '#c47dff', 8); snd(620, 0.08, 'square', 0.02); }
     if (b.l > 0 && bossUp() && !b.hit.has(W) && shotAtBoss(b)) took(W);
     if (b.l > 0 && G && !b.hit.has(G) && shotAtSnuffer(b)) took(G);
+    if (b.l > 0 && GB && shotAtGreat(b)) b.l = 0;
     for (const o of coffins) if (o.hp > 0 && b.l > 0 && !b.hit.has(o) && Math.abs(b.x - o.x) < 24 + b.r && b.y > o.y - 96 && b.y < o.y) { took(o); hitCoffin(o, b.dmg, b); }
     for (const o of debris) if (o.k === 'stone' && b.l > 0 && Math.hypot(b.x - o.x, b.y - o.y) < o.s + b.r) { b.l = 0; breakDebris(o); }
     for (const o of chands) if (b.l > 0 && shotAtChand(o, b)) { cutChand(o); took(o); }
@@ -309,7 +310,7 @@ function moveFlares(dt) {
     if (Math.random() < dt * 50) part(f.x, f.y, rnd(-20, 20), rnd(-40, 0), 0.3, '#ffb12e', 2.4);
     const c = Math.floor(f.x / T), r = Math.floor(f.y / T), v = L.at(c, r);
     const wet = waterAt(f.x); if (wet && f.y > surface(wet)) { f.gone = true; splash(f.x, wet, false); snd(900, 0.3, 'triangle', 0.03, 200); Sound.hiss(0.3, 0.07, 3000); continue; }
-    if (v === 1 || (wet && raftUnder(f.x, y0, f.y)) || (bossUp() && bossPart(f.x, f.y, 4)) || (G && snufferPart(f.x, f.y, 4)) || (v === 2 && f.vy > 0 && y0 <= r * T) || foes.some(e => e.hp > 0 && Math.hypot(e.x - f.x, e.y - f.y) < e.r + 8) || cages.some(q => q.hp > 0 && Math.abs(q.x - f.x) < 20 && f.y > q.y - 50 && f.y < q.y)) blast(f, v ? y0 : f.y);
+    if (v === 1 || (wet && raftUnder(f.x, y0, f.y)) || (bossUp() && bossPart(f.x, f.y, 4)) || (G && snufferPart(f.x, f.y, 4)) || (GB && greatAt(f.x, f.y, 4)) || (v === 2 && f.vy > 0 && y0 <= r * T) || foes.some(e => e.hp > 0 && Math.hypot(e.x - f.x, e.y - f.y) < e.r + 8) || cages.some(q => q.hp > 0 && Math.abs(q.x - f.x) < 20 && f.y > q.y - 50 && f.y < q.y)) blast(f, v ? y0 : f.y);
     else if (f.y > L.h * T + 80) f.gone = true;
   }
   flares = flares.filter(f => !f.gone);
@@ -325,7 +326,7 @@ function blast(f, y) {
     const p = bossPart(f.x, y, 46); if (p) { const full = p === 'soft' && W.scorch <= 0; if (full) W.scorch = WARDEN.scorch; hitBoss(full ? WARDEN.flare : WARDEN.flareSkin, full ? 'soft' : 'skin', { x: f.x, y }); }
     for (const q of W.stones) if (q.t >= WARDEN.stoneWarn && near(q)) q.hp = 0;
   }
-  for (const o of coffins) if (o.hp > 0 && near(o, 48)) hitCoffin(o, 9, o); if (G) blastSnuffer(f.x, y);
+  for (const o of coffins) if (o.hp > 0 && near(o, 48)) hitCoffin(o, 9, o); if (G) blastSnuffer(f.x, y); if (GB) blastGreat(f.x, y);
   for (let i = 0; i < 26; i++) { const a = rnd(0, 6.28), s = rnd(120, 420); part(f.x, y, Math.cos(a) * s, Math.sin(a) * s, rnd(0.3, 0.65), ['#fff2c0', '#ffcf5a', '#ff8a3e'][i % 3], rnd(2, 4)); }
   snd(110, 0.5, 'sawtooth', 0.1, 34); Sound.hiss(0.45, 0.18, 500);
 }
@@ -373,7 +374,7 @@ function hitUrn(u, b) {
 function moveCam(k) {
   // in the boss hall the picture leans towards him, but never leaves you behind
   const edge = freeSpace().l && thumbs.l + 34;     // on a phone he is never behind the direction pad
-  const both = bossUp() ? W.x - 60 : snufferUp() ? G.x : null, fall = falling();
+  const both = bossUp() ? W.x - 60 : snufferUp() ? G.x : lifting() ? liftMid() : null, fall = falling();
   const tx = both !== null ? lim((P.x + both) / 2, P.x - VW / 2 + 110, P.x + VW / 2 - Math.max(110, edge)) - VW / 2 : P.x + (chasing() ? 20 : P.face * 60 + P.vx * 0.18) - VW / 2, ty = P.y - VIEW_H * (fall ? 0.36 : 0.64) + (P.ay && P.ground ? P.ay * 26 : 0);
   cam.x += (tx - cam.x) * Math.min(1, k * (k === 1 ? 1 : 4.2));
   // up and down it waits for you to land, unless you are about to leave the picture
@@ -386,11 +387,11 @@ function moveCam(k) {
 const stay = o => { o.px = o.x; o.py = o.y; };     // where it was, for the smooth picture between two steps
 function update(dt) {
   stay(P); stay(cam); for (const all of [shots, parts, foes, eb, flares, picks, friends, pals, chands, texts, debris, rafts]) for (const o of all) stay(o);
-  if (chase) stay(chase); if (G) { stay(G); stay(G.cap); } if (W) { stay(W.fist); for (const o of W.waves) stay(o); for (const o of W.stones) stay(o); }
+  if (chase) stay(chase); if (G) { stay(G); stay(G.cap); } if (GB) { for (const o of GB.parts) stay(o); for (const o of GB.waves) stay(o); } if (lift) { lift.poff = lift.off; lift.pa = lift.a; } if (W) { stay(W.fist); for (const o of W.waves) stay(o); for (const o of W.stones) stay(o); }
   now += dt; shake = Math.max(0, shake - dt * 1.7);
   if (hitStop > 0) { hitStop -= dt; return; }
   runT += dt;
-  moveWater(dt); moveShrooms(dt); movePlayer(dt); movePals(dt); shootSparks(dt); moveShots(dt); moveFlares(dt); moveWorld(dt); moveChands(dt); moveAmbush(dt); moveBoss(dt); moveSnuffer(dt); moveMoments(dt); if (P.warp <= 0) moveCam(dt);
+  moveWater(dt); moveShrooms(dt); movePlayer(dt); movePals(dt); shootSparks(dt); moveShots(dt); moveFlares(dt); moveWorld(dt); moveChands(dt); moveAmbush(dt); moveBoss(dt); moveSnuffer(dt); moveGreat(dt); moveMoments(dt); moveLift(dt); if (P.warp <= 0) moveCam(dt);
   for (const u of urns) u.hot -= dt;
   for (const v of vigils) if (v.dark) v.k = Math.max(0, v.k - dt * 5); else if (v.k || Math.abs(P.x - v.x) < 100) v.k = Math.min(1, v.k + dt * 1.4);     // old candles wake as he passes
   for (const p of parts) { p.l -= dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (!p.g) { p.vx *= 1 - 2.2 * dt; p.vy *= 1 - 2.2 * dt; } }
@@ -400,7 +401,7 @@ function update(dt) {
   // advice: fades in where it is useful, and out of the way of the hero, the boss bar and a defeat
   const h = L.hints.find(q => P.x >= q[0] * T && P.x < (q[1] + 1) * T), low = P.y - cam.y > VIEW_H - 74;
   if (h && !hint) hint = { h, a: 0 };
-  if (hint) { hint.a = lim(hint.a + (h === hint.h && !low && !bossUp() && !snufferUp() && P.warp <= 0 ? dt : -dt) * 4, 0, 1); if (!hint.a && h !== hint.h) hint = null; }
+  if (hint) { hint.a = lim(hint.a + (h === hint.h && !low && !bossUp() && !snufferUp() && !greatUp() && P.warp <= 0 ? dt : -dt) * 4, 0, 1); if (!hint.a && h !== hint.h) hint = null; }
   if (L.exit !== null && P.x > L.exit * T + 24 && P.ground) clearStage();
   if (W && W.st === 'gone' && (W.end -= dt) <= 0) clearStage();
 }
@@ -424,9 +425,10 @@ function getSlice(i, j) {
 }
 // paint the piece he is running towards before it is needed, one at a time, so that nothing stutters when it comes into view
 function paintAhead() {
-  const n = Math.ceil(L.w / SL), a = Math.floor(cam.x / (SL * T)), b = Math.floor((cam.x + VW) / (SL * T)), j0 = Math.floor(cam.y / (SR * T)), j1 = Math.floor((cam.y + VIEW_H) / (SR * T));
+  const n = Math.ceil(L.w / SL), a = Math.floor(cam.x / (SL * T)), b = Math.floor((cam.x + VW) / (SL * T)), up = lift ? lift.off : 0, j0 = Math.floor((cam.y + up) / (SR * T)), j1 = Math.floor((cam.y + up + VIEW_H) / (SR * T));
   const want = (i, j) => { if (i < 0 || i >= n || j * SR >= L.h || slices.has(i * 8 + j)) return false; getSlice(i, j); return true; };
   for (const i of P.face > 0 ? [b + 1, b + 2, a - 1] : [a - 1, a - 2, b + 1]) for (let j = j0; j <= j1; j++) if (want(i, j)) return;
+  if (lift && lift.st !== 'done' && P.x > (lift.x0 - 14) * T) { if (!shaftPic) { getShaft(); return; } if (lifting()) for (let i = a; i <= b; i++) if (want(i, j1 + 1)) return; }
   const q = L.collapse; if (!q || L.fell || P.x < (q.x0 - 26) * T) return;       // the shaft under the floor, long before it opens
   if (!slabPic) { getSlab(); return; }
   for (let j = 1; j * SR < L.h; j++) for (let i = Math.floor(q.x0 / SL); i <= Math.floor(q.x1 / SL); i++) if (want(i, j)) return;
@@ -440,7 +442,7 @@ const lightR = () => lightBase() * (1 + 0.03 * Math.sin(now * 9) + 0.012 * Math.
 const LAYH = 560; let vigils = [], mixed = null;
 const placeAt = (x, y) => { let z = L.zones[0]; for (const q of L.zones) if (q.x <= x || q.y <= y) z = q; return z; };
 function withPal(z, f) { const was = { ...Art.pal }; Object.assign(Art.pal, Places[z.place].pal); const r = f(); Object.assign(Art.pal, was); return r; }
-function setPlaces() { slices.clear(); slabPic = null; mixed = null; for (const k of layers.keys()) if (!L.zones.some(z => z.place === k)) layers.delete(k); Object.assign(Art.pal, Places[L.zones[0].place].pal); }
+function setPlaces() { slices.clear(); slabPic = null; shaftPic = null; rig = {}; mixed = null; for (const k of layers.keys()) if (!L.zones.some(z => z.place === k)) layers.delete(k); Object.assign(Art.pal, Places[L.zones[0].place].pal); }
 function mixPlaces(cx, cy) {
   let k = 0, f = 1; L.zones.forEach((z, i) => { if (!i) return; const u = z.x !== undefined ? (cx + VW / 2) / T - z.x : (cy + VIEW_H / 2) / T - z.y - 3, w = lim(u / (z.fade || 6) + 0.5, 0, 1); if (w > 0) { k = i; f = w; } });
   mixed = { a: L.zones[Math.max(0, k - 1)], b: L.zones[k], f }; Object.assign(Art.pal, Places[(f > 0.5 ? mixed.b : mixed.a).place].pal);
@@ -463,7 +465,7 @@ function backdrop(cx, cy) {
 const HOLE = piece(256, 256, c => {                // one soft light, painted once and stretched to every size
   const g = c.createRadialGradient(128, 128, 128 * 0.15, 128, 128, 128); g.addColorStop(0, '#000'); g.addColorStop(0.6, 'rgba(0,0,0,.6)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, 256, 256);
 }, 1);
-function darkness(cx, cy, hx, hy, a) {
+function darkness(cx, cy, hx, hy, a, my) {
   const w = Math.ceil(VW / 2), h = VIEW_H / 2; if (lc.width !== w || lc.height !== h) { lc.width = w; lc.height = h; }
   lx.setTransform(1, 0, 0, 1, 0, 0); lx.globalCompositeOperation = 'source-over'; lx.globalAlpha = 1; lx.clearRect(0, 0, w, h);
   lx.setTransform(0.5, 0, 0, 0.5, 0, 0); lx.fillStyle = `rgba(${Art.pal.dark},${Art.pal.night})`; lx.fillRect(0, 0, VW + 2, VIEW_H);
@@ -473,26 +475,26 @@ function darkness(cx, cy, hx, hy, a) {
     lx.globalAlpha = Math.max(0, Math.min(1, k)); lx.drawImage(HOLE, x - r, y - r, 2 * r, 2 * r);
   };
   // where the far wall lets some light in
-  for (const [z, f] of [[mixed.a, 1 - mixed.f], [mixed.b, mixed.f]]) if (f > 0) { const p = Places[z.place]; for (const [x, y, r, q] of p.lights) for (let i = Math.floor(cx * 0.3 / p.farW) - 1; i * p.farW < cx * 0.3 + VW + r; i++) hole(i * p.farW + x - cx * 0.3, y - sink(z, cy), r, q * f); }
-  momentHoles(hole, cx, cy); if (G) snufferHoles(hole, cx, cy, a);
+  for (const [z, f] of [[mixed.a, 1 - mixed.f], [mixed.b, mixed.f]]) if (f > 0) { const p = Places[z.place]; for (const [x, y, r, q] of p.lights) for (let i = Math.floor(cx * 0.3 / p.farW) - 1; i * p.farW < cx * 0.3 + VW + r; i++) hole(i * p.farW + x - cx * 0.3, y - sink(z, my), r, q * f); }
+  momentHoles(hole, cx, cy); if (G) snufferHoles(hole, cx, cy, a); if (GB) greatHoles(hole, cx, my, a); liftHoles(hole, cx, cy, my, a);
   for (const a of ambushes) if (a.k > 0) for (const x of [a.x0, a.x1]) hole((x + 0.5) * T - cx, a.y * T - 110 - cy, 170, 0.6 * a.k);
   for (const v of vigils) if (v.k) hole(v.x - cx, v.y - (v.path ? 50 : 22) - cy, (v.path ? 190 : 80) + Math.sin(now * 8 + v.x) * 2, (v.path ? 0.8 : 0.6) * v.k);
   if (L.boss) hole(L.boss.x * T - cx, L.boss.y * T - 20 - cy, 210 + opened() * 260, 0.45 + opened() * 0.5);
   if (P.warp <= 0) hole(hx - cx, hy - 30 - cy, lightR(), 1);
-  for (const q of torches) hole(q.x - cx, q.y - 66 - cy, q.lit ? 215 + Math.sin(now * 7 + q.x) * 6 : 34, q.lit ? 0.95 : 0.6);
+  for (const q of torches) hole(q.x - cx, q.y - 66 - my, q.lit ? 215 + Math.sin(now * 7 + q.x) * 6 : 34, q.lit ? 0.95 : 0.6);
   for (const b of booms) hole(b.x - cx, b.y - cy, 330, b.l / 0.35);
   for (const g of glows) hole(g.x - cx, g.y - cy, 150 + Math.sin(now * 23 + g.x) * 7, 0.9 * Math.min(1, g.l));
   for (const f of flares) hole(f.x - cx, f.y - cy, 95, 0.85);
   for (const f of eb) hole(f.x - cx, f.y - cy, 44, 0.6);
   for (const k of picks) hole(k.x - cx, k.y - 18 - cy, 62, 0.8);
-  for (const q of cages) hole(q.x - cx, q.y - 22 - cy, 66, 0.75);
+  for (const q of cages) hole(q.x - cx, q.y - 22 - my, 66, 0.75);
   for (const f of pals) hole(f.x - cx, f.y - 20 - cy, 80, 0.8);
   for (const o of chands) hole(o.x - cx, o.y - 14 - cy, 150 + Math.sin(now * 6 + o.x) * 4, 0.85);
   for (const f of friends) hole(f.x - cx, f.y - 20 - cy, 70, 0.8);
   for (const b of shots) if (b.k !== 'pal') hole(mix(b.px, b.x, a) - cx, mix(b.py, b.y, a) - cy, 62, 0.75);
   if (W && W.st !== 'gone') { hole(W.x - 20 - cx, W.y - 130 - cy, 230, W.st === 'sleep' ? 0.3 : 0.8); if (W.st !== 'sleep') hole(W.fist.x - cx, W.fist.y - cy, 90, 0.75); for (const v of W.waves) hole(v.x - cx, v.y - 10 - cy, 80, 0.8); }
-  if (L.exit !== null) hole(L.exit * T + 24 - cx, exitY() - 70 - cy, 190, 0.95);
-  for (const m of shrooms) hole(m.x - cx, m.y - 34 - cy, 128 + Math.sin(now * 2.4 + m.x) * 5, 0.72);
+  if (L.exit !== null) hole(L.exit * T + 24 - cx, exitY() - 70 - my, 190, 0.95);
+  for (const m of shrooms) hole(m.x - cx, m.y - 34 - my, 128 + Math.sin(now * 2.4 + m.x) * 5, 0.72);
   if (foes.some(e => e.k === 'gloom')) {           // a Gloom swallows all of that again. His own flame, the signs and the edges stay
     lx.globalCompositeOperation = 'source-over'; lx.globalAlpha = 0.86; for (const e of foes) if (e.k === 'gloom') { const r = FOE.gloom.dark + Math.sin(now * 1.7 + e.hx) * 7; lx.drawImage(HOLE, e.x - cx - r, e.y - cy - r, 2 * r, 2 * r); }
     lx.globalCompositeOperation = 'destination-out'; if (P.warp <= 0) hole(hx - cx, hy - 26 - cy, 74, 0.95);
@@ -515,13 +517,15 @@ function draw(a = 1) {
   const k = px(), cx = Math.round(mix(cam.px, cam.x, a) * k) / k, cy = Math.round(mix(cam.py, cam.y, a) * k) / k, hx = mix(P.px, P.x, a), hy = mix(P.py, P.y, a);
   ctx.save(); ctx.setTransform(k, 0, 0, k, Math.round(dpr * OX), Math.round(dpr * OY)); ctx.beginPath(); ctx.rect(0, 0, VW, VIEW_H); ctx.clip();
   const sk = shake * shake * FEEL.shake * 2; if (sk > 0.05) ctx.translate(rnd(-sk, sk), rnd(-sk, sk));
-  backdrop(cx, cy);
+  const up = Math.round(liftOff(a) * k) / k, my = cy + up;            // in the shaft: the cave moves up, the platform and all on it stay
+  if (shaftFull(a)) mixPlaces(cx, my); else backdrop(cx, my);
 
   ctx.save(); ctx.translate(-cx, -cy);
   const seen = (x, m = 60) => x > cx - m && x < cx + VW + m;
+  drawShaft(ctx, cy, a); ctx.save(); ctx.translate(0, -up);
   for (const q of ambushes) if (seen((q.x0 + q.x1) / 2 * T, 700)) Art.hush(ctx, q.x0 * T, (q.x1 + 1) * T, cy, VIEW_H);   // a calm wall behind an ambush: the foes stand out
   if (L.boss) Art.seal(ctx, L.boss.x * T, L.boss.y * T, opened(), now);
-  for (let i = Math.max(0, Math.floor(cx / (SL * T))); i <= Math.floor((Math.min(cx + VW, L.w * T) - 1) / (SL * T)); i++) for (let j = Math.max(0, Math.floor(cy / (SR * T))); j <= Math.floor((Math.min(cy + VIEW_H, L.h * T) - 1) / (SR * T)); j++) { const c = getSlice(i, j); ctx.drawImage(c, i * SL * T, j * SR * T, c.width / sliceK(), c.height / sliceK()); }
+  for (let i = Math.max(0, Math.floor(cx / (SL * T))); i <= Math.floor((Math.min(cx + VW, L.w * T) - 1) / (SL * T)); i++) for (let j = Math.max(0, Math.floor(my / (SR * T))); j <= Math.floor((Math.min(my + VIEW_H, L.h * T) - 1) / (SR * T)); j++) { const c = getSlice(i, j); ctx.drawImage(c, i * SL * T, j * SR * T, c.width / sliceK(), c.height / sliceK()); }
   drawMoments(ctx, seen, a); drawRafts(ctx, seen, a); drawShrooms(ctx, seen);
   if (L.exit !== null && seen(L.exit * T)) Art.gate(ctx, L.exit * T + 24, exitY(), true, now);
   if (L.boss) Art.bars(ctx, L.boss.gate * T, L.boss.y * T, L.shut ? (W.phase === 1 && W.st === 'wake' ? Math.min(1, 0.12 + W.t * 5) : 1) : 0.12);
@@ -532,36 +536,42 @@ function draw(a = 1) {
   for (const u of urns) if (u.hp > 0 && seen(u.x)) Art.urn(ctx, u.x + (u.hot > 0 ? rnd(-2, 2) : 0), u.y, u.seed, u.hot > 0);
   for (const q of torches) if (seen(q.x)) Art.torch(ctx, q.x, q.y, q.lit, now);
   for (const q of cages) if (seen(q.x)) Art.cage(ctx, q.x + (q.hot > 0 ? rnd(-2, 2) : 0), q.y, now, q.hot > 0);
+  if (lifting()) for (const e of foes) if (!e.trap && seen(e.x)) Art.foe(ctx, e, e.x, e.y, e.clock);
+  ctx.restore(); tiltLift(ctx, a); drawLift(ctx, seen, a);
   for (const g of glows) { ctx.globalAlpha = Math.min(1, g.l); if (g.bare) Art.wreck(ctx, g.x, g.y + 6, now); else Art.flareStick(ctx, g.x, g.y, 1.5); if (!g.bare) Art.glowDot(ctx, g.x + 9, g.y - 2, 3 + Math.random() * 1.5, '#fff6d8', 'rgba(255,120,60,.5)'); ctx.globalAlpha = 1; }
   for (const o of chands) if (seen(o.x, 90)) Art.chandelier(ctx, mix(o.px, o.x, a), mix(o.py, o.y, a), o.st === 'hang' ? Math.max(o.top, cy - 20) : null, now);
   for (const f of [...pals].reverse()) Art.miniCandle(ctx, mix(f.px, f.x, a), mix(f.py, f.y, a) - Math.abs(Math.sin(f.t * 11)) * 5 * Math.min(1, f.go / 120), now, false);
   for (const f of friends) Art.miniCandle(ctx, mix(f.px, f.x, a), f.y - Math.abs(Math.sin(f.t * 9)) * 9, now, f.t < 1.3);
-  for (const e of foes) if (seen(e.x)) Art.foe(ctx, e, mix(e.px, e.x, a), mix(e.py, e.y, a), e.clock);
+  if (greatUp()) Art.great(ctx, GB, GREAT, a, now);
+  for (const e of foes) if (seen(e.x) && (e.trap || !lifting())) Art.foe(ctx, e, mix(e.px, e.x, a), mix(e.py, e.y, a), e.clock);
   for (const f of flares) Art.flareStick(ctx, mix(f.px, f.x, a), mix(f.py, f.y, a), f.a);
   if (P.warp <= 0 && !(P.inv > 0 && Math.floor(P.inv * 14) % 2)) Art.candle(ctx, heroLook(hx, hy));
   for (const p of parts) { ctx.globalAlpha = Math.max(0, p.l / p.ml); ctx.fillStyle = p.c; ctx.fillRect(mix(p.px, p.x, a) - p.s / 2, mix(p.py, p.y, a) - p.s / 2, p.s, p.s); } ctx.globalAlpha = 1;
   ctx.restore();
 
-  darkness(cx, cy, hx, hy, a);
+  darkness(cx, cy, hx, hy, a, my);
 
   // above the dark: sparks, warm light, the edges you can stand on, and the carvings
   ctx.save(); ctx.translate(-cx, -cy);
   ctx.globalCompositeOperation = 'lighter'; const R = lightR() * 0.8, w = ctx.createRadialGradient(hx, hy - 30, 0, hx, hy - 30, R);
   w.addColorStop(0, 'rgba(255,140,50,.13)'); w.addColorStop(1, 'rgba(255,120,40,0)'); ctx.fillStyle = w; ctx.fillRect(hx - R, hy - 30 - R, 2 * R, 2 * R); ctx.globalCompositeOperation = 'source-over';
   if (L.boss) Art.sealLight(ctx, L.boss.x * T, L.boss.y * T, opened(), now, W && W.st !== 'gone');
-  for (let ty = Math.max(1, Math.floor(cy / T)); ty <= Math.floor((cy + VIEW_H) / T); ty++) for (let tx = Math.max(0, Math.floor(cx / T)); tx <= Math.min(L.w - 1, Math.floor((cx + VW) / T)); tx++) {
-    const v = L.at(tx, ty); if (!v || L.at(tx, ty - 1) === 1) continue;
+  ctx.save(); ctx.translate(0, -up);
+  for (let ty = Math.max(1, Math.floor(my / T)); ty <= Math.floor((my + VIEW_H) / T); ty++) for (let tx = Math.max(0, Math.floor(cx / T)); tx <= Math.min(L.w - 1, Math.floor((cx + VW) / T)); tx++) {
+    const v = L.at(tx, ty); if (!v || L.at(tx, ty - 1) === 1 || (L.lift && ty === L.liftRow && tx >= L.lift.x0 && tx <= L.lift.x1)) continue;
     ctx.fillStyle = v === 1 ? (Art.pal.rough ? 'rgba(240,200,140,.3)' : 'rgba(190,165,215,.2)') : 'rgba(215,160,100,.24)'; ctx.fillRect(tx * T, ty * T, T, 2);
   }
   {                                                // the sides of solid walls: never mistaken for the bricks far behind
-    const x0 = Math.floor(cx / T), y0 = Math.floor(cy / T);
+    const x0 = Math.floor(cx / T), y0 = Math.floor(my / T);
     for (let ty = y0; ty <= y0 + VIEW_H / T + 1; ty++) for (let tx = x0; tx <= x0 + VW / T + 1; tx++) if (L.tile(tx, ty) === 1 && (ctx.fillStyle = Places[placeAt(tx, ty).place].pal.edge || 'rgba(0,0,0,0)')) { if (L.tile(tx - 1, ty) !== 1) ctx.fillRect(tx * T, ty * T, 3, T); if (L.tile(tx + 1, ty) !== 1) ctx.fillRect(tx * T + T - 3, ty * T, 3, T); if (L.tile(tx, ty + 1) !== 1 && ty < L.h - 1) ctx.fillRect(tx * T, ty * T + T - 3, T, 3); }
   }
-  for (const e of foes) if (seen(e.x)) Art.foeDark(ctx, e, mix(e.px, e.x, a), mix(e.py, e.y, a), e.clock);
-  for (const e of foes) if (seen(e.x)) Art.foeSigns(ctx, e, mix(e.px, e.x, a), mix(e.py, e.y, a), e.clock);
+  drawShroomSigns(ctx, seen); ctx.restore(); tiltLift(ctx, a); drawLiftSigns(ctx, seen, a); if (greatUp()) Art.greatSigns(ctx, GB, GREAT, a, now);
+  const here = e => seen(e.x) && (e.trap || !lifting());
+  for (const e of foes) if (here(e)) Art.foeDark(ctx, e, mix(e.px, e.x, a), mix(e.py, e.y, a), e.clock);
+  for (const e of foes) if (here(e)) Art.foeSigns(ctx, e, mix(e.px, e.x, a), mix(e.py, e.y, a), e.clock);
   for (const q of ambushes) if (q.st === 'on' && !q.out) for (const e of q.coming) Art.omen(ctx, e, q.t / OMEN, now);
   if (W && W.st !== 'gone') Art.wardenSigns(ctx, W, WARDEN, now, a);
-  drawRaftSigns(ctx, seen, a); drawShroomSigns(ctx, seen); drawMomentSigns(ctx, cx, cy, a); if (G) Art.snufferSigns(ctx, G, SNUFFER, mix(G.px, G.x, a), mix(G.py, G.y, a), now);
+  drawRaftSigns(ctx, seen, a); drawMomentSigns(ctx, cx, cy, a); if (G) Art.snufferSigns(ctx, G, SNUFFER, mix(G.px, G.x, a), mix(G.py, G.y, a), now);
   for (const k of picks) Art.pickup(ctx, k.k, k.x, mix(k.py, k.y, a) - 18 + (k.rest ? Math.sin(now * 3 + k.x) * 3 : 0), now);
   for (const b of eb) Art.glowDot(ctx, mix(b.px, b.x, a), mix(b.py, b.y, a), b.r, '#c47dff', 'rgba(160,80,255,.35)');
   for (const b of booms) {
@@ -591,7 +601,7 @@ function hud() {
   if (P.weapon) { Art.pickup(ctx, P.weapon, 226, 24, now, 0.8); num(P.ammo, 240, P.ammo <= 10 ? '#ff6a4a' : '#efe3d0'); }
   if (state !== 'play') return;                    // a menu is open: nothing is written behind it
   if (hint && hint.a > 0) { const f = freeSpace(); ctx.globalAlpha = hint.a; hint.w = Art.hint(ctx, hint.h[Input.touchy ? 3 : 2], (f.l + f.r) / 2, VIEW_H - 34, f.r - f.l - 20); ctx.globalAlpha = 1; }
-  if (bossUp()) Art.bossBar(ctx, W, WARDEN.hp, VW, VIEW_H, 'The Warden'); else if (snufferUp()) Art.bossBar(ctx, G, SNUFFER.hp, VW, VIEW_H, 'The Great Snuffer');
+  if (bossUp()) Art.bossBar(ctx, W, WARDEN.hp, VW, VIEW_H, 'The Warden'); else if (snufferUp()) Art.bossBar(ctx, G, SNUFFER.hp, VW, VIEW_H, 'The Great Snuffer'); else if (greatUp()) Art.bossBar(ctx, GB, GREAT_HP, VW, VIEW_H, 'The Great Blob');
   if (banner) {
     const k = lim(Math.min(banner.l / 0.5, (banner.ml - banner.l) / 0.25), 0, 1); ctx.globalAlpha = k; ctx.textAlign = 'center';
     ctx.font = '700 40px "Alegreya SC",Georgia,serif'; ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillText(banner.t, VW / 2 + 2, 118); ctx.fillStyle = '#ffb12e'; ctx.fillText(banner.t, VW / 2, 116);
@@ -628,7 +638,7 @@ function clearStage() {
   snd(523, 0.5, 'triangle', 0.06, 784); snd(392, 0.7, 'triangle', 0.05, 587);
   const next = stage + 1 < LEVELS.length, all = L.cages.length, freed = all - cages.length, n = flamesFor(freed, all, score.deaths); keepFlames(n); markNext();
   if (next) Save.set('stage', Math.max(Save.get('stage'), stage + 1)); else Save.set('wins', (Save.get('wins') || 0) + 1);
-  const met = L.foes.length + (L.ambush || []).reduce((n, a) => n + a.waves.flat().length, 0), beaten = met - foes.filter(e => !e.small).length - score.missed,
+  const met = L.foes.length + (L.ambush || []).reduce((n, a) => n + a.waves.flat().length, 0) + (L.lift ? L.lift.waves.reduce((n, w) => n + w.from.length, 0) : 0), beaten = met - foes.filter(e => !e.small).length - score.missed,
     goal = n === 3 ? 'Every candle is free, and your flame never went out.' : freed >= all ? 'Third flame: do it again without losing yours.' : n === 2 ? `Third flame: free all ${all} and never lose yours.` : `Second flame: free at least ${MOST(all)} candles.`,
     facts = `<canvas id="rank" role="img" aria-label="${n} of 3 flames"></canvas><p class="goal">${goal}</p><p>Candles freed ${freed} of ${all} · Flame lost ${score.deaths}</p><p class="small">Time ${time(runT)}${best < 1e9 ? ` · Best ${time(best)}` : ''}${met ? ` · Foes ${beaten} of ${met}` : ''}</p>`;
   rank = { n, t: 0 };
@@ -687,11 +697,11 @@ function pace(dt) {
   pacer.was = 0; if (mean > 0.0195) { if (sharp === SHARP.length - 1) pacer.done = true; else { pacer.was = mean; sharp++; fit(); } }
 }
 /* what should be playing now: the boss, the chase, or the place he is in */
-const songNow = () => !P ? 'chapel' : state === 'descend' ? LEVELS[stage + 1].zones[0].place : snufferUp() && G.st !== 'die' ? 'snuffer' : bossUp() && W.st !== 'die' ? 'warden' : chasing() ? 'chase' : placeAt(P.x / T, P.y / T).place;
-const fighting = () => chasing() || foes.some(e => e.st !== 'idle' && Math.abs(e.x - P.x) < VW / 2 + 100);
+const songNow = () => !P ? 'chapel' : state === 'descend' ? LEVELS[stage + 1].zones[0].place : snufferUp() && G.st !== 'die' ? 'snuffer' : bossUp() && W.st !== 'die' ? 'warden' : greatUp() && GB.st !== 'die' ? 'blob' : chasing() ? 'chase' : placeAt(P.x / T, P.y / T).place;
+const fighting = () => chasing() || lifting() || foes.some(e => e.st !== 'idle' && Math.abs(e.x - P.x) < VW / 2 + 100);
 function frame(t) {
   requestAnimationFrame(frame);                    // first, so that one bad picture can never freeze the game
   const dt = last ? (t - last) / 1000 : 0; last = t; advance(dt); if (state === 'play') { paintAhead(); pace(dt); }
-  Sound.music.set({ on: state === 'play' || state === 'descend', theme: songNow(), combat: !!P && fighting(), fury: !!(bossUp() && W.phase === 2 && W.st !== 'die') || (snufferUp() && G.phase === 2 && G.st !== 'die'), danger: P ? lim((3 - P.hp) / 3, 0, 1) * 0.8 : 0 });
+  Sound.music.set({ on: state === 'play' || state === 'descend', theme: songNow(), combat: !!P && fighting(), fury: !!(bossUp() && W.phase === 2 && W.st !== 'die') || (snufferUp() && G.phase === 2 && G.st !== 'die') || (greatFights() && GB.phase === 2), danger: P ? lim((3 - P.hp) / 3, 0, 1) * 0.8 : 0 });
 }
 Save.load(); Sound.load(); resize(); addEventListener('resize', resize); showTitle(); requestAnimationFrame(frame);
