@@ -57,6 +57,9 @@
     // bells that sank, and drops
     flooded: { root: 40, scale: MINOR, bpm: 58, bar: 16, vol: 0.78, cut: 1600, prog: [0, 0, 5, 5, 3, 3, 4, 4], pad: 'deep', tune: 'bell', run: 'sine', runs: [0, 4, 7, 9, 7, 4, 2, 4], drops: true,
       mel: ['4:8 7:8', '6:16', '9:8 7:8', '4:16', '5:8 7:8', '3:16', '6:8 8:8', '4:16'], low: 'x...............', k: 'x.........x.....', s: '........x.......', h: '..x...x...x...x.' },
+    // the Caverns of Candle Crypt, slow and warm, and somebody who plays on hollow roots
+    caverns: { root: 50, scale: [0, 2, 3, 5, 7, 9, 10], bpm: 76, bar: 16, vol: 0.9, cut: 800, prog: [0, 3, 4, 0, 0, 3, 6, 0], pad: 'pluck', tune: 'hollow', run: 'triangle', runs: [0, 4, 2, 7, 5, 4, 2, 1],
+      mel: ['0:3 2:3 4:6 5:4', '7:6 5:6 4:4', '8:3 7:3 5:6 4:4', '4:10 -:6', '0:3 2:3 4:6 7:4', '9:6 7:6 5:4', '6:3 5:3 3:6 1:4', '0:10 -:6'], low: 'x.....x...x.....', k: 'x.....x...x.....', s: '....x.......x..x', h: '..x...x...x...x.', w: 'w..w....w.w.....w..w..w.....w...' },
     // run
     chase: { root: 45, scale: MINOR, bpm: 138, bar: 16, vol: 0.85, cut: 1500, prog: [0, 0, 5, V, 0, 3, 5, V], pad: 'choir', tune: 'horn', run: 'triangle', runs: [0, 2, 4, 2, 7, 4, 2, 4], quick: true, always: true,
       mel: ['7:16', '8:8 7:8', '9:16', '8:8 6.5:8', '7:8 9:8', '10:12 9:4', '9:8 7:8', '6.5:8 8:8'], low: 'x.x.x.o.x.x.x.o.', k: 'x...x...x...x...', s: '....x.......x..x', h: 'x.x.x.x.x.x.x.x.' },
@@ -112,6 +115,7 @@
     box: function (m, t, d, F) { tone('sine', hz(m + 24), t, d * 1.5 + 0.4, 0.085, F); tone('triangle', hz(m + 12), t, d + 0.2, 0.06, F); tone('sine', hz(m + 36), t, 0.3, 0.02, F); },
     chant: function (m, t, d, F) { held('triangle', hz(m + 12), t, d, 0.1, F); held('sawtooth', hz(m), t, d, 0.05, F); },
     bell: function (m, t, d, F, six) { for (var e = 0; e < 3; e++) bell(hz(m + 24), t + e * six * 3, 1.9, 0.085 * [1, 0.36, 0.14][e], F); },
+    hollow: function (m, t, d, F) { tone('sine', hz(m + 12), t, Math.min(1.1, d + 0.25), 0.15, F); tone('sine', hz(m + 12) * 3.98, t, 0.09, 0.05, F); tone('triangle', hz(m), t, 0.5, 0.05, F); },
     far: function (m, t, d, F) { bell(hz(m + 24), t, 3.4, 0.09, F); tone('sine', hz(m + 12), t, 3.8, 0.09, F); },
     horn: function (m, t, d, F) { held('sawtooth', hz(m + 12), t, d, 0.055, F); held('sawtooth', hz(m + 12) * 1.005, t, d, 0.04, F); held('triangle', hz(m), t, d, 0.07, F); },
     sneak: function (m, t, d, F) { tone('square', hz(m + 12), t, Math.min(d, 0.3), 0.05, F); tone('triangle', hz(m + 12), t, Math.min(d, 0.36), 0.095, F); }

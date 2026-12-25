@@ -15,7 +15,7 @@ function goneNow() {
 }
 function setMark(torch) {                          // a torch has just been lit
   marked = true;
-  Save.set('mark', { stage, torch, t: runT, deaths: score.deaths, part: score.part, flares: P.flares, weapon: P.weapon, ammo: P.ammo, pals: pals.length, gone: goneNow(), missed: foes.filter(e => e.x0 <= P.check.x).length });
+  Save.set('mark', { stage, torch, t: runT, deaths: score.deaths, part: score.part, flares: P.flares, weapon: P.weapon, ammo: P.ammo, pals: pals.length, gone: goneNow(), missed: foes.filter(e => e.x0 <= P.check.x && !e.small).length });
 }
 function noteMark() { const m = Save.get('mark'); if (marked && m && m.stage === stage) Save.set('mark', { ...m, t: runT, deaths: score.deaths }); }
 function markNext() {                              // a stage is finished: the bookmark waits at the start of the next one

@@ -16,13 +16,14 @@ js/audio.js   Sound synthesized effects, and a tune for every place, the chase a
 js/input.js   Input keyboard and touch
 js/levels.js        the stages, designed by hand
 js/art.js     Art   characters, props, the Warden, the HUD
-js/places.js        the five places of the crypt: palette, backdrop, the way down between stages
-js/foes.js          the six enemies: behaviour and numbers (FOE)
+js/places.js        the places, five in the Crypt and the Caverns: palette, backdrop, the way down between stages
+js/foes.js          the eight enemies: behaviour and numbers (FOE)
 js/boss.js          The Warden: attacks and numbers (WARDEN)
 js/snuffer.js       The Great Snuffer: attacks and numbers (SNUFFER)
 js/allies.js        freed candles that fight beside him (PAL), chandeliers (FALL)
 js/moments.js       the floor that gives way (CAVE), the chase (CHASE), coffins in the way
 js/water.js         black water and the coffins that sink in it (RAFT)
+js/shrooms.js       the great mushrooms that throw him up (SHROOM)
 js/progress.js      the bookmark (go on from the last torch) and the one to three flames of each stage
 js/title.js         the picture behind the title, and the candle of the result
 js/game.js          physics, weapons, torches, sparks, camera, screens; all feel numbers are in FEEL at the top
@@ -34,8 +35,10 @@ tests/bots.js       the players: whole stages, careful and blind for the two bos
 
 1. The Broken Stairs: chapel, the floor gives way, hanging galleries, The Great Snuffer
 2. The Warden's Stair: catacomb, the flooded part of it, the chase, The Warden
+3. The Rootway (The Caverns, first half): mushrooms, the first Wax Blob, the first Gloom, an ambush, the great climb
 
-Enemies: Bat, Skull, Spider, Charger, Snuffer (a cap in front of him) and Shade (only hurt in the light).
+Enemies: Bat, Skull, Spider, Charger, Snuffer (a cap in front of him) Shade (only hurt in the light),
+Wax Blob (hops, and falls apart into two) and Gloom (swallows the light, a flare dissolves it).
 Relics, about 12 seconds of fire each: Triple Spark, Piercing Flame, Crystal Prism, Ember Breath. Up to two freed candles stay and fight.
 
 Flares, the relic weapon and friends come along to the next stage. The title screen lists every stage, with shortcuts

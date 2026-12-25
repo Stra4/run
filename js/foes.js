@@ -2,9 +2,11 @@
 /* Foes — how each enemy behaves. No randomness: the same stage always plays the same.
  * Rule for all: warn first (state 'wind', drawn above the darkness), then strike. Being shot never makes them faster.
  * x, y is the centre of the body. Uses the game's P, L, T, eb, snd, kick, dust, puff.
- * Two of them ask for more than sparks:
+ * The blob hops towards him and falls apart into two small ones when beaten; they stay on the floor they know.
+ * Some ask for more than sparks:
  *   shade     sparks pass through it in the dark, only light makes it solid (litAt). Duck when it rushes through
  *   snuffer   its cap stops whatever comes from the front. It hunts friends first; when the cap hits the floor it is stuck, and open
+ *   gloom     a slow cloud that swallows the light around it. The light of a flare dissolves it at once
  */
 'use strict';
 const FOE = {
@@ -13,7 +15,10 @@ const FOE = {
   spider: { hp: 3, r: 13, sight: 125, wind: 0.55, drop: 420, hang: 1.7, climb: 150, rest: 1.2 },
   charger: { hp: 5, r: 15, sight: 300, wind: 0.6, walk: 38, speed: 325, reach: 430, rest: 1.1 },
   shade: { hp: 3, r: 19, sight: 330, wind: 0.7, lock: 0.25, drift: 120, flee: 225, speed: 320, gap: 46, high: 38.6, rest: 1.5 },      // gap: px it keeps from the edge of his light · high: a duck goes under it, a spark thrown standing hits it
-  snuffer: { hp: 5, r: 17, sight: 400, wind: 0.8, lock: 0.3, lift: 0.3, walk: 60, turn: 0.45, leap: 0.5, up: 84, far: 190, reach: 30, stuck: 1.15, rest: 0.9 }
+  snuffer: { hp: 5, r: 17, sight: 400, wind: 0.8, lock: 0.3, lift: 0.3, walk: 60, turn: 0.45, leap: 0.5, up: 84, far: 190, reach: 30, stuck: 1.15, rest: 0.9 },
+  blob: { hp: 5, r: 17, sight: 380, wind: 0.6, leap: 0.6, up: 78, far: 165, rest: 0.8 },
+  mini: { hp: 2, r: 11, sight: 420, wind: 0.5, leap: 0.45, up: 50, far: 120, rest: 0.65 },       // half a blob
+  gloom: { hp: 4, r: 17, sight: 400, speed: 46, dark: 135, melt: 175 }        // dark: how far it swallows the light · melt: a flare this near dissolves it
 };
 const GLOW = 0.62;                                 // the part of a light that is bright enough for a Shade (its edge is almost dark)
 
@@ -21,10 +26,12 @@ function makeFoe([k, col, row], i) {
   const F = FOE[k], x = (col + 0.5) * T, y = row * T;
   const e = { k, x, y, hp: F.hp, r: F.r, st: 'idle', t: 0, cool: 0.5, clock: i * 1.7, hot: 0, face: -1 };
   if (k === 'skull') e.y -= 17; if (k === 'charger') e.y -= 14;
+  if (k === 'blob') { e.y -= 17; e.floor = y; }
+  if (k === 'gloom') { e.y -= 70; e.floor = y; }
   if (k === 'snuffer') { e.y -= 17; e.floor = y; e.tx = x; e.back = 0; e.blocked = 0; }
   if (k === 'shade') { e.y -= 62; e.floor = y; e.sag = 9; e.lit = false; e.passed = 0; }     // sag: its cloak hangs lower than its middle, and sparks find that too
-  if (k === 'shade' || k === 'snuffer') {          // the ground it knows: as far as the stone goes on without a pit or a high step
-    const ok = c => (k === 'shade' ? [row - 1, row, row + 1] : [row]).some(r => L.tile(c, r) === 1 && L.tile(c, r - 1) !== 1); let a = col, b = col;
+  if (k === 'shade' || k === 'snuffer' || k === 'blob' || k === 'gloom') {          // the ground it knows: as far as the stone goes on without a pit or a high step
+    const ok = c => (k === 'shade' || k === 'gloom' ? [row - 1, row, row + 1] : [row]).some(r => L.tile(c, r) === 1 && L.tile(c, r - 1) !== 1); let a = col, b = col;
     while (a > 0 && ok(a - 1)) a--; while (b < L.w - 1 && ok(b + 1)) b++; e.lo = (a + 0.5) * T; e.hi = (b + 0.5) * T;
   }
   if (k === 'spider') { e.y += 8; let r = row; while (r < L.h && !L.at(col, r)) r++; e.low = r * T - 38; }
@@ -114,8 +121,41 @@ const ACT = {
         if (Math.abs(P.x - e.x) < F.reach && P.y > e.floor - 60) hurt(1, e.x + (P.x <= e.x ? 1 : -1)); else crushPals(e.x, e.floor, F.reach);
       }
     } else if (e.t >= F.stuck) { e.cool = F.rest; go(e, 'idle'); }
+  },
+  blob(e, F, dt, dx) {                             // sinks down flat, then hops to where he stands, never further than one hop
+    const flat = e.floor - e.r;
+    if (e.st === 'born') {                         // half of a larger one, thrown aside
+      const u = Math.min(1, e.t / 0.4); e.x = lim(e.from + e.side * 44 * u, e.lo, e.hi); e.y = flat - 130 * u * (1 - u); if (u >= 1) go(e, 'idle');
+    } else if (e.st === 'idle') {
+      e.y = flat; if (e.cool <= 0 && Math.abs(dx) < F.sight && Math.abs(P.y - e.floor) < 150 && P.x > e.lo - 160 && P.x < e.hi + 160) { go(e, 'wind'); snd(150, 0.35, 'sine', 0.05, 90); }
+    } else if (e.st === 'wind') {
+      if (e.t >= F.wind) { e.from = e.x; e.tx = lim(e.x + lim(dx, -F.far, F.far), e.lo, e.hi); go(e, 'hop'); snd(120, 0.25, 'sine', 0.07, 330); dust(e.x, e.floor, 4); }
+    } else {
+      const u = Math.min(1, e.t / F.leap); e.x = e.from + (e.tx - e.from) * u; e.y = flat - 4 * F.up * u * (1 - u);
+      if (u >= 1) { e.y = flat; e.cool = F.rest; go(e, 'idle'); dust(e.x, e.floor, 4); snd(90, 0.14, 'sine', 0.06, 50); }
+    }
+  },
+  gloom(e, F, dt, dx, dy) {                        // drifts after him, slower than he walks, and never leaves its own ground
+    if (flareNear(e.x, e.y, F.melt)) { melt(e); return; }
+    const near = Math.abs(dx) < F.sight && Math.abs(P.y - e.floor) < 230 && P.warp <= 0, d = Math.hypot(dx, dy) || 1;
+    if (e.st === 'idle') { e.y += (e.hy + Math.sin(e.clock * 1.4) * 9 - e.y) * Math.min(1, dt * 2); if (near) go(e, 'hunt'); }
+    else if (e.st === 'full') { e.x -= (Math.sign(dx) || e.face) * 85 * dt; e.y -= 45 * dt; if (e.t > 1.3) go(e, 'hunt'); }        // it has had a bite: it backs away for a moment
+    else {
+      e.x += (dx / d + Math.sin(e.clock * 2) * 0.4) * F.speed * dt; e.y += (dy / d + Math.cos(e.clock * 2) * 0.4) * F.speed * dt; if (!near) { e.hx = e.x; e.hy = e.y; go(e, 'idle'); }
+    }
+    e.x = lim(e.x, e.lo, e.hi); e.y = lim(e.y, e.floor - 170, e.floor - 20);
   }
 };
+const flareNear = (x, y, r) => glows.some(g => !g.bare && (g.x - x) ** 2 + (g.y - y) ** 2 < r * r);
+function melt(e) { hitFoe(e, 99, { x: e.x, y: e.y, vx: 0 }); puff(e.x, e.y, '#ffcf5a', 22, 260); say(e.x, e.y - 34, 'Dissolved', '#ffe38a'); }
+/* a beaten blob: two halves. They wait here until every foe has been looked at, so that the blow that split it never strikes them too */
+let born = [];
+function split(e) {
+  for (const s of [-1, 1]) {
+    const q = { ...e, r: FOE.mini.r, hp: FOE.mini.hp, small: true, side: s, from: e.x, st: 'born', t: 0, hot: 0, cool: s < 0 ? 0.45 : 1.05, clock: e.clock + s }; q.px = q.x; q.py = q.y; born.push(q);      // they never hop together
+  }
+  snd(300, 0.25, 'sine', 0.08, 620);
+}
 
 /* is there real light here? Candle's own, torches, flares, chandeliers, candles that woke. Never sparks: they only pass */
 function litAt(x, y) {
@@ -139,13 +179,14 @@ function passThrough(e, b) {
 function moveFoe(e, dt) {
   e.hot -= dt; if (Math.abs(e.x - cam.x - VW / 2) > VW / 2 + 90) return;       // asleep until almost on screen
   e.clock += dt; e.t += dt; if (e.st === 'idle') e.cool -= dt;
-  const F = FOE[e.k], calm = P.warp > 0;                                          // nobody attacks a flame that is out
+  const F = e.small ? FOE.mini : FOE[e.k], calm = P.warp > 0;                                          // nobody attacks a flame that is out
   if (calm && e.st === 'idle') e.cool = Math.max(e.cool, 0.8);
   ACT[e.k](e, F, dt, P.x - e.x, P.y - 20 - e.y);
+  if (e.hp <= 0) return;
   if (e.trap) e.x = lim(e.x, (e.trap.x0 + 1) * T + e.r, e.trap.x1 * T - e.r);      // an ambush stays between its bars
   if (e.k !== 'charger' && e.k !== 'snuffer') e.face = e.st === 'dash' || (e.k === 'shade' && e.st === 'wind') ? e.dir : P.x < e.x ? -1 : 1;
   if (e.k === 'shade') { const was = e.lit; e.lit = litAt(e.x, e.y); if (e.lit && !was) { puff(e.x, e.y, '#8a78b8', 6, 90); Sound.hiss(0.16, 0.035, 2600); } }
-  if (touches(e.x, e.y, e.r * 0.78)) hurt(1, e.x);
+  if (touches(e.x, e.y, e.r * 0.78)) { hurt(1, e.x); if (e.k === 'gloom') go(e, 'full'); }
 }
 /* does a circle touch the hero? (a little smaller than drawn, on purpose) */
 function touches(x, y, r) {

@@ -62,15 +62,16 @@ window.blind = (who, wp, up, fl, every, way = 1, n = 0) => {
 // A simple player of whole stages. climbs: where the way up is a zigzag, [from column, to column, points to reach].
 // o.stop: [[column, seconds], ...] places where he stands still for a while (mistakes in the chase). o.until: stop when it is true
 window.playStage = (climbs, o = {}) => {
-  const near = (e, a, b) => (e.x - P.x) > a && (e.x - P.x) < b && Math.abs(e.y - P.y) < 70, zone = climbs[0], climb = zone[2], climbing = () => P.x / T > zone[0] - 1 && P.x / T < zone[1];
+  let zi = 0, zone = climbs[0], climb = zone[2]; const near = (e, a, b) => (e.x - P.x) > a && (e.x - P.x) < b && Math.abs(e.y - P.y) < 70, climbing = () => P.x / T > zone[0] - 1 && P.x / T < zone[1];
   const falls = [], hits = [], when = {}, stop = (o.stop || []).map(q => [...q]); let ci = 0, hp = P.hp, t = 0; seen = '';
   while (state === 'play' && t < (o.max || 420) && !(o.until && o.until())) {
     t += 1 / 60; const c = P.x / T, run = chasing(); let dir = 1, jump = false, up = false, move = null;
     if (bossUp()) move = W.st === 'die' ? {} : wardenMove('plank', 0.25); else if (snufferUp()) move = G.st === 'die' ? {} : snufferMove(0.25);
     if (!move) {
+      const z = climbs.findIndex(q => c > q[0] - 3 && c < q[1]); if (z >= 0 && z !== zi) { zi = z; zone = climbs[z]; climb = zone[2]; ci = 0; }
       if (c < zone[0] - 3) ci = 0;
       if (c > zone[0] && c < zone[1] && ci < climb.length) {
-        const [gx, gr] = climb[ci]; if (P.ground && Math.round(P.y / T) === gr && Math.abs(c - gx) < 1.6) ci++;
+        const [gx, gr] = climb[ci]; if (gr !== 'up' && ci && climb[ci - 1][1] === 'up' && P.ground && Math.round(P.y / T) > gr) ci--; else if (gr === 'up') { if (P.vy < -SHROOM.up * 0.8) ci++; } else if (P.ground && Math.round(P.y / T) === gr && Math.abs(c - gx) < 1.6) ci++;
         const [tx] = climb[Math.min(ci, climb.length - 1)]; dir = Math.abs(tx - c) < 0.15 ? 0 : Math.sign(tx - c); jump = Math.abs(tx - c) < 2.3;
       } else {
         const r = Math.round(P.y / T), wall = L.at(Math.floor(c + 0.75), r - 1) === 1, a = Math.floor((P.x + 22) / T);
@@ -90,6 +91,8 @@ window.playStage = (climbs, o = {}) => {
       if (cap && (cap.st === 'wind' && cap.t > 0.45 || cap.st === 'leap') && Math.abs(cap.tx - P.x) < 62) { dir = P.x < cap.tx ? -1 : 1; if (!onFloor(P.x + dir * 40, P.y) || L.at(Math.floor((P.x + dir * 24) / T), Math.round(P.y / T) - 1) === 1) dir *= -1; jump = false; }
       else if (cap && cap.st === 'stuck') { dir = Math.sign(cap.x - P.x) === P.face ? 0 : Math.sign(cap.x - P.x); jump = false; }
       const lit = !run && P.ground && foes.find(e => e.k === 'shade' && e.lit && Math.abs(e.x - P.x) < 170 && Math.abs(e.y - P.y) < 70);
+      const over = !run && P.ground && foes.find(e => (e.k === 'blob' || e.k === 'gloom') && Math.abs(e.x - P.x) < 44 && P.y - e.y < 100 && P.y - e.y > -10);     // too close: step back, then strike
+      if (over && !ghost && !climbing()) { dir = P.x < over.x ? -1 : 1; if (!onFloor(P.x + dir * 40, P.y) || L.at(Math.floor((P.x + dir * 24) / T), Math.round(P.y / T) - 1) === 1) dir *= -1; jump = false; up = false; }
       if (ghost) move = { down: true }; else if (lit) { dir = Math.sign(lit.x - P.x) === P.face ? 0 : Math.sign(lit.x - P.x); jump = false; }
       const s = stop.find(q => q[1] > 0 && c > q[0] && P.ground); if (s) { s[1] -= 1 / 60; dir = 0; jump = false; }
       move = move || { dir, up, jump };
@@ -102,7 +105,8 @@ window.playStage = (climbs, o = {}) => {
   release(); for (const k in when) when[k] = +when[k].toFixed(0);
   return { state, t, runT, falls, hits, when, deaths: score.deaths, foes: foes.length, lit: torches.filter(q => q.lit).length, traps: ambushes.filter(a => a.st === 'done').length + '/' + ambushes.length, at: P.x / T, chase: chase && chase.st, back: P.back };
 };
-window.CLIMBS = [[[127, 137, [[132, 8], [128.6, 6], [132, 4], [136, 4]]]], [[180, 190, [[185, 9], [181.6, 7], [185, 5], [189, 5]]]]];
+window.CLIMBS = [[[127, 137, [[132, 8], [128.6, 6], [132, 4], [136, 4]]]], [[180, 190, [[185, 9], [181.6, 7], [185, 5], [189, 5]]]],
+  [[17, 23, [[19.5, 'up'], [23.6, 7]]], [121, 128, [[124.5, 'up'], [128.6, 9]]], [177, 193, [[178.5, 'up'], [181.7, 13], [184.5, 'up'], [187.7, 9], [190.5, 'up'], [193.6, 5]]]]];      // 'up': jump onto the mushroom there
 // Puts Candle on the floor of column c of stage s, as if he had come there from the torch before it
 window.put = (s, c) => {
   newGame(s, null, (LEVELS[s].torches.filter(q => q[0] <= c).sort((a, b) => b[0] - a[0])[0] || [0])[0]); show('play'); const top = camTop(); let r = top; const x = Math.floor(c);

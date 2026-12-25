@@ -5,8 +5,8 @@
  *   ceil    [x0, x1, bottom]     solid ceiling from row 0 to `bottom` (inclusive)
  *   ledges  [x, row, width]      wooden planks: jump up through them, Down + Jump to drop
  *   urns    [x, row, gift]       breakable, standing on the floor whose top is `row`; gift: 'wax' or nothing
- *   foes    [kind, x, row]       skull, charger, snuffer, shade: floor whose top is `row` · bat: height it hovers at · spider: ceiling it hangs from
- *                                a shade and a snuffer keep to the ground they know: they never follow him over a pit or water
+ *   foes    [kind, x, row]       skull, charger, snuffer, shade, blob, gloom: floor whose top is `row` · bat: height it hovers at · spider: ceiling it hangs from
+ *                                shades, snuffers, blobs and glooms keep to the ground they know: they never follow him over a pit or water
  *   torches [x, row]             checkpoints
  *   cages   [x, row, gift]       a small candle to free; gift: a relic, 'flares', 'wax', or 'friend': it stays and fights beside Candle (js/allies.js)
  *   relics  [kind, x, row]       a weapon lying in the open: 'triple', 'pierce', 'bounce' or 'blaze'
@@ -14,6 +14,7 @@
  *   exit    column of the gate, or null in the boss hall
  *   hints   [x0, x1, text, touchText]   advice at the bottom of the picture while Candle is between x0 and x1; {Space}, {left}, {padup}... are drawn as keys
  *   coffins [x, row]             two tiles high and solid until two sparks break them; a jump clears them too
+ *   mushrooms [x, row]           a great mushroom: falling on its cap throws him up, always to the same height. Ask for 5 tiles at most (js/shrooms.js)
  *   water   { x0, x1, row, rafts }   black water from column x0 to x1, a little under the floor level `row`; rafts: middles of the coffins that
  *                                float on it (js/water.js), about 3 tiles long. Never a foe that can reach him there
  *   ambush  { x0, x1, y, gift, waves }   bars drop at columns x0 and x1 (floor `y`) once Candle is between them, and rise
@@ -175,6 +176,56 @@ window.LEVELS = [
       ['coffin', 238, 14], ['column', 250, 14, 13], ['wax', 258, 12], ['niche', 262, 7, 3], ['wax', 265, 12], ['bones', 402, 14], ['column', 406, 14, 10],
       ['banner', 410, 7, 3], ['bones', 412, 14], ['column', 418, 14, 10], ['banner', 422, 6, 3], ['column', 426, 14, 10], ['bones', 428, 14],
       ['chain', 428, 0, 4], ['banner', 430, 6, 3], ['bones', 432, 14], ['column', 433, 14, 10], ['column', 440, 14, 10]
+    ]
+  },
+  {
+    // the second world. First half: the first mushroom -> the first Blob -> the first Gloom -> the high road -> an ambush -> the black hollow -> the great climb -> all of them
+    id: 'caverns-a', name: 'The Rootway', world: 'The Caverns', w: 256, h: 22, start: [3, 11], exit: 250,
+    zones: [{ place: 'caverns' }],
+    mushrooms: [[19, 11], [56, 11], [99, 13], [124, 13], [178, 17], [184, 13], [190, 9], [228, 11]],
+    ambush: [{ x0: 135, x1: 151, y: 9, gift: 'wax', waves: [[['blob', 147, 9], ['skull', 141, 5], ['charger', 149, 9]], [['blob', 138, 9], ['charger', 148, 9], ['gloom', 143, 9]]] }],
+    jumps: [['Wax Blob', 26], ['Gloom', 75], ['The climb', 176]],
+    hints: [
+      [11, 22, '{Space} Drop onto a great mushroom', '{Jump} Drop onto a great mushroom'],
+      [77, 92, 'A flare dissolves a Gloom    {K}', 'A flare dissolves a Gloom    {Flare}']
+    ],
+    ground: [
+      [0, 22, 11], [23, 44, 7], [45, 48, 9], [49, 70, 11], [73, 90, 11], [91, 94, 12], [95, 127, 13], [128, 153, 9], [154, 157, 11], [158, 180, 17],
+      [181, 186, 13], [187, 192, 9], [193, 208, 5], [212, 216, 7], [217, 220, 9], [221, 255, 11]
+    ],
+    ceil: [
+      [0, 9, 4], [161, 173, 11]
+    ],
+    ledges: [
+      [59, 7, 5], [65, 9, 3], [101, 8, 5], [108, 7, 5], [115, 8, 4], [121, 8, 4], [139, 7, 4], [146, 7, 3], [140, 5, 3], [231, 6, 6], [239, 8, 3]
+    ],
+    urns: [
+      [14, 11], [32, 7], [33, 7], [42, 7, 'wax'], [53, 11], [79, 11], [94, 12, 'wax'], [109, 7, 'wax'], [118, 8], [131, 9], [156, 11], [161, 17, 'wax'],
+      [182, 13], [188, 9, 'wax'], [205, 5], [214, 7], [223, 11, 'wax'], [235, 6]
+    ],
+    foes: [
+      ['blob', 37, 7], ['skull', 64, 11], ['charger', 66, 11], ['blob', 68, 11], ['bat', 67, 6], ['gloom', 86, 11], ['snuffer', 104, 13], ['charger', 106, 13], ['skull', 111, 7], ['gloom', 114, 13], ['blob', 119, 13],
+      ['bat', 121, 9], ['spider', 165, 12], ['shade', 168, 17], ['gloom', 172, 17], ['spider', 173, 12], ['skull', 185, 13], ['charger', 199, 5], ['bat', 201, 1], ['blob', 203, 5],
+      ['snuffer', 226, 11], ['bat', 232, 3], ['blob', 233, 11], ['blob', 236, 11], ['gloom', 238, 11], ['skull', 243, 11], ['charger', 246, 11]
+    ],
+    torches: [
+      [6, 11], [26, 7], [52, 11], [75, 11], [97, 13], [130, 9], [159, 17], [176, 17], [195, 5], [222, 11]
+    ],
+    cages: [
+      [61, 7, 'friend'], [77, 11, 'flares'], [117, 8, 'bounce'], [207, 5, 'friend'], [233, 6, 'triple']
+    ],
+    relics: [
+      ['pierce', 43, 7], ['blaze', 142, 7]
+    ],
+    chandeliers: [],
+    vigils: [],
+    decor: [
+      ['giant', 4, 0, 6], ['amber', 9, 11, 1], ['spikes', 12, 11], ['roots', 21, 7, 3], ['giant', 28, 0, 5], ['amber', 30, 7, 1.2], ['spikes', 40, 7],
+      ['amber', 47, 9, 0.9], ['giant', 54, 0, 8], ['amber', 63, 11, 1.1], ['spikes', 69, 11], ['spikes', 74, 11], ['giant', 82, 0, 7], ['amber', 90, 11, 1.2],
+      ['spikes', 93, 12], ['giant', 104, 0, 6], ['amber', 103, 13, 1.3], ['spikes', 110, 13], ['amber', 116, 13, 1], ['giant', 120, 0, 6], ['spikes', 122, 13], ['amber', 133, 9, 1],
+      ['giant', 137, 0, 5], ['giant', 150, 0, 6], ['amber', 153, 9, 1], ['spikes', 162, 17], ['amber', 170, 17, 0.8], ['spikes', 175, 17], ['giant', 179, 0, 9],
+      ['amber', 181, 13, 1], ['spikes', 187, 9], ['giant', 197, 0, 3], ['amber', 201, 5, 1.2], ['spikes', 206, 5], ['amber', 213, 7, 1], ['giant', 219, 0, 6],
+      ['spikes', 224, 11], ['giant', 236, 0, 5], ['amber', 241, 11, 1.2], ['spikes', 244, 11], ['amber', 254, 11, 1.4], ['spikes', 253, 11]
     ]
   }
 ];

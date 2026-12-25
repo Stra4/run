@@ -34,7 +34,23 @@
   const mound = c => { ell(c, 0, 0, 25, 5, '#988a70'); ell(c, -3, -2, 18, 5, '#b9a888'); };
 
   /* ---------- props of the stages: added to the list in js/art.js ---------- */
+  // small glowing mushrooms, only to look at: narrow, amber, always in a bunch
+  function amber(c, x, y, s, seed) {
+    for (const [a, h, w] of [[-13, 13, 7], [-3, 25, 10], [9, 17, 8], [18, 9, 5]]) { const H = (h + hash(seed, a) * 6) * s, X = x + a * s, W = w * s; c.fillStyle = '#8a6a44'; c.fillRect(X - 1.6 * s, y - H, 3.2 * s, H); c.fillStyle = '#b8682a'; c.beginPath(); c.moveTo(X - W, y - H + 3 * s); c.quadraticCurveTo(X - W * 0.5, y - H - W, X, y - H - W); c.quadraticCurveTo(X + W * 0.5, y - H - W, X + W, y - H + 3 * s); c.fill(); c.fillStyle = '#ffbe62'; c.fillRect(X - W * 0.8, y - H + 1.5 * s, W * 1.6, 2 * s); ell(c, X - W * 0.25, y - H - W * 0.4, W * 0.28, W * 0.2, '#ffd890'); }
+  }
+  function halo(c, x, y, r, col) { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r); }
+  // a root as thick as a tree. pts: [x, y, width]
+  function giant(c, pts, dark, light) {
+    const line = (k, o, f) => { c.fillStyle = f; c.beginPath(); const L = pts.map(([x, y, w]) => [x - w * k + w * o, y]), R = pts.map(([x, y, w]) => [x + w * k * 0.9 + w * o, y]).reverse(); [L, R].forEach((q, n) => { c[n ? 'lineTo' : 'moveTo'](q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) { const m = (q[i - 1][1] + q[i][1]) / 2; c.bezierCurveTo(q[i - 1][0], m, q[i][0], m, q[i][0], q[i][1]); } }); c.closePath(); c.fill(); };
+    line(0.5, 0, dark); line(0.13, -0.28, light); line(0.05, 0.12, light);
+  }
+  const spike = (c, x, y, w, h, f) => { c.fillStyle = f; c.beginPath(); c.moveTo(x - w, y); c.quadraticCurveTo(x - w * 0.25, y + h * 0.4, x, y + h); c.quadraticCurveTo(x + w * 0.25, y + h * 0.4, x + w, y); c.fill(); };      // h < 0: it stands on the floor
+  const wrap = (W, f) => { for (const o of [-W, 0, W]) f(o); };      // what crosses the seam of a backdrop is there on both sides
+
   Object.assign(DECOR, {
+    amber(c, x, y, n = 1) { halo(c, x + 24, y - 18, 50, 'rgba(255,170,80,.26)'); amber(c, x + 22, y, n, x); },
+    giant(c, x, row, n) { const h = n * T, s = hash(x) < 0.5 ? -1 : 1; giant(c, [[x + 24, row, 46], [x + 24 + s * 20, row + h * 0.4, 36], [x + 24 - s * 8, row + h * 0.75, 28], [x + 24 + s * 14, row + h, 2]], '#3a2616', '#553a22'); },
+    spikes(c, x, y) { for (const [a, w, h] of [[4, 8, 22], [18, 12, 46], [34, 9, 30], [45, 6, 15]]) { spike(c, x + a, y, w, -h, '#5c4733'); spike(c, x + a - w * 0.35, y, w * 0.4, -h * 0.8, '#7a6046'); } },
     beam(c, x, y, n) {                              // fallen from the roof, one end on the floor
       c.save(); c.translate(x, y); c.rotate(-0.42); const w = n * T;
       c.fillStyle = '#3b2519'; rr(c, 0, -15, w, 17, 3); c.fill(); c.fillStyle = '#54361f'; c.fillRect(3, -15, w - 8, 5); c.fillStyle = 'rgba(0,0,0,.3)'; for (let i = 0; i < n * 2; i++) c.fillRect(12 + i * 24, -7 + (i % 2) * 4, 13, 1.6);
@@ -216,6 +232,29 @@
       }
     },
 
+    /* the second world: a cave that nobody built, held up by the roots of something very large */
+    caverns: {
+      pal: { wall: [24, 24, 14], rock: [28, 22, 32], bg: '#140c06', dark: '8,5,2', night: 0.93, wax: 0, lift: 9, edge: 'rgba(236,196,136,.2)', rough: true }, farW: 1152, nearW: 960,
+      lights: [[180, 330, 210, 0.5], [560, 250, 190, 0.42], [850, 370, 220, 0.5]],
+      far(c, W, H) {
+        const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#24150a'); g.addColorStop(0.45, '#6b4522'); g.addColorStop(0.75, '#4a2d16'); g.addColorStop(1, '#170d06'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+        for (const [x, y, r] of [[180, 330, 230], [560, 250, 200], [850, 370, 240]]) wrap(W, o => halo(c, x + o, y, r, 'rgba(255,176,84,.34)'));
+        // three rows of stone teeth, one behind the other
+        for (const [n, col, a, b, k] of [[9, '#573618', 120, 130, 1], [7, '#3f2712', 150, 150, 2], [5, '#2b1a0c', 120, 120, 3]]) for (let i = 0; i < n; i++) { const x = (i + hash(i, k) * 0.7) * W / n, w = 26 + hash(i, k, 1) * 40 * (k * 0.5 + 0.5), up = a + hash(i, k, 2) * 130, dn = b + hash(i, k, 3) * 120; wrap(W, o => { spike(c, x + o, 0, w, up, col); spike(c, x + o + 30, H, w * 1.2, -dn, col); if (hash(i, k, 4) < 0.3) { spike(c, x + o, 0, w * 0.8, H * 0.7, col); spike(c, x + o, H, w * 0.8, -H * 0.7, col); } }); }
+        for (const [x, w, s] of [[330, 74, 1], [720, 96, -1], [1060, 60, 1]]) wrap(W, o => giant(c, [[x + o, -10, w], [x + o + s * 60, 170, w * 0.8], [x + o - s * 10, 330, w * 0.7], [x + o + s * 70, H + 10, w * 0.95]], '#24150a', '#3b2411'));
+        for (const [x, y, s] of [[150, 410, 1.5], [215, 424, 1], [545, 330, 1.2], [835, 452, 1.7], [900, 462, 1.1]]) { halo(c, x, y - 24 * s, 80 * s, 'rgba(255,186,96,.4)'); c.fillStyle = '#2b1a0c'; c.beginPath(); c.moveTo(x - 62 * s, H); c.bezierCurveTo(x - 46 * s, y + 60, x - 44 * s, y - 2, x, y - 3); c.bezierCurveTo(x + 48 * s, y - 2, x + 46 * s, y + 60, x + 66 * s, H); c.fill(); amber(c, x, y, s, x); }
+        fade(c, W, H, 0.26);
+      },
+      near(c, W, H) {
+        for (let i = 0; i < 12; i++) { const x = (i + hash(i, 31) * 0.6) * W / 12, w = 18 + hash(i, 32) * 26, h = 50 + hash(i, 33) * 90; wrap(W, o => { c.fillStyle = '#1f1309'; c.fillRect(x + o - 60, 0, 120, 34); spike(c, x + o, 32, w, h, '#1f1309'); spike(c, x + o - w * 0.3, 32, w * 0.3, h * 0.8, '#35210f'); }); }
+        for (const [x, w, s] of [[70, 58, 1], [590, 78, -1]]) wrap(W, o => { giant(c, [[x + o, -10, w], [x + o + s * 34, 150, w * 0.72], [x + o - s * 22, 300, w * 0.66], [x + o + s * 20, 450, w * 0.8], [x + o - s * 10, H + 10, w * 1.3]], '#2c1a0c', '#4a2f18'); giant(c, [[x + o + s * 20, 110, w * 0.4], [x + o + s * 100, 210, w * 0.28], [x + o + s * 128, 330, 2]], '#2c1a0c', '#4a2f18'); });
+        for (let i = 0; i < 9; i++) root(c, 140 + i * 88, 20, 70 + hash(i, 34) * 120, 5, i + 40, '#3a2414'); fade(c, W, H, 0.3);
+      },
+      moving(c, now, cx, VW, H) {                   // spores, rising
+        c.fillStyle = '#ffd08a'; for (let i = 0; i < 26; i++) { const d = 0.3 + hash(i, 3) * 0.4; let x = (hash(i, 4) * VW + Math.sin(now * 0.5 + i * 2) * 26 - cx * d) % VW; if (x < 0) x += VW; const u = (hash(i, 5) + now * (0.02 + hash(i, 1) * 0.03)) % 1, s = 1.6 + hash(i, 2) * 1.8; c.globalAlpha = 0.75 * Math.sin(Math.PI * u); c.fillRect(x, H * (1 - u), s, s); } c.globalAlpha = 1;
+      }
+    },
+
     /* the hall: nothing but him and the gate he keeps shut */
     hall: {
       pal: { wall: [345, 17, 12], rock: [340, 10, 30], bg: '#14090d', dark: '8,3,6', night: 0.945, wax: 0.15, lift: 0, edge: '' }, farW: 1152, nearW: 832,
@@ -266,11 +305,12 @@
     const A = PLACES[a].pal, B = PLACES[b].pal, s = u * STEPS, i0 = Math.floor(s), f = s - i0, X = VW * 0.46, Y = H * 0.56, ox = s * SX - X, oy = s * SY - Y;   // world = picture + (ox, oy)
     const deep = y => lim((y / SY - 1) / (STEPS - 3), 0, 1), col = (P, k, dl, x, y) => `hsl(${P[k][0] + hash(x, y, 1) * 10},${P[k][1]}%,${P[k][2] + dl + hash(x, y, 3) * 5}%)`, pick = (x, y) => hash(x, y, 9) < deep(y + 40) ? B : A;
     c.fillStyle = '#0c070d'; c.fillRect(0, 0, VW, H); c.save(); c.translate(-ox, -oy);
-    for (let y = Math.floor(oy / 24) * 24; y < oy + H; y += 24) for (let x = Math.floor(ox / 48) * 48 - ((y / 24) & 1 ? 24 : 0); x < ox + VW; x += 48) { c.fillStyle = col(pick(x, y), 'wall', 0, x, y); c.fillRect(x + 1, y + 1, 46, 22); }
+    for (let y = Math.floor(oy / 24) * 24; y < oy + H; y += 24) for (let x = Math.floor(ox / 48) * 48 - ((y / 24) & 1 ? 24 : 0); x < ox + VW; x += 48) { const Q = pick(x, y); c.fillStyle = col(Q, 'wall', 0, x, y); if (Q.rough) { const h = hash(x, y, 5); ell(c, x + 24, y + 12, 27 + h * 8, 15 + h * 5, c.fillStyle, h - 0.5); ell(c, x + 18, y + 7, 14, 4, 'rgba(255,220,170,.05)', h - 0.5); } else c.fillRect(x + 1, y + 1, 46, 22); }
     const first = Math.floor(ox / SX) - 1, last = Math.ceil((ox + VW) / SX) + 1;
     for (let i = first; i <= last; i++) {           // what waits below comes into view on the wall
       const x = i * SX, y = i * SY; if (i < 3 || i % 2) continue;
-      if (b === 'galleries') chainLine(c, x + 20, y - 190, y - 70 - hash(i, 2) * 50, '#4a5570');
+      if (b === 'caverns') { if (y > 90) root(c, x + 10, y - 200, 70 + hash(i, 2) * 60, 8, i, '#4a301b'); if (y > 140 && i % 4 === 1) { halo(c, x + 20, y - 80, 46, 'rgba(255,176,84,.4)'); amber(c, x + 20, y - 62, 0.9, i); } }
+      else if (b === 'galleries') chainLine(c, x + 20, y - 190, y - 70 - hash(i, 2) * 50, '#4a5570');
       else if (b === 'catacomb') { c.fillStyle = '#0b0605'; c.beginPath(); c.moveTo(x, y - 60); c.lineTo(x, y - 96); c.quadraticCurveTo(x + 23, y - 122, x + 46, y - 96); c.lineTo(x + 46, y - 60); c.fill(); if (i % 4) { skull(c, x + 14, y - 60, 1.1); skull(c, x + 32, y - 60, 1.1); } else for (let q = 0; q < 4; q++) snuffed(c, x + 8 + q * 10, y - 60, 12 + hash(i, q) * 16, 6); }
     }
     for (let i = first; i <= last; i++) {           // stone above and below the stairs

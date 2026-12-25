@@ -131,22 +131,35 @@
       c.save(); c.scale(1 + low * 0.03, 1 - low * 0.03); c.fillStyle = '#4d4350'; c.beginPath(); c.moveTo(-12, 13); c.quadraticCurveTo(-13, -7, 0, -17); c.quadraticCurveTo(13, -7, 12, 13); c.closePath(); c.fill();
       c.fillStyle = '#6d5f6b'; c.beginPath(); c.moveTo(-7, -3); c.quadraticCurveTo(0, -15, 7, -3); c.closePath(); c.fill(); ell(c, 1.5, -5, 5.5, 4.5, '#0a060c'); circ(c, -0.7, -5, 1.4, '#ffd34a'); circ(c, 3.7, -5, 1.4, '#ffd34a'); c.restore();
       if (!up) cap(); if (st === 'stuck') for (let i = 0; i < 3; i++) circ(c, Math.cos(t * 5 + i * 2.1) * 9, -21 + Math.sin(t * 5 + i * 2.1) * 3, 1.4, '#ffe38a');
+    },
+    blob(c, e, t) {                                // the Wax Blob of Candle Crypt: flat before it hops, tall in the air. The halves have no wick
+      const r = e.r, w = e.st === 'wind' ? Math.min(1, e.t / 0.3) : 0, sq = e.st === 'hop' || e.st === 'born' ? -0.16 : 0.07 * Math.sin(t * 6) + 0.05 + w * (0.24 + 0.03 * Math.sin(t * 44)), rx = r * (1 + sq), ry = r * (1 - sq); c.translate(0, r - ry);
+      ell(c, 0, 2, rx, ry - 2, '#7a5a1e'); ell(c, 0, 0, rx * 0.92, ry * 0.87, '#b08a34'); for (const [a, b, k] of [[-0.4, 0.1, 0.18], [0.35, -0.2, 0.14], [0.1, 0.45, 0.12]]) ell(c, a * rx, b * ry, rx * k, ry * k * 0.8, 'rgba(60,40,10,.35)');
+      for (const d of [-0.55, 0.1, 0.6]) { const h = Math.min(r * (0.3 + 0.2 * Math.abs(Math.sin(t * 2 + d * 5))), ry * 0.5); c.fillStyle = '#6a4c18'; rr(c, d * rx - 2.5, ry * 0.45, 5, h + 1, 2.4); c.fill(); c.fillStyle = '#a07c2c'; rr(c, d * rx - 2, ry * 0.35, 4, h, 2); c.fill(); }
+      ell(c, -r / 3, -ry * 0.42, r / 4, r / 6, 'rgba(255,240,190,.3)', -0.5); if (!e.small) { c.strokeStyle = '#2a1a12'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -ry + 2); c.lineTo(2, -ry - 5); c.stroke(); }
+      const ew = r / 3.2, eh = r / 6; for (const s of [-1, 1]) { const x = s * r * 0.32 + e.face * r * 0.14; c.fillStyle = '#2a1406'; c.beginPath(); c.moveTo(x - ew * 0.6, -eh * 1.6 * (s > 0 ? 0.4 : 1)); c.lineTo(x + ew * 0.6, -eh * 1.6 * (s > 0 ? 1 : 0.4)); c.lineTo(x + ew * 0.5, eh); c.lineTo(x - ew * 0.5, eh); c.closePath(); c.fill(); circ(c, x, eh * 0.1, Math.max(1.3, r / 10), '#ff3b3b'); }
+    },
+    gloom(c, e, t) {                               // a knot of dark, and two white eyes
+      c.scale(1.25, 1.25); for (let i = 0; i < 6; i++) { const a = t * 1.5 + i * 1.05; circ(c, Math.cos(a) * 7, Math.sin(a) * 5, 12.2, 'rgba(92,70,122,.34)'); } for (let i = 0; i < 6; i++) { const a = t * 1.5 + i * 1.05; circ(c, Math.cos(a) * 7, Math.sin(a) * 5, 10.6, 'rgba(8,4,14,.85)'); }
+      circ(c, 0, 0, 13, '#07030c'); for (const s of [-1, 1]) circ(c, s * 4.5 + e.face, -2, 2.6, '#fff');
     }
   };
   const mixv = (a, b, k) => a + (b - a) * k, tiltOf = e => e.st === 'dash' ? e.dir * 0.32 : e.st === 'wind' ? -e.dir * 0.2 : 0;     // how far a Shade leans
   const EYES = { bat: [[-2.4, -6], [2.4, -6]], skull: [[-5, -3], [5, -3]], spider: [[-4, 2], [4, 2]], charger: [[14, -2]],
-    shade: (e, t) => { const y = Math.sin(t * 3) * 3 - 6, a = tiltOf(e), C = Math.cos(a) * 1.52, S = Math.sin(a) * 1.52; return [-1, 1].map(s => { const x = s * 2.8 + e.face; return [x * C - y * S, x * S + y * C]; }); }, snuffer: e => [[-1 * e.face, -6.4], [5 * e.face, -6.4]] };
-  const FOOT = { bat: 0, skull: 17, spider: 0, charger: 14, shade: 0, snuffer: 17 };   // from the centre to the floor: larger, but the feet stay down
-  function body(c, e, x, y, t) { c.save(); c.translate(x, y - FOOT[e.k] * (BIG - 1)); c.scale(BIG, BIG); FOES[e.k](c, e, t); if (e.hot > 0) circ(c, 0, 0, e.r + 2, 'rgba(255,245,220,.6)'); c.restore(); }
+    shade: (e, t) => { const y = Math.sin(t * 3) * 3 - 6, a = tiltOf(e), C = Math.cos(a) * 1.52, S = Math.sin(a) * 1.52; return [-1, 1].map(s => { const x = s * 2.8 + e.face; return [x * C - y * S, x * S + y * C]; }); }, snuffer: e => [[-1 * e.face, -6.4], [5 * e.face, -6.4]],
+    blob: e => [-1, 1].map(s => [s * e.r * 0.32 + e.face * e.r * 0.14, 1.5]), gloom: e => [-1, 1].map(s => [(s * 4.5 + e.face) * 1.25, -2.5]) };
+  const FOOT = { bat: 0, skull: 17, spider: 0, charger: 14, shade: 0, snuffer: 17, blob: 17, gloom: 0 };   // from the centre to the floor: larger, but the feet stay down
+  const footOf = e => e.small ? e.r : FOOT[e.k];
+  function body(c, e, x, y, t) { c.save(); c.translate(x, y - footOf(e) * (BIG - 1)); c.scale(BIG, BIG); FOES[e.k](c, e, t); if (e.hot > 0) circ(c, 0, 0, e.r + 2, 'rgba(255,245,220,.6)'); c.restore(); }
   function foe(c, e, x, y, t) {
     if (e.k === 'spider') { c.strokeStyle = 'rgba(220,210,230,.5)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(e.hx, e.hy - 200 * (e.open ? 1 : 0) - 8); c.lineTo(x + (e.st === 'wind' ? Math.sin(t * 60) * 2.5 : 0), y); c.stroke(); }
     body(c, e, x, y, t);
   }
   /* above the darkness: a hint of its shape, and its eyes */
   function foeDark(c, e, x, y, t) {
-    c.save(); c.globalAlpha = e.k === 'shade' && !e.lit ? 0.5 : 0.14; body(c, e, x, y, t); c.restore();
-    const F = e.k === 'charger' ? e.face : 1, own = EYES[e.k], col = e.k === 'shade' ? '#e8ddff' : e.k === 'snuffer' ? '#ffd34a' : '#ff4d6d', r = e.k === 'shade' ? (e.st === 'wind' ? 3.6 : 2.9) : 2.1;
-    for (const [a, b] of typeof own === 'function' ? own(e, t) : own) circ(c, x + (a * F + (e.k === 'skull' ? e.face * 2.5 : 0)) * BIG, y + b * BIG - FOOT[e.k] * (BIG - 1), r, col);
+    c.save(); c.globalAlpha = e.k === 'gloom' ? 0.6 : e.k === 'shade' && !e.lit ? 0.5 : 0.14; body(c, e, x, y, t); c.restore();
+    const F = e.k === 'charger' ? e.face : 1, own = EYES[e.k], col = e.k === 'shade' ? '#e8ddff' : e.k === 'snuffer' ? '#ffd34a' : e.k === 'gloom' ? '#ffffff' : '#ff4d6d', r = e.k === 'shade' ? (e.st === 'wind' ? 3.6 : 2.9) : e.k === 'gloom' ? 3.2 : 2.1;
+    for (const [a, b] of typeof own === 'function' ? own(e, t) : own) circ(c, x + (a * F + (e.k === 'skull' ? e.face * 2.5 : 0)) * BIG, y + b * BIG - footOf(e) * (BIG - 1), r, col);
   }
   function foeSigns(c, e, x, y, t) {               // a clear mark before it strikes
     if (e.k === 'snuffer' && (e.st === 'wind' || e.st === 'leap')) floorMark(c, e.tx, e.floor, 30, e.st === 'leap' || e.t > 0.5, t);     // where the cap will come down
@@ -363,6 +376,13 @@
       c.stroke();
     }
   }
+  /* a great mushroom that throws him up. (x, y): foot of the stem; b: how far the cap is pressed down (js/shrooms.js) */
+  function shroom(c, x, y, b, now) {
+    const d = b * 9, w = 1 + b * 0.1; c.fillStyle = '#c9b48c'; c.beginPath(); c.moveTo(x - 11, y); c.quadraticCurveTo(x - 5, y - 9, x - 8, y - 19 + d); c.lineTo(x + 8, y - 19 + d); c.quadraticCurveTo(x + 5, y - 9, x + 11, y); c.fill(); c.fillStyle = '#a08a62'; c.fillRect(x + 2, y - 17 + d, 4, 15 - d);
+    c.save(); c.translate(x, y - 14 + d); c.scale(w, 1 - b * 0.24); ell(c, 0, 0, 40, 6, '#2c5a4c'); for (let i = -4; i <= 4; i++) { c.fillStyle = 'rgba(190,255,220,.3)'; c.fillRect(i * 8 - 0.8, -4, 1.6, 8); }
+    c.fillStyle = '#4fa886'; c.beginPath(); c.moveTo(-46, 0); c.bezierCurveTo(-42, -23, 42, -23, 46, 0); c.quadraticCurveTo(0, -5, -46, 0); c.fill(); c.fillStyle = '#86dcb2'; c.beginPath(); c.moveTo(-40, -5); c.bezierCurveTo(-32, -21, 32, -21, 40, -5); c.quadraticCurveTo(0, -17, -40, -5); c.fill();
+    for (const [a, h, r] of [[-25, -8.5, 3.6], [-7, -11.5, 4.6], [13, -10.5, 3.8], [29, -7, 3]]) ell(c, a, h, r, r * 0.55, '#e4ffee'); c.restore();
+  }
   const DECOR = {
     grave(c, x, y) {
       c.fillStyle = `hsl(${pal.wall[0]},9%,25%)`; c.beginPath(); c.moveTo(x + 6, y); c.lineTo(x + 6, y - 30); c.arc(x + 24, y - 30, 18, Math.PI, 0); c.lineTo(x + 42, y); c.fill();
@@ -406,6 +426,25 @@
   };
 
   /* ---------- the level, painted once, in pieces ---------- */
+  /* living rock instead of masonry (pal.rough): lumps that go on from tile to tile, worn round where the stone ends */
+  const dirt = (l, k = 0) => `hsl(${pal.rock[0] + k * 8 - 4},${pal.rock[1] + 4}%,${l}%)`;
+  function rock(c, at, tx, ty, x, y, h) {
+    const up = at(tx, ty - 1) !== 1 && ty > 0, dn = at(tx, ty + 1) !== 1 && ty < h - 1, lf = at(tx - 1, ty) !== 1, rt = at(tx + 1, ty) !== 1; let d = 4;      // how deep in the rock: tiles to the nearest air, on any side
+    for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) { const n = Math.max(Math.abs(i), Math.abs(j)) - 1; if (n < d && n >= 0 && ty + j < h && at(tx + i, ty + j) !== 1) d = n; }
+    const L0 = pal.rock[2] - 9 - d * 3.4; c.save(); c.beginPath(); c.rect(x, y, T, T); c.clip(); c.fillStyle = dirt(L0 - 3); c.fillRect(x, y, T, T);
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const a = tx + i, b = ty + j, h = hash(a, b, 11), px = (a + 0.2 + hash(a, b, 12) * 0.6) * T, py = (b + 0.2 + hash(a, b, 13) * 0.6) * T, r = 17 + h * 15; ell(c, px, py + 3, r * 1.25, r * 0.8, dirt(L0 - 6, h), h - 0.5); ell(c, px, py, r * 1.2, r * 0.72, dirt(L0 + h * 4, h), h - 0.5); ell(c, px - r * 0.3, py - r * 0.3, r * 0.6, r * 0.2, dirt(L0 + 4 + h * 3, h), h - 0.5); }
+    for (const [on, ex] of [[lf, x], [rt, x + T]]) if (on) { const s = ex === x ? 1 : -1; for (let i = 0; i < 3; i++) { const h = hash(tx, ty * 3 + i, 14); ell(c, ex + s, y + 8 + i * 16, 6 + h * 7, 11, dirt(pal.rock[2] + 1 + h * 6, h)); } }
+    if (dn) for (let i = 0; i < 3; i++) { const h = hash(tx * 3 + i, ty, 15); ell(c, x + 8 + i * 16, y + T, 12, 6 + h * 7, dirt(pal.rock[2] - 3 + h * 5, h)); }
+    if (up) { for (let i = 0; i < 3; i++) { const h = hash(tx * 3 + i, ty, 16); ell(c, x + 8 + i * 16, y + 5, 13, 9 + h * 6, dirt(pal.rock[2] - 1 + h * 5, h)); } c.fillStyle = dirt(pal.rock[2] + 13); c.fillRect(x, y, T, 3.5); c.fillStyle = dirt(pal.rock[2] + 6); for (let i = 0; i < 4; i++) c.fillRect(x + i * 12, y + 3, 11, 2 + hash(tx, i, 17) * 4); }
+    c.restore();
+    if (dn) for (let i = 0; i < 2; i++) { const h = hash(tx * 2 + i, ty, 18); if (h > 0.25) { const w = 6 + h * 7, a = x + 12 + i * 24, l = 10 + h * h * 40; c.fillStyle = dirt(pal.rock[2] - 7); c.beginPath(); c.moveTo(a - w, y + T - 3); c.lineTo(a + w, y + T - 3); c.lineTo(a + 1, y + T + l); c.fill(); c.fillStyle = dirt(pal.rock[2] + 3); c.beginPath(); c.moveTo(a - w, y + T - 3); c.lineTo(a - w * 0.2, y + T - 3); c.lineTo(a, y + T + l); c.fill(); } }
+    if (up && hash(tx, ty, 19) < 0.3) { c.fillStyle = '#6f7a3c'; for (let i = 0; i < 5; i++) { const a = x + 6 + i * 8 + hash(tx, i, 20) * 5; c.beginPath(); c.moveTo(a - 2, y + 1); c.lineTo(a + 2, y + 1); c.lineTo(a + hash(tx, i, 21) * 6 - 3, y - 4 - hash(tx, i, 22) * 5); c.fill(); } }
+  }
+  function rootPlank(c, at, tx, ty, x, y) {        // a thick root, as good as a plank
+    const lf = at(tx - 1, ty) !== 2, rt = at(tx + 1, ty) !== 2; c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(x, y + 13, T, 4); c.fillStyle = '#5a3c22'; rr(c, x - (lf ? 7 : 1), y, T + (lf ? 7 : 1) + (rt ? 7 : 1), 14, lf || rt ? 6 : 0.1); c.fill(); c.fillStyle = '#8a6238'; c.fillRect(x - (lf ? 3 : 0), y, T + (lf ? 3 : 0) + (rt ? 3 : 0), 3.5);
+    c.strokeStyle = '#3c2614'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x, y + 7); c.quadraticCurveTo(x + 24, y + 5 + hash(tx, ty) * 5, x + T, y + 7); c.stroke();
+    for (let i = 0; i < 2; i++) { const a = x + 8 + hash(tx, i, 23) * 32, l = 9 + hash(tx, i, 24) * 22; c.strokeStyle = '#4a301b'; c.lineWidth = 2.6 - i; c.beginPath(); c.moveTo(a, y + 12); c.quadraticCurveTo(a + 5, y + 12 + l * 0.5, a - 2, y + 12 + l); c.stroke(); }
+  }
   function drips(c, tx, ty, y) { if (pal.wax > 0.5) for (let i = 0; i < 4; i++) if (hash(tx * 5 + i, ty) < 0.55) { c.fillStyle = i % 2 ? '#94866c' : '#83765e'; rr(c, tx * T + 3 + i * 12, y, 5, 8 + hash(tx * 5 + i, ty, 2) * 17, 2.5); c.fill(); } }
   function slice(c, L, i, N, j, M) {
     c.translate(-i * N * T, -j * M * T); const q = L.collapse;
@@ -421,6 +460,7 @@
     for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
       if (L.slab(tx, ty) !== loose) continue;
       const v = at(tx, ty), x = tx * T, y = ty * T;
+      if (pal.rough) { if (v === 1) rock(c, at, tx, ty, x, y, L.h); else if (v === 2) rootPlank(c, at, tx, ty, x, y); continue; }
       if (v === 1) {
         c.fillStyle = pal.bg; c.fillRect(x, y, T, T); c.save(); c.beginPath(); c.rect(x, y, T, T); c.clip(); bricks(c, x, y, T, T, 5 + pal.lift); c.restore();
         // deeper stone is darker
@@ -489,5 +529,5 @@
     c.restore(); return all * z;
   }
 
-  window.Art = { chandelier, wreck, raft, snuffer, snufferSigns, debris, crackedFloor, coffin, darkWall, hush, slab, omen, hint, T, pal, circ, rr, glowDot, flame, candle, urn, foe, foeDark, foeSigns, torch, miniCandle, cage, flareStick, pickup, RELIC, warden, wardenSigns, bars, bossBar, slice, gate, DECOR, bricks, ell, lim, waxBar, hash };
+  window.Art = { shroom, chandelier, wreck, raft, snuffer, snufferSigns, debris, crackedFloor, coffin, darkWall, hush, slab, omen, hint, T, pal, circ, rr, glowDot, flame, candle, urn, foe, foeDark, foeSigns, torch, miniCandle, cage, flareStick, pickup, RELIC, warden, wardenSigns, bars, bossBar, slice, gate, DECOR, bricks, ell, lim, waxBar, hash };
 })();

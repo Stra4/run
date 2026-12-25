@@ -61,3 +61,5 @@ body:not(.touch) .fortouch{display:none!important}
 .tb.on{background:rgba(255,177,46,.45);border-color:var(--amber)}
 @media (orientation:portrait){#dpad{bottom:calc(9vh + var(--sb))}#bFire{bottom:calc(20vh + var(--sb))}#bFlare{bottom:calc(20vh + var(--sb) + var(--b) + 24px)}#bJump{right:calc(18px + var(--sr) + var(--b)*.6);bottom:calc(5vh + var(--sb))}}
 @media (max-height:430px){#ov{gap:9px}#ov p{font-size:15px}#ov .small{font-size:13px}#ov.clear{gap:5px}#ov.title button.main{min-height:50px}#ov.title{gap:8px;padding-top:8px;padding-bottom:8px}}
+/* test buttons on a small phone held sideways: one row for each stage */
+@media (max-height:420px){#ov.title .stages{gap:4px}#ov.title .stages .row{flex-wrap:nowrap;gap:4px}#ov.title .stages button{min-height:38px;padding:0 8px;font-size:14px;gap:5px}#ov.title .stages button[data-x]{font-size:11px;min-height:28px;padding:0 5px;white-space:nowrap}}
