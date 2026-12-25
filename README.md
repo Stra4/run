@@ -24,6 +24,7 @@ js/allies.js        freed candles that fight beside him (PAL), chandeliers (FALL
 js/moments.js       the floor that gives way (CAVE), the chase (CHASE), coffins in the way
 js/water.js         black water and the coffins that sink in it (RAFT)
 js/shrooms.js       the great mushrooms that throw him up (SHROOM)
+js/silk.js          webs that burn, silk that holds his feet, the shadow of the one who spun it (SILK)
 js/lift.js          the platform that goes down the shaft with him, and the foes that come on the way (LIFT)
 js/greatblob.js     The Great Blob: attacks and numbers (GREAT)
 js/progress.js      the bookmark (go on from the last torch) and the one to three flames of each stage
@@ -38,9 +39,11 @@ tests/bots.js       the players: whole stages, careful and blind for the three b
 1. The Broken Stairs: chapel, the floor gives way, hanging galleries, The Great Snuffer
 2. The Warden's Stair: catacomb, the flooded part of it, the chase, The Warden
 3. The Rootway (The Caverns): mushrooms, the first Wax Blob, the first Gloom, an ambush, the great climb, the shaft, The Great Blob
+4. The Silk Nest (The Caverns), first half: webs that burn, eggs, the tunnel, her shadow, the hollow, the larder
 
 Enemies: Bat, Skull, Spider, Charger, Snuffer (a cap in front of him) Shade (only hurt in the light),
-Wax Blob (hops, and falls apart into two) and Gloom (swallows the light, a flare dissolves it).
+Wax Blob (hops, and falls apart into two) and Gloom (swallows the light, a flare dissolves it),
+Egg (opens when he stays near: break or burn it first) and the two Mites that crawl out of it.
 Relics, about 12 seconds of fire each: Triple Spark, Piercing Flame, Crystal Prism, Ember Breath. Up to two freed candles stay and fight.
 
 Flares, the relic weapon and friends come along to the next stage. The title screen lists every stage, with shortcuts

@@ -24,10 +24,10 @@ function setMoments() {                            // at the start of a stage
 }
 function resetMoments(x0) {                        // from fill(): the start, or back at a torch
   coffins = coffins.filter(o => o.x <= x0).concat((L.coffins || []).map(([c, r]) => ({ x: (c + 0.5) * T, y: r * T, c, r, hp: 2, hot: 0 })).filter(o => o.x > x0));
-  solidCoffins(); G = makeSnuffer(); GB = makeGreat(); resetLift();
+  resetSilk(x0); solidCoffins(); G = makeSnuffer(); GB = makeGreat(); resetLift();
   if (chase) { const past = P.check.x > chase.gate * T; chase.st = past ? 'done' : 'wait'; chase.k = 0; if (past) L.bars = [chase.gate]; for (const v of vigils) if (v.path) { v.dark = past; v.k = past ? 0 : 1; } }
 }
-function solidCoffins() { L.solid.clear(); for (const o of coffins) if (o.hp > 0) for (const d of [1, 2]) L.solid.add((o.r - d) * L.w + o.c); }
+function solidCoffins() { L.solid.clear(); for (const o of coffins) if (o.hp > 0) for (const d of [1, 2]) L.solid.add((o.r - d) * L.w + o.c); solidSilk(); }
 function hitCoffin(o, n, b) {
   o.hp -= n; o.hot = 0.07; puff(b.x, b.y, '#ffcf5a', 4); if (o.hp > 0) { snd(260, 0.07, 'square', 0.03, 150); return; }
   solidCoffins(); kick(0.25); hitStop = Math.max(hitStop, 0.02); snd(170, 0.2, 'square', 0.05, 60); Sound.hiss(0.16, 0.08, 1500);

@@ -41,7 +41,7 @@ function fit() {
   cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
   VW = VIEW_H * lim(w / h, 4 / 3, 20 / 9); S = Math.min(w / VW, h / VIEW_H);
   OX = (w - VW * S) / 2; OY = (h - VIEW_H * S) * (h > w ? 0.2 : 0.5);   // portrait: picture up, thumbs below
-  slices.clear(); layers.clear(); slabPic = null; shaftPic = null; rig = {}; thumbsKey = '';
+  slices.clear(); layers.clear(); slabPic = null; shaftPic = null; silkPics.clear(); rig = {}; thumbsKey = '';
 }
 
 /* the part of the picture that the thumbs leave free: { l, r } in game pixels (all of it with a keyboard, or on an upright phone) */
@@ -79,9 +79,9 @@ function newGame(i = 0, keep = null, from = 0) {   // keep: the hero who comes f
   setPals(with_);
   if (keep) { P.flares = Math.max(FEEL.flares, keep.flares); P.weapon = keep.weapon; P.ammo = keep.ammo; }
   shots = []; parts = []; broken = 0; runT = 0; hitStop = 0; shake = 0;
-  score = { foes: 0, deaths: 0, missed: 0, part: !!from }; marked = false; rank = null; torches = L.torches.map(([c, r]) => ({ x: (c + 0.5) * T, y: r * T, lit: false })); setMoments(); setWater(); setShrooms(); born = [];
+  score = { foes: 0, deaths: 0, missed: 0, part: !!from }; marked = false; rank = null; torches = L.torches.map(([c, r]) => ({ x: (c + 0.5) * T, y: r * T, lit: false })); setMoments(); setWater(); setShrooms(); setSilk(); born = [];
   ambushes = (L.ambush || []).map(a => ({ ...a, st: 'wait', k: 0 })); urns = []; foes = []; cages = []; picks = []; chands = []; fill(-1);
-  if (from) { for (const q of torches) if (q.x <= x) q.lit = true; foes = foes.filter(e => e.x > x); for (const a of ambushes) if (a.x0 * T < x) a.st = 'done'; }
+  if (from) { for (const q of torches) if (q.x <= x) q.lit = true; foes = foes.filter(e => e.x > x); for (const a of ambushes) if (a.x0 * T < x) a.st = 'done'; clearSilk(x); }
   moveCam(1); cam.px = cam.x; cam.py = cam.y;
   banner = { t: L.name, d: L.world, l: 2.6, ml: 2.6 };
 }
@@ -173,7 +173,7 @@ function movePlayer(dt) {
   P.crouch = lim(P.crouch + (duck ? 1 : -1) * dt * 14, 0, 1);
 
   // run
-  const want = ix * FEEL.run, rate = ix && Math.sign(P.vx) !== -ix ? (P.ground ? FEEL.accel : FEEL.airAccel) : (P.ground ? FEEL.brake : ix ? FEEL.airAccel * 1.4 : FEEL.airBrake);
+  const want = ix * FEEL.run * (onSilk() ? SILK.slow : 1), rate = ix && Math.sign(P.vx) !== -ix ? (P.ground ? FEEL.accel : FEEL.airAccel) : (P.ground ? FEEL.brake : ix ? FEEL.airAccel * 1.4 : FEEL.airBrake);
   P.vx += lim(want - P.vx, -rate * dt, rate * dt);
   if (P.shove > 0) { P.shove -= dt; P.vx = -560; }    // the heat of the Warden throws him back
 
@@ -253,6 +253,7 @@ function moveShots(dt) {
     b.x += b.vx * dt; b.y += b.vy * dt; b.l -= dt;
     const box = (o, w, h) => o.hp > 0 && b.l > 0 && !b.hit.has(o) && Math.abs(b.x - o.x) < w && b.y > o.y - h && b.y < o.y + 3;
     const took = o => { if (b.k === 'pierce' || b.k === 'blaze') b.hit.add(o); else b.l = 0; };
+    if (silk.size && shotAtSilk(b)) { b.l = 0; continue; }
     const wet = waterAt(b.x); if (wet && b.y > surface(wet)) { b.l = 0; if (b.k !== 'blaze') { ripple(b.x, 3); part(b.x, surface(wet) - 2, rnd(-10, 10), rnd(-50, -20), 0.4, 'rgba(200,214,222,.7)', 3); } continue; }
     for (const e of foes) {
       if (b.l <= 0 || b.hit.has(e)) continue; if (capStops(e, b)) { blockSpark(e, b); continue; }
@@ -283,7 +284,7 @@ function hitFoe(e, n, b) {
   if (e.hp <= 0) return; e.hp -= n; e.hot = 0.07; puff(b.x, b.y, '#ffcf5a', 4);
   if (e.hp > 0) { if (b.k !== 'blaze' && b.k !== 'pal') hitStop = Math.max(hitStop, 0.014); snd(340, 0.06, 'square', 0.025, 200); return; }
   score.foes++; hitStop = Math.max(hitStop, FEEL.hitStop); kick(0.3);
-  puff(e.x, e.y, { bat: '#bfae8a', skull: '#8a8090', spider: '#6a5a66', charger: '#7a6248', shade: '#6b5a90', snuffer: '#c9a046', blob: '#b08a34', gloom: '#3a2a4a' }[e.k], 16, 210); puff(e.x, e.y, '#ffb12e', 8, 160);
+  puff(e.x, e.y, { bat: '#bfae8a', skull: '#8a8090', spider: '#6a5a66', charger: '#7a6248', shade: '#6b5a90', snuffer: '#c9a046', blob: '#b08a34', gloom: '#3a2a4a', egg: '#d8cfe0', mite: '#5a4a5e' }[e.k], 16, 210); puff(e.x, e.y, '#ffb12e', 8, 160);
   for (let i = 0; i < 7; i++) part(e.x, e.y, b.vx * 0.2 + rnd(-140, 140), rnd(-240, -60), rnd(0.4, 0.8), '#3a3038', rnd(3, 6), 900);
   snd(160, 0.22, 'sawtooth', 0.05); Sound.hiss(0.15, 0.06, 1200); if (e.k === 'blob' && !e.small) split(e);
 }
@@ -319,7 +320,7 @@ function moveFlares(dt) {
 function blast(f, y) {
   f.gone = true; const R = FEEL.flareRadius, o = { x: f.x, y, vx: 0 }, near = (e, h = 0) => Math.hypot(e.x - f.x, e.y - h - y) < R + 10;
   booms.push({ x: f.x, y, l: 0.35 }); glows.push({ x: f.x, y: y - 6, l: 5 });   // the flash, then light that stays a while
-  hitStop = Math.max(hitStop, 0.07); kick(0.6);
+  hitStop = Math.max(hitStop, 0.07); kick(0.6); burnAround(f.x, y, R + 20);
   for (const e of foes) if (near(e)) hitFoe(e, FEEL.flareDamage, o); for (const u of urns) if (u.hp > 0 && near(u, 15)) { u.hp = 1; hitUrn(u, o); } for (const q of cages) if (near(q, 22)) hitCage(q, 9, o); for (const q of chands) if (near(q)) cutChand(q);
   for (const b of eb) if (near(b)) b.l = 0;
   if (bossUp()) {
@@ -387,11 +388,11 @@ function moveCam(k) {
 const stay = o => { o.px = o.x; o.py = o.y; };     // where it was, for the smooth picture between two steps
 function update(dt) {
   stay(P); stay(cam); for (const all of [shots, parts, foes, eb, flares, picks, friends, pals, chands, texts, debris, rafts]) for (const o of all) stay(o);
-  if (chase) stay(chase); if (G) { stay(G); stay(G.cap); } if (GB) { for (const o of GB.parts) stay(o); for (const o of GB.waves) stay(o); } if (lift) { lift.poff = lift.off; lift.pa = lift.a; } if (W) { stay(W.fist); for (const o of W.waves) stay(o); for (const o of W.stones) stay(o); }
+  if (chase) stay(chase); if (G) { stay(G); stay(G.cap); } if (GB) { for (const o of GB.parts) stay(o); for (const o of GB.waves) stay(o); } if (shade) stay(shade); if (lift) { lift.poff = lift.off; lift.pa = lift.a; } if (W) { stay(W.fist); for (const o of W.waves) stay(o); for (const o of W.stones) stay(o); }
   now += dt; shake = Math.max(0, shake - dt * 1.7);
   if (hitStop > 0) { hitStop -= dt; return; }
   runT += dt;
-  moveWater(dt); moveShrooms(dt); movePlayer(dt); movePals(dt); shootSparks(dt); moveShots(dt); moveFlares(dt); moveWorld(dt); moveChands(dt); moveAmbush(dt); moveBoss(dt); moveSnuffer(dt); moveGreat(dt); moveMoments(dt); moveLift(dt); if (P.warp <= 0) moveCam(dt);
+  moveWater(dt); moveShrooms(dt); moveSilk(dt); movePlayer(dt); movePals(dt); shootSparks(dt); moveShots(dt); moveFlares(dt); moveWorld(dt); moveChands(dt); moveAmbush(dt); moveBoss(dt); moveSnuffer(dt); moveGreat(dt); moveMoments(dt); moveLift(dt); if (P.warp <= 0) moveCam(dt);
   for (const u of urns) u.hot -= dt;
   for (const v of vigils) if (v.dark) v.k = Math.max(0, v.k - dt * 5); else if (v.k || Math.abs(P.x - v.x) < 100) v.k = Math.min(1, v.k + dt * 1.4);     // old candles wake as he passes
   for (const p of parts) { p.l -= dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (!p.g) { p.vx *= 1 - 2.2 * dt; p.vy *= 1 - 2.2 * dt; } }
@@ -476,7 +477,7 @@ function darkness(cx, cy, hx, hy, a, my) {
   };
   // where the far wall lets some light in
   for (const [z, f] of [[mixed.a, 1 - mixed.f], [mixed.b, mixed.f]]) if (f > 0) { const p = Places[z.place]; for (const [x, y, r, q] of p.lights) for (let i = Math.floor(cx * 0.3 / p.farW) - 1; i * p.farW < cx * 0.3 + VW + r; i++) hole(i * p.farW + x - cx * 0.3, y - sink(z, my), r, q * f); }
-  momentHoles(hole, cx, cy); if (G) snufferHoles(hole, cx, cy, a); if (GB) greatHoles(hole, cx, my, a); liftHoles(hole, cx, cy, my, a);
+  momentHoles(hole, cx, cy); if (G) snufferHoles(hole, cx, cy, a); if (GB) greatHoles(hole, cx, my, a); liftHoles(hole, cx, cy, my, a); silkHoles(hole, cx, my, a);
   for (const a of ambushes) if (a.k > 0) for (const x of [a.x0, a.x1]) hole((x + 0.5) * T - cx, a.y * T - 110 - cy, 170, 0.6 * a.k);
   for (const v of vigils) if (v.k) hole(v.x - cx, v.y - (v.path ? 50 : 22) - cy, (v.path ? 190 : 80) + Math.sin(now * 8 + v.x) * 2, (v.path ? 0.8 : 0.6) * v.k);
   if (L.boss) hole(L.boss.x * T - cx, L.boss.y * T - 20 - cy, 210 + opened() * 260, 0.45 + opened() * 0.5);
@@ -524,9 +525,10 @@ function draw(a = 1) {
   const seen = (x, m = 60) => x > cx - m && x < cx + VW + m;
   drawShaft(ctx, cy, a); ctx.save(); ctx.translate(0, -up);
   for (const q of ambushes) if (seen((q.x0 + q.x1) / 2 * T, 700)) Art.hush(ctx, q.x0 * T, (q.x1 + 1) * T, cy, VIEW_H);   // a calm wall behind an ambush: the foes stand out
+  drawShadow(ctx, a);
   if (L.boss) Art.seal(ctx, L.boss.x * T, L.boss.y * T, opened(), now);
   for (let i = Math.max(0, Math.floor(cx / (SL * T))); i <= Math.floor((Math.min(cx + VW, L.w * T) - 1) / (SL * T)); i++) for (let j = Math.max(0, Math.floor(my / (SR * T))); j <= Math.floor((Math.min(my + VIEW_H, L.h * T) - 1) / (SR * T)); j++) { const c = getSlice(i, j); ctx.drawImage(c, i * SL * T, j * SR * T, c.width / sliceK(), c.height / sliceK()); }
-  drawMoments(ctx, seen, a); drawRafts(ctx, seen, a); drawShrooms(ctx, seen);
+  drawMoments(ctx, seen, a); drawRafts(ctx, seen, a); drawShrooms(ctx, seen); drawSilk(ctx, seen);
   if (L.exit !== null && seen(L.exit * T)) Art.gate(ctx, L.exit * T + 24, exitY(), true, now);
   if (L.boss) Art.bars(ctx, L.boss.gate * T, L.boss.y * T, L.shut ? (W.phase === 1 && W.st === 'wake' ? Math.min(1, 0.12 + W.t * 5) : 1) : 0.12);
   for (const a of ambushes) if (a.k > 0) for (const x of [a.x0, a.x1]) if (seen(x * T)) Art.bars(ctx, x * T, a.y * T, a.k, 380);
@@ -558,14 +560,14 @@ function draw(a = 1) {
   if (L.boss) Art.sealLight(ctx, L.boss.x * T, L.boss.y * T, opened(), now, W && W.st !== 'gone');
   ctx.save(); ctx.translate(0, -up);
   for (let ty = Math.max(1, Math.floor(my / T)); ty <= Math.floor((my + VIEW_H) / T); ty++) for (let tx = Math.max(0, Math.floor(cx / T)); tx <= Math.min(L.w - 1, Math.floor((cx + VW) / T)); tx++) {
-    const v = L.at(tx, ty); if (!v || L.at(tx, ty - 1) === 1 || (L.lift && ty === L.liftRow && tx >= L.lift.x0 && tx <= L.lift.x1)) continue;
-    ctx.fillStyle = v === 1 ? (Art.pal.rough ? 'rgba(240,200,140,.3)' : 'rgba(190,165,215,.2)') : 'rgba(215,160,100,.24)'; ctx.fillRect(tx * T, ty * T, T, 2);
+    const v = L.at(tx, ty); if (!v || L.at(tx, ty - 1) === 1 || (v === 1 && L.solid.has(ty * L.w + tx) && silk.has(ty * L.w + tx)) || (L.lift && ty === L.liftRow && tx >= L.lift.x0 && tx <= L.lift.x1)) continue;
+    ctx.fillStyle = v === 1 ? (Art.pal.silk ? 'rgba(226,214,240,.3)' : Art.pal.rough ? 'rgba(240,200,140,.3)' : 'rgba(190,165,215,.2)') : 'rgba(215,160,100,.24)'; ctx.fillRect(tx * T, ty * T, T, 2);
   }
   {                                                // the sides of solid walls: never mistaken for the bricks far behind
     const x0 = Math.floor(cx / T), y0 = Math.floor(my / T);
     for (let ty = y0; ty <= y0 + VIEW_H / T + 1; ty++) for (let tx = x0; tx <= x0 + VW / T + 1; tx++) if (L.tile(tx, ty) === 1 && (ctx.fillStyle = Places[placeAt(tx, ty).place].pal.edge || 'rgba(0,0,0,0)')) { if (L.tile(tx - 1, ty) !== 1) ctx.fillRect(tx * T, ty * T, 3, T); if (L.tile(tx + 1, ty) !== 1) ctx.fillRect(tx * T + T - 3, ty * T, 3, T); if (L.tile(tx, ty + 1) !== 1 && ty < L.h - 1) ctx.fillRect(tx * T, ty * T + T - 3, T, 3); }
   }
-  drawShroomSigns(ctx, seen); ctx.restore(); tiltLift(ctx, a); drawLiftSigns(ctx, seen, a); if (greatUp()) Art.greatSigns(ctx, GB, GREAT, a, now);
+  drawShroomSigns(ctx, seen); drawSilkSigns(ctx, seen, a); ctx.restore(); tiltLift(ctx, a); drawLiftSigns(ctx, seen, a); if (greatUp()) Art.greatSigns(ctx, GB, GREAT, a, now);
   const here = e => seen(e.x) && (e.trap || !lifting());
   for (const e of foes) if (here(e)) Art.foeDark(ctx, e, mix(e.px, e.x, a), mix(e.py, e.y, a), e.clock);
   for (const e of foes) if (here(e)) Art.foeSigns(ctx, e, mix(e.px, e.x, a), mix(e.py, e.y, a), e.clock);
@@ -643,7 +645,7 @@ function clearStage() {
     facts = `<canvas id="rank" role="img" aria-label="${n} of 3 flames"></canvas><p class="goal">${goal}</p><p>Candles freed ${freed} of ${all} · Flame lost ${score.deaths}</p><p class="small">Time ${time(runT)}${best < 1e9 ? ` · Best ${time(best)}` : ''}${met ? ` · Foes ${beaten} of ${met}` : ''}</p>`;
   rank = { n, t: 0 };
   if (next) show('clear', `<h2>${L.boss ? 'The crypt is quiet' : 'Stage clear'}</h2><p>${L.boss ? 'The Warden has fallen, and the way down lies open.' : L.name}</p>${facts}<div class="row"><button class="main" data-a="next">Next stage</button><button data-a="start">Play again</button><button data-a="title">Title</button></div>`);
-  else show('clear', `<h2>Deeper still</h2><p>The roots go on, further down than any light has been. So will you, soon.</p>${facts}<div class="row"><button class="main" data-a="title">Title</button><button data-a="start">Play again</button></div>`);
+  else show('clear', `<h2>Deeper still</h2><p>Something very large moves behind the silk. It knows that you are here.</p>${facts}<div class="row"><button class="main" data-a="title">Title</button><button data-a="start">Play again</button></div>`);
 }
 /* the way down: up to 3 seconds between two stages, any key or touch skips it */
 const DESCENT = 2.8; let sceneT = 0;
@@ -653,7 +655,7 @@ addEventListener('keydown', e => { if (!e.repeat) arrive(); });
 addEventListener('pointerdown', arrive);
 function drawDescent() {
   const k = px(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#07040a'; ctx.fillRect(0, 0, cv.width, cv.height);
-  ctx.save(); ctx.setTransform(k, 0, 0, k, Math.round(dpr * OX), Math.round(dpr * OY)); ctx.beginPath(); ctx.rect(0, 0, VW, VIEW_H); ctx.clip(); Art.descent(ctx, VW, VIEW_H, sceneT / DESCENT, L.zones.at(-1).place, LEVELS[stage + 1].zones[0].place, now); ctx.restore();
+  ctx.save(); ctx.setTransform(k, 0, 0, k, Math.round(dpr * OX), Math.round(dpr * OY)); ctx.beginPath(); ctx.rect(0, 0, VW, VIEW_H); ctx.clip(); Art.descent(ctx, VW, VIEW_H, sceneT / DESCENT, L.zones.at(-1).place, LEVELS[stage + 1].below || LEVELS[stage + 1].zones[0].place, now); ctx.restore();
 }
 async function goFull() {
   const el = document.documentElement;

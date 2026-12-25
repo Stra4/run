@@ -63,3 +63,6 @@ body:not(.touch) .fortouch{display:none!important}
 @media (max-height:430px){#ov{gap:9px}#ov p{font-size:15px}#ov .small{font-size:13px}#ov.clear{gap:5px}#ov.title button.main{min-height:50px}#ov.title{gap:8px;padding-top:8px;padding-bottom:8px}}
 /* test buttons on a small phone held sideways: one row for each stage */
 @media (max-height:420px){#ov.title .stages{gap:4px}#ov.title .stages .row{flex-wrap:nowrap;gap:4px}#ov.title .stages button{min-height:38px;padding:0 8px;font-size:14px;gap:5px}#ov.title .stages button[data-x]{font-size:11px;min-height:28px;padding:0 5px;white-space:nowrap}}
+/* test builds on a phone: the shortcuts of the last two stages only, so that everything fits */
+@media (max-height:420px),(max-width:480px){#ov.title .stages .row:nth-last-child(n+3) [data-x]{display:none}}
+@media (max-height:420px){#ov.title .stages .row{min-height:0}#ov.title button.main{min-height:44px}#ov.title{gap:5px;padding-top:6px;padding-bottom:4px}}

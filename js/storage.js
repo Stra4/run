@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   const KEY = 'candlecryptrun.save.v1';
-  const DEFAULTS = { stage: 0, map: 3, wins: 0, bestTimes: {}, flames: {}, mark: null, settings: { muted: false } };
+  const DEFAULTS = { stage: 0, map: 4, wins: 0, bestTimes: {}, flames: {}, mark: null, settings: { muted: false } };
   let data = JSON.parse(JSON.stringify(DEFAULTS));
 
   const Save = window.Save = {
@@ -21,7 +21,9 @@
       // map 2 (build 10): two stages instead of four. The third and the hall of the Warden are now the second
       const n = Number.isInteger(data.stage) && data.stage > 0 ? data.stage : 0; data.stage = p.map >= 2 ? n : n >= 2 ? 1 : 0;
       // map 3 (build 15): the Caverns follow. Whoever had beaten the Warden, the end until then, goes on below his hall; flames, times and bookmark stay
-      if (!(p.map >= 3) && p.wins > 0) { data.stage = 2; data.crypt = p.wins; data.wins = 0; } data.map = 3;
+      if (!(p.map >= 3) && p.wins > 0) { data.stage = 2; data.crypt = p.wins; data.wins = 0; }
+      // map 4 (build 18): the nest follows. Whoever had come to the end of the Rootway goes on there
+      if (p.map === 3 && p.wins > 0) { data.stage = 3; data.wins = 0; } data.map = 4;
       for (const k of ['bestTimes', 'flames']) if (!data[k] || typeof data[k] !== 'object') data[k] = {};
     },
     get(k) { return data[k]; },

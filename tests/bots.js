@@ -120,7 +120,8 @@ window.playStage = (climbs, o = {}) => {
   return { state, t, runT, falls, hits, when, deaths: score.deaths, foes: foes.length, lit: torches.filter(q => q.lit).length, traps: ambushes.filter(a => a.st === 'done').length + '/' + ambushes.length, at: P.x / T, chase: chase && chase.st, back: P.back };
 };
 window.CLIMBS = [[[127, 137, [[132, 8], [128.6, 6], [132, 4], [136, 4]]]], [[180, 190, [[185, 9], [181.6, 7], [185, 5], [189, 5]]]],
-  [[17, 23, [[19.5, 'up'], [23.6, 7]]], [121, 128, [[124.5, 'up'], [128.6, 9]]], [177, 193, [[178.5, 'up'], [181.7, 13], [184.5, 'up'], [187.7, 9], [190.5, 'up'], [193.6, 5]]]]];      // 'up': jump onto the mushroom there
+  [[17, 23, [[19.5, 'up'], [23.6, 7]]], [121, 128, [[124.5, 'up'], [128.6, 9]]], [177, 193, [[178.5, 'up'], [181.7, 13], [184.5, 'up'], [187.7, 9], [190.5, 'up'], [193.6, 5]]]],
+  [[143, 150, [[146.5, 'up'], [150.6, 6]]], [193, 198, [[195.5, 'up'], [198.6, 8]]]]];      // 'up': jump onto the mushroom there
 // Puts Candle on the floor of column c of stage s, as if he had come there from the torch before it
 window.put = (s, c) => {
   newGame(s, null, (LEVELS[s].torches.filter(q => q[0] <= c).sort((a, b) => b[0] - a[0])[0] || [0])[0]); show('play'); const top = camTop(); let r = top; const x = Math.floor(c);

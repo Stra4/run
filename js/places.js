@@ -47,6 +47,17 @@
   const spike = (c, x, y, w, h, f) => { c.fillStyle = f; c.beginPath(); c.moveTo(x - w, y); c.quadraticCurveTo(x - w * 0.25, y + h * 0.4, x, y + h); c.quadraticCurveTo(x + w * 0.25, y + h * 0.4, x + w, y); c.fill(); };      // h < 0: it stands on the floor
   const wrap = (W, f) => { for (const o of [-W, 0, W]) f(o); };      // what crosses the seam of a backdrop is there on both sides
 
+  // a web as wide as a room, and what she keeps in it: a snuffed candle wrapped in silk, on a thread from y0
+  function wheel(c, x, y, R, seed, col) {
+    const N = 15, a = i => i / N * 6.283 + hash(i, seed, 50) * 0.2; c.strokeStyle = col; c.lineWidth = 1.4; c.beginPath(); for (let i = 0; i < N; i++) { c.moveTo(x, y); c.lineTo(x + Math.cos(a(i)) * R * 1.25, y + Math.sin(a(i)) * R * 1.25); } c.stroke();
+    c.lineWidth = 1; c.beginPath(); for (let r = 16; r < R; r += 15 + r * 0.05) for (let i = 0; i <= N; i++) { const q = a(i % N), px = x + Math.cos(q) * r, py = y + Math.sin(q) * r; if (i) { const m = q - 3.1416 / N; c.quadraticCurveTo(x + Math.cos(m) * r * 0.9, y + Math.sin(m) * r * 0.9, px, py); } else c.moveTo(px, py); } c.stroke();
+  }
+  function cocoon(c, x, y0, y, s) {
+    c.strokeStyle = 'rgba(206,194,220,.7)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x, y0); c.lineTo(x, y); c.stroke();
+    ell(c, x, y + 34 * s, 17 * s, 36 * s, '#8d809c'); ell(c, x - 4 * s, y + 28 * s, 10 * s, 26 * s, '#b0a3bc'); c.fillStyle = '#4a3a40'; rr(c, x - 5 * s, y + 18 * s, 10 * s, 34 * s, 4 * s); c.fill(); c.fillStyle = '#c2ae92'; rr(c, x - 4 * s, y + 24 * s, 8 * s, 27 * s, 3 * s); c.fill(); c.fillStyle = '#2a1d1a'; c.fillRect(x - s, y + 19 * s, 2 * s, 6 * s);
+    c.strokeStyle = 'rgba(230,222,240,.8)'; c.lineWidth = 1.5; for (let i = 0; i < 6; i++) { const w = 17 * s * Math.sin((i + 0.8) / 6.6 * Math.PI), a = y + (6 + i * 11) * s; c.beginPath(); c.moveTo(x - w, a); c.quadraticCurveTo(x, a + 9 * s, x + w, a - 3 * s); c.stroke(); }
+  }
+
   /* the back of the shaft (js/lift.js): it passes by again and again, so the top fits the bottom */
   Art.SHAFT_LIGHTS = [[-230, 170], [215, 470]];
   Art.shaft = (c, W, H) => {
@@ -96,6 +107,8 @@
   };
 
   Object.assign(DECOR, {
+    cocoon(c, x, row, n) { cocoon(c, x + 24, row, row + n * T, 1.15); },                 // hangs n tiles down from `row`
+    wheel(c, x, row, n) { wheel(c, x, row, n * T, x, 'rgba(222,212,236,.16)'); },       // x, row: its middle
     amber(c, x, y, n = 1) { halo(c, x + 24, y - 18, 50, 'rgba(255,170,80,.26)'); amber(c, x + 22, y, n, x); },
     giant(c, x, row, n) { const h = n * T, s = hash(x) < 0.5 ? -1 : 1; giant(c, [[x + 24, row, 46], [x + 24 + s * 20, row + h * 0.4, 36], [x + 24 - s * 8, row + h * 0.75, 28], [x + 24 + s * 14, row + h, 2]], '#3a2616', '#553a22'); },
     spikes(c, x, y) { for (const [a, w, h] of [[4, 8, 22], [18, 12, 46], [34, 9, 30], [45, 6, 15]]) { spike(c, x + a, y, w, -h, '#5c4733'); spike(c, x + a - w * 0.35, y, w * 0.4, -h * 0.8, '#7a6046'); } },
@@ -303,6 +316,30 @@
       }
     },
 
+    /* the nest: the same cave, choked in silk. What hangs in it was once a light */
+    nest: {
+      pal: { wall: [276, 18, 14], rock: [278, 13, 31], bg: '#100a16', dark: '7,3,11', night: 0.93, wax: 0, lift: 9, edge: 'rgba(216,200,236,.22)', rough: true, silk: true }, farW: 1152, nearW: 960,
+      lights: [[230, 250, 220, 0.5], [640, 330, 190, 0.42], [960, 220, 200, 0.46]],
+      far(c, W, H) {
+        const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1a1024'); g.addColorStop(0.45, '#584a6c'); g.addColorStop(0.75, '#3a2d4a'); g.addColorStop(1, '#120a18'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+        for (const [x, y, r] of [[230, 250, 250], [640, 330, 210], [960, 220, 230]]) wrap(W, o => halo(c, x + o, y, r, 'rgba(214,200,236,.36)'));
+        for (const [n, col, a, k] of [[8, '#453757', 120, 1], [6, '#2f233c', 150, 2]]) for (let i = 0; i < n; i++) { const x = (i + hash(i, k, 40) * 0.7) * W / n, w = 26 + hash(i, k, 41) * 40; wrap(W, o => { spike(c, x + o, 0, w, a + hash(i, k, 42) * 120, col); spike(c, x + o + 30, H, w * 1.2, -a - hash(i, k, 43) * 110, col); }); }
+        for (const [x, w, s] of [[430, 70, 1], [840, 88, -1]]) wrap(W, o => giant(c, [[x + o, -10, w], [x + o + s * 60, 170, w * 0.8], [x + o - s * 10, 330, w * 0.7], [x + o + s * 70, H + 10, w * 0.95]], '#20162a', '#35283f'));
+        for (const [x, y, R] of [[230, 230, 230], [640, 300, 180], [960, 210, 210]]) wrap(W, o => wheel(c, x + o, y, R, x, 'rgba(226,216,240,.2)'));
+        fade(c, W, H, 0.24);
+      },
+      near(c, W, H) {
+        for (let i = 0; i < 12; i++) { const x = (i + hash(i, 44) * 0.6) * W / 12, w = 18 + hash(i, 45) * 26, h = 50 + hash(i, 46) * 80; wrap(W, o => { c.fillStyle = '#191020'; c.fillRect(x + o - 60, 0, 120, 34); spike(c, x + o, 32, w, h, '#191020'); }); }
+        for (const [x, w, s] of [[120, 56, 1], [660, 70, -1]]) wrap(W, o => { giant(c, [[x + o, -10, w], [x + o + s * 34, 150, w * 0.72], [x + o - s * 22, 300, w * 0.66], [x + o + s * 20, 450, w * 0.8], [x + o - s * 10, H + 10, w * 1.3]], '#241930', '#3e3049'); for (let i = 0; i < 9; i++) { const y = 60 + i * 52; c.strokeStyle = 'rgba(206,194,220,.45)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x + o - 34, y + 16); c.quadraticCurveTo(x + o + 6, y + 24, x + o + 44, y - 6); c.stroke(); } });
+        for (const [x, y, s] of [[300, 150, 1.25], [410, 96, 0.9], [520, 176, 1.05], [800, 120, 1.3], [885, 176, 0.95]]) { c.globalAlpha = 0.6; cocoon(c, x, 0, y, s); c.globalAlpha = 1; }
+        for (const [x, d] of [[230, 1], [600, -1], [930, 1]]) wrap(W, o => { c.strokeStyle = 'rgba(206,194,220,.4)'; c.lineWidth = 1.2; for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(x + o, 30 + i * 4); c.quadraticCurveTo(x + o + d * (60 + i * 10), 110 + i * 44, x + o + d * (150 + i * 8), 40 + i * 9); c.stroke(); } });
+        fade(c, W, H, 0.28);
+      },
+      moving(c, now, cx, VW, H) {                   // threads that came loose, drifting
+        c.strokeStyle = '#e2d8f0'; c.lineWidth = 1.2; for (let i = 0; i < 14; i++) { const d = 0.3 + hash(i, 3) * 0.4; let x = (hash(i, 4) * VW + Math.sin(now * 0.4 + i * 2) * 40 - cx * d) % VW; if (x < 0) x += VW; const u = (hash(i, 5) + now * (0.015 + hash(i, 1) * 0.02)) % 1, y = H * u, w = 7 + hash(i, 2) * 9; c.globalAlpha = 0.5 * Math.sin(Math.PI * u); c.beginPath(); c.moveTo(x - w, y); c.quadraticCurveTo(x, y + Math.sin(now + i) * 7, x + w, y - 2); c.stroke(); } c.globalAlpha = 1;
+      }
+    },
+
     /* the hall: nothing but him and the gate he keeps shut */
     hall: {
       pal: { wall: [345, 17, 12], rock: [340, 10, 30], bg: '#14090d', dark: '8,3,6', night: 0.945, wax: 0.15, lift: 0, edge: '' }, farW: 1152, nearW: 832,
@@ -318,6 +355,8 @@
       }
     }
   };
+
+  for (const p of Object.values(PLACES)) p.pal = { rough: false, silk: false, ...p.pal };      // every place says it: the rock of one stage never stays in the next
 
   /* ---------- the sealed gate behind the Warden. x: middle, y: floor, open: 0..1 ---------- */
   Art.seal = (c, x, y, open, now) => {
@@ -358,6 +397,7 @@
     for (let i = first; i <= last; i++) {           // what waits below comes into view on the wall
       const x = i * SX, y = i * SY; if (i < 3 || i % 2) continue;
       if (b === 'caverns') { if (y > 90) root(c, x + 10, y - 200, 70 + hash(i, 2) * 60, 8, i, '#4a301b'); if (y > 140 && i % 4 === 1) { halo(c, x + 20, y - 80, 46, 'rgba(255,176,84,.4)'); amber(c, x + 20, y - 62, 0.9, i); } }
+      else if (b === 'nest') { if (i % 4 === 1) cocoon(c, x + 20, y - 200, y - 150 + hash(i, 2) * 30, 0.9); else { c.save(); c.beginPath(); c.rect(x - 60, y - 200, 170, 200); c.clip(); wheel(c, x + 20, y - 110, 70, i, 'rgba(222,212,236,.3)'); c.restore(); } }
       else if (b === 'galleries') chainLine(c, x + 20, y - 190, y - 70 - hash(i, 2) * 50, '#4a5570');
       else if (b === 'catacomb') { c.fillStyle = '#0b0605'; c.beginPath(); c.moveTo(x, y - 60); c.lineTo(x, y - 96); c.quadraticCurveTo(x + 23, y - 122, x + 46, y - 96); c.lineTo(x + 46, y - 60); c.fill(); if (i % 4) { skull(c, x + 14, y - 60, 1.1); skull(c, x + 32, y - 60, 1.1); } else for (let q = 0; q < 4; q++) snuffed(c, x + 8 + q * 10, y - 60, 12 + hash(i, q) * 16, 6); }
     }

@@ -5,12 +5,13 @@
  *   ceil    [x0, x1, bottom]     solid ceiling from row 0 to `bottom` (inclusive)
  *   ledges  [x, row, width]      wooden planks: jump up through them, Down + Jump to drop
  *   urns    [x, row, gift]       breakable, standing on the floor whose top is `row`; gift: 'wax' or nothing
- *   foes    [kind, x, row]       skull, charger, snuffer, shade, blob, gloom: floor whose top is `row` · bat: height it hovers at · spider: ceiling it hangs from
- *                                shades, snuffers, blobs and glooms keep to the ground they know: they never follow him over a pit or water
+ *   foes    [kind, x, row]       skull, charger, snuffer, shade, blob, gloom, egg: floor whose top is `row` · bat: height it hovers at · spider: ceiling it hangs from
+ *                                shades, snuffers, blobs, glooms and mites keep to the ground they know: they never follow him over a pit or water
  *   torches [x, row]             checkpoints
  *   cages   [x, row, gift]       a small candle to free; gift: a relic, 'flares', 'wax', or 'friend': it stays and fights beside Candle (js/allies.js)
  *   relics  [kind, x, row]       a weapon lying in the open: 'triple', 'pierce', 'bounce' or 'blaze'
  *   chandeliers [x, row, top]    the ring hangs at `row` from a chain that begins at row `top`; a spark brings it down on the foes below
+ *   below   the place the stairs before this stage lead to, if it is not the first of its zones
  *   exit    column of the gate, or null in the boss hall
  *   hints   [x0, x1, text, touchText]   advice at the bottom of the picture while Candle is between x0 and x1; {Space}, {left}, {padup}... are drawn as keys
  *   coffins [x, row]             two tiles high and solid until two sparks break them; a jump clears them too
@@ -19,6 +20,9 @@
  *                                float on it (js/water.js), about 3 tiles long. Never a foe that can reach him there
  *   ambush  { x0, x1, y, gift, waves }   bars drop at columns x0 and x1 (floor `y`) once Candle is between them, and rise
  *                                when every wave (a list of foes) is beaten. Keep a torch just before x0, no pits inside
+ *   webs, sheets [x, row, w, h] · strands [x, row, w]   silk that closes the way, hangs in the open, lies on the floor `row`; one spark
+ *                                burns all that hangs together (js/silk.js). Foes on it burn too. A web fills its passage from floor to ceiling
+ *   watch   [at, x, row] · shadow { at, row }   the one who spun it looks at him, walks by
  *   zones   the places of a stage in order (js/places.js). The first covers it all; the next begin at column `x`, or at row `y`.
  *           top, rows: the part of the map this place shows, for the camera and the backdrop
  *   decor   [kind, x, row, size]      only to look at
@@ -239,6 +243,54 @@ window.LEVELS = [
       ['spikes', 224, 11], ['giant', 236, 0, 5], ['amber', 241, 11, 1.2], ['spikes', 244, 11], ['amber', 254, 11, 1.4], ['spikes', 253, 11],
       ['spikes', 269, 67], ['amber', 276, 67, 1.3], ['giant', 279, 58, 7], ['spikes', 285, 67], ['amber', 293, 67, 1], ['giant', 298, 58, 5], ['amber', 303, 67, 1.1], ['roots', 308, 58, 3],
       ['giant', 313, 58, 4], ['amber', 322, 67, 1.3], ['spikes', 325, 67], ['giant', 329, 58, 6], ['amber', 336, 67, 1.4]
+    ]
+  },
+  {
+    // the nest, first half: the first web -> the first strand -> the first egg -> a hanging sheet and a floor of eggs -> the tunnel that burns -> her shadow -> up ->
+    // the hollow of the Gloom -> up -> the larder. The second half (the bridge, the Brood Mother) comes next; the gate at the end is only for now
+    id: 'caverns-b', name: 'The Silk Nest', world: 'The Caverns', w: 252, h: 22, start: [3, 11], exit: 246, below: 'nest',
+    zones: [{ place: 'caverns' }, { place: 'nest', x: 17, fade: 12 }],
+    webs: [[21, 6, 2, 5], [98, 6, 2, 4], [177, 8, 2, 5], [221, 4, 2, 5]],
+    sheets: [[56, 2, 9, 4], [100, 6, 10, 1], [205, 1, 7, 2], [230, 2, 9, 3]],
+    strands: [[29, 11, 5], [65, 11, 7], [100, 10, 10], [184, 13, 4], [226, 9, 8]],
+    watch: [[84, 93, 8], [177, 187, 10], [238, 245, 6]],
+    shadow: { at: 123, row: 8 },
+    mushrooms: [[146, 11], [195, 13]],
+    ambush: [],
+    jumps: [['The tunnel', 94], ['Her shadow', 115], ['The larder', 199]],
+    hints: [
+      [13, 22, '{J} Burn the webs', '{Fire} Burn the webs'],
+      [26, 34, 'Silk on the floor holds your feet. Burn it too', 'Silk on the floor holds your feet. Burn it too'],
+      [36, 47, 'Break an egg before it opens', 'Break an egg before it opens']
+    ],
+    ground: [
+      [0, 34, 11], [35, 50, 9], [51, 74, 11], [77, 112, 10], [113, 148, 11], [149, 166, 6], [167, 170, 8], [171, 174, 10], [175, 196, 13], [197, 216, 8], [219, 251, 9]
+    ],
+    ceil: [
+      [0, 8, 4], [16, 30, 5], [96, 112, 5], [176, 191, 7], [219, 225, 3]
+    ],
+    ledges: [
+      [60, 9, 3], [65, 7, 5], [85, 8, 3], [89, 6, 5], [126, 9, 3], [130, 7, 6], [158, 4, 5], [203, 6, 3], [207, 4, 4], [233, 7, 3], [237, 5, 4]
+    ],
+    urns: [
+      [12, 11], [25, 11, 'wax'], [41, 9], [53, 11, 'wax'], [72, 11], [80, 10], [90, 6, 'wax'], [118, 11], [131, 7], [140, 11, 'wax'], [156, 6], [172, 10, 'wax'], [180, 13], [201, 8, 'wax'], [215, 8], [225, 9], [238, 5, 'wax'], [242, 9]
+    ],
+    foes: [
+      ['egg', 47, 9], ['spider', 58, 2], ['spider', 62, 2], ['egg', 66, 11], ['egg', 69, 11], ['charger', 73, 11], ['blob', 87, 10], ['skull', 92, 6], ['egg', 90, 10],
+      ['egg', 102, 10], ['spider', 104, 6], ['egg', 106, 10], ['spider', 108, 6], ['egg', 109, 10], ['bat', 132, 3], ['egg', 135, 11], ['charger', 139, 11],
+      ['blob', 155, 6], ['skull', 160, 4], ['egg', 162, 6], ['gloom', 184, 13], ['egg', 182, 13], ['egg', 186, 13], ['snuffer', 190, 13],
+      ['spider', 206, 1], ['spider', 210, 1], ['skull', 208, 8], ['charger', 212, 8], ['egg', 214, 8], ['egg', 227, 9], ['egg', 229, 9], ['egg', 232, 9], ['bat', 233, 4], ['skull', 236, 9], ['blob', 239, 9], ['egg', 243, 9]
+    ],
+    torches: [[6, 11], [37, 9], [54, 11], [79, 10], [94, 10], [115, 11], [151, 6], [173, 10], [199, 8], [220, 9]],
+    cages: [[68, 7, 'friend'], [93, 6, 'flares'], [134, 7, 'bounce'], [162, 4, 'wax'], [192, 13, 'flares'], [209, 4, 'friend'], [240, 5, 'triple']],
+    relics: [['blaze', 49, 9], ['pierce', 165, 6]],
+    chandeliers: [],
+    vigils: [],
+    decor: [
+      ['giant', 4, 0, 6], ['amber', 9, 11, 1.1], ['spikes', 14, 11], ['roots', 26, 6, 2], ['wheel', 33, 5, 3], ['cocoon', 38, 0, 3], ['cocoon', 42, 0, 4], ['giant', 45, 0, 4], ['wheel', 51, 5, 3.4],
+      ['cocoon', 71, 0, 3], ['wheel', 78, 5, 3.4], ['cocoon', 82, 0, 4], ['cocoon', 85, 0, 2], ['wheel', 118, 5, 4], ['cocoon', 114, 0, 5], ['wheel', 126, 4, 4.4], ['cocoon', 137, 0, 3], ['wheel', 137, 6, 4], ['cocoon', 142, 0, 4],
+      ['wheel', 153, 2, 3], ['cocoon', 156, 0, 1], ['cocoon', 169, 0, 4], ['wheel', 172, 5, 3.4], ['cocoon', 179, 8, 1], ['cocoon', 188, 8, 1.4], ['wheel', 200, 4, 3], ['cocoon', 214, 0, 3],
+      ['wheel', 228, 5, 3], ['cocoon', 226, 0, 3], ['cocoon', 231, 0, 2], ['cocoon', 242, 0, 3], ['cocoon', 245, 0, 1.5], ['wheel', 243, 4, 4]
     ]
   }
 ];

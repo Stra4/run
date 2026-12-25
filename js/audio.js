@@ -60,6 +60,9 @@
     // the Caverns of Candle Crypt, slow and warm, and somebody who plays on hollow roots
     caverns: { root: 50, scale: [0, 2, 3, 5, 7, 9, 10], bpm: 76, bar: 16, vol: 0.9, cut: 800, prog: [0, 3, 4, 0, 0, 3, 6, 0], pad: 'pluck', tune: 'hollow', run: 'triangle', runs: [0, 4, 2, 7, 5, 4, 2, 1],
       mel: ['0:3 2:3 4:6 5:4', '7:6 5:6 4:4', '8:3 7:3 5:6 4:4', '4:10 -:6', '0:3 2:3 4:6 7:4', '9:6 7:6 5:4', '6:3 5:3 3:6 1:4', '0:10 -:6'], low: 'x.....x...x.....', k: 'x.....x...x.....', s: '....x.......x..x', h: '..x...x...x...x.', w: 'w..w....w.w.....w..w..w.....w...' },
+    // a music box somebody left in the web, and something with many feet
+    nest: { root: 47, scale: [0, 1, 3, 5, 7, 8, 11], bpm: 72, bar: 16, vol: 0.85, cut: 900, prog: [0, 0, 5, 1, 0, 3, 1, 0], pad: 'deep', tune: 'box', run: 'sine', runs: [0, 1, 4, 1, 7, 4, 1, -1],
+      mel: ['4:6 3:2 4:8', '7:4 6:4 4:8', '5:6 4:2 2:8', '1:12 -:4', '4:6 3:2 4:4 7:4', '8:6 7:2 5:8', '3:4 1:4 -1:8', '0:12 -:4'], low: 'x.........x.....', k: 'x.......x.x.....', s: '....x.......x...', h: 'x.xx..x.x.xx..x.', w: '..w.ww......w...w.ww....w.w.....' },
     // run
     chase: { root: 45, scale: MINOR, bpm: 138, bar: 16, vol: 0.85, cut: 1500, prog: [0, 0, 5, V, 0, 3, 5, V], pad: 'choir', tune: 'horn', run: 'triangle', runs: [0, 2, 4, 2, 7, 4, 2, 4], quick: true, always: true,
       mel: ['7:16', '8:8 7:8', '9:16', '8:8 6.5:8', '7:8 9:8', '10:12 9:4', '9:8 7:8', '6.5:8 8:8'], low: 'x.x.x.o.x.x.x.o.', k: 'x...x...x...x...', s: '....x.......x..x', h: 'x.x.x.x.x.x.x.x.' },
