@@ -34,14 +34,14 @@
     const d = p.up ? c.createLinearGradient(0, y + 6, 0, y + 150) : c.createLinearGradient(edge - 40, 0, W * 0.62, 0); d.addColorStop(0, 'rgba(8,4,10,0)'); d.addColorStop(1, 'rgba(8,4,10,.86)'); c.fillStyle = d; c.fillRect(0, 0, W, H);
     const v = c.createLinearGradient(0, y, 0, y + 110); v.addColorStop(0, 'rgba(8,4,10,0)'); v.addColorStop(1, 'rgba(8,4,10,.8)'); c.fillStyle = v; c.fillRect(0, y, W, H - y);
   }
-  const EYES = [['skull', 1.5, 0.62], ['bat', 3.3, -0.9], ['spider', 4.7, 0.2], ['charger', 6.6, 0.55]].map(([k, u, v], i) => ({ k, u, v, r: 14, face: -1, hot: 0, st: 'idle', clock: i, hx: 0, hy: 0 }));
+  const EYES = [['skull', 1.5, 0.62], ['bat', 1.0, -0.9], ['spider', 4.7, 0.2], ['charger', 6.6, 0.55]].map(([k, u, v], i) => ({ k, u, v, r: 14, face: -1, hot: 0, st: 'idle', clock: i, hx: 0, hy: 0 }));
   let pic = null, key = '';
   Art.titleScene = (c, w, h, dpr, now) => {
     const p = plan(w, h), k = p.k * dpr, { W, H, x, y, z } = p, id = [w, h, dpr].join();
     if (key !== id) { key = id; pic = document.createElement('canvas'); pic.width = Math.ceil(w * dpr); pic.height = Math.ceil(h * dpr); const q = pic.getContext('2d'); q.scale(k, k); withPal({ place: 'chapel' }, () => still(q, p)); }
     c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(pic, 0, 0); c.setTransform(k, 0, 0, k, 0, 0);
     // they wait on the stairs, and sometimes close their eyes
-    EYES.forEach((e, i) => { const t = (now + i * 1.7) % 6.5; if (t > 5.9) return; const s = Math.floor(e.u), ex = p.edge + (e.u + 0.2) * p.step, ey = y + (s + 1) * 26 - 24 - (e.v < 0 ? 46 : 0); if (ex > W - 10) return; c.save(); c.globalAlpha = Math.min(1, t * 3); c.translate(ex, ey + Math.sin(now * 1.3 + i) * (e.v < 0 ? 5 : 1)); c.scale(1.25, 1.25); Art.foeDark(c, e, 0, 0, now); c.restore(); });
+    EYES.forEach((e, i) => { const t = (now + i * 1.7) % 6.5; if (t > 5.9) return; const s = Math.floor(e.u), ex = p.edge + (e.u + 0.2) * p.step, ey = y + (s + 1) * 26 - 24 - (e.v < 0 ? 128 : 0); if (ex > W - 10) return; c.save(); c.globalAlpha = Math.min(1, t * 3); c.translate(ex, ey + Math.sin(now * 1.3 + i) * (e.v < 0 ? 5 : 1)); c.scale(1.25, 1.25); Art.foeDark(c, e, 0, 0, now); c.restore(); });
     // his light on the stone and on the dark
     const f = 1 + 0.04 * Math.sin(now * 9) + 0.02 * Math.sin(now * 23), g = c.createRadialGradient(x, y - 60, 10, x, y - 60, 230 * f); g.addColorStop(0, 'rgba(255,170,70,.34)'); g.addColorStop(0.5, 'rgba(255,130,50,.12)'); g.addColorStop(1, 'rgba(255,120,40,0)');
     c.globalCompositeOperation = 'lighter'; c.fillStyle = g; c.fillRect(x - 250, y - 310, 500, 500); c.globalCompositeOperation = 'source-over';

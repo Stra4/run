@@ -41,7 +41,7 @@ function fit() {
   cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
   VW = VIEW_H * lim(w / h, 4 / 3, 20 / 9); S = Math.min(w / VW, h / VIEW_H);
   OX = (w - VW * S) / 2; OY = (h - VIEW_H * S) * (h > w ? 0.2 : 0.5);   // portrait: picture up, thumbs below
-  slices.clear(); layers.clear(); slabPic = null; shaftPic = null; silkPics.clear(); freed.clear(); rig = {}; thumbsKey = '';
+  slices.clear(); halves.clear(); begun = null; layers.clear(); slabPic = null; shaftPic = null; silkPics.clear(); freed.clear(); rig = {}; thumbsKey = ''; if (prep) prepare(prep.stage, prep.torch);
 }
 
 /* the part of the picture that the thumbs leave free: { l, r } in game pixels (all of it with a keyboard, or on an upright phone) */
@@ -70,7 +70,7 @@ function loadLevel(def) {
 let stage = 0;                                     // index in LEVELS
 function newGame(i = 0, keep = null, from = 0) {   // keep: the hero who comes from the stage before, with flares and relic. from: start at the torch of this column
   const with_ = keep ? pals.length : 0;            // friends come along to the next stage
-  stage = i; L = loadLevel(LEVELS[i]); setPlaces();
+  const same = !!L && stage === i && !L.fell; stage = i; L = loadLevel(LEVELS[i]); setPlaces(same); cold = true;
   vigils = (L.vigils || []).map(([c, r]) => ({ x: (c + 0.5) * T, y: r * T, k: 0 }));
   const at = L.torches.find(q => q[0] === from) || L.start, x = (at[0] + 0.5) * T, y = at[1] * T;
   P = { x, y, px: x, py: y, vx: 0, vy: 0, face: 1, ax: 1, ay: 0, hp: FEEL.wax, maxHp: FEEL.wax, ground: true, crouch: 0,
@@ -409,32 +409,72 @@ function update(dt) {
 }
 
 /* ---------- drawing ---------- */
-const slices = new Map(), SL = 6, SR = 14; let layers = new Map();   // painted pieces of the level (6 columns by 14 rows) and backdrops, kept at screen resolution
+const SL = 6, SR = 14, layers = new Map(), halves = new Map(); let slices = new Map(), wanted = new Set();   // painted pieces of the level (6 columns by 14 rows) and backdrops, kept at screen resolution. wanted: the pieces in sight or soon to be
+let made = 0;                                      // pieces of any kind painted so far: the tests watch it
+// A browser may only note down what is painted on a hidden canvas, and do the work when it is first shown. Using it once, on one pixel, gets it done now
+const spot = document.createElement('canvas'), sx = spot.getContext('2d'); spot.width = spot.height = 1; const settle = c => { spot.width = 1; sx.drawImage(c, 0, 0, 1, 1); };
 const lc = document.createElement('canvas'), lx = lc.getContext('2d');
 const px = () => dpr * S;
-function piece(w, h, f, k = px()) { const c = document.createElement('canvas'); c.width = Math.ceil(w * k) + 1; c.height = Math.ceil(h * k); const x = c.getContext('2d'); x.scale(k, k); f(x); return c; }
+function piece(w, h, f, k = px()) { made++; const c = document.createElement('canvas'); c.width = Math.ceil(w * k) + 1; c.height = Math.ceil(h * k); const x = c.getContext('2d'); x.scale(k, k); f(x); settle(c); return c; }
 const sliceK = () => Math.ceil(px() * T) / T;             // a tile is a whole number of pixels: no seams between tiles
-function getSlice(i, j) {
+const sliceZone = (i, j) => placeAt((i + 0.5) * SL, (j + 0.5) * SR), sliceTall = j => Math.min(SR, L.h - j * SR), sliceIn = (z, i, j) => withPal(z, () => piece(SL * T, sliceTall(j) * T, x => Art.slice(x, L, i, SL, j, SR), sliceK()));
+/* The stone of the caverns takes a while: ahead of time a piece is painted STEPR rows after another, over a few pictures if it is a heavy one */
+const STEPR = 4; let begun = null, SPARE = 5;      // begun: the piece on the easel. SPARE: ms for it in each picture
+function easel(z, i, j, all) {                     // the finished piece, or null: go on with the next picture
+  if (!begun || begun.i !== i || begun.j !== j || begun.z !== z) { made++; const c = document.createElement('canvas'), k = sliceK(); c.width = Math.ceil(SL * T * k) + 1; c.height = Math.ceil(sliceTall(j) * T * k); begun = { z, i, j, c, x: c.getContext('2d'), row: 0 }; begun.x.scale(k, k); }
+  const q = begun, end = performance.now() + SPARE; do { withPal(z, () => Art.slice(q.x, L, i, SL, j, SR, q.row, Math.min(SR, q.row + STEPR))); q.row += STEPR; settle(q.c); } while (q.row < sliceTall(j) && (all || performance.now() < end));
+  if (q.row < sliceTall(j)) return null; begun = null; return q.c;
+}
+function getSlice(i, j, ready = null) {
   const key = i * 8 + j; let c = slices.get(key); if (c) return c;
-  if (slices.size > 23) { let worst = null, far = -1; for (const k of slices.keys()) { const d = Math.abs((k >> 3) - i); if (d > far) { far = d; worst = k; } } slices.delete(worst); }
-  const h = Math.min(SR, L.h - j * SR) * T, z = placeAt((i + 0.5) * SL, (j + 0.5) * SR), was = placeAt((i - 0.5) * SL, (j + 0.5) * SR), make = z => withPal(z, () => piece(SL * T, h, x => Art.slice(x, L, i, SL, j, SR), sliceK()));
-  c = make(z);
+  if (slices.size > 23) { let worst = null, far = -1; for (const k of slices.keys()) { const d = Math.abs((k >> 3) - i); if (d > far && !wanted.has(k)) { far = d; worst = k; } } if (worst !== null) slices.delete(worst); }      // never one that is needed now
+  const z = sliceZone(i, j), was = sliceZone(i - 1, j); c = ready || (begun && begun.i === i && begun.j === j && begun.z === z ? easel(z, i, j, true) : sliceIn(z, i, j));
   if (z !== was) {                                 // the first piece of a new place: the colours of the old one melt into it
-    const o = make(was), m = o.getContext('2d'), g = m.createLinearGradient(0, 0, SL * T, 0); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)');
-    m.setTransform(sliceK(), 0, 0, sliceK(), 0, 0); m.globalCompositeOperation = 'destination-in'; m.fillStyle = g; m.fillRect(0, 0, SL * T, h); const n = c.getContext('2d'); n.setTransform(1, 0, 0, 1, 0, 0); n.drawImage(o, 0, 0);
+    const o = halves.get(key) || sliceIn(was, i, j), m = o.getContext('2d'), g = m.createLinearGradient(0, 0, SL * T, 0); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); halves.delete(key);
+    m.setTransform(sliceK(), 0, 0, sliceK(), 0, 0); m.globalCompositeOperation = 'destination-in'; m.fillStyle = g; m.fillRect(0, 0, SL * T, SR * T); const n = c.getContext('2d'); n.setTransform(1, 0, 0, 1, 0, 0); n.drawImage(o, 0, 0);
   }
   slices.set(key, c); return c;
 }
-// paint the piece he is running towards before it is needed, one at a time, so that nothing stutters when it comes into view
+/* which pieces a picture at (x, y) shows: columns a to b, rows c to d. more: px to look further up and down, but only as far as the camera may go */
+function pieces(x, y, more = 0) {
+  const up = lift ? lift.off : 0, top = lifting() ? 0 : camTop() * T, end = lifting() ? L.h * T : camBottom() * T, row = v => Math.floor(lim(v, top, end - 1) / (SR * T));
+  return { a: Math.max(0, Math.floor(x / (SL * T))), b: Math.floor((Math.min(x + VW, L.w * T) - 1) / (SL * T)), c: row(y + up - more), d: row(y + up + VIEW_H - 1 + more) };
+}
+/* where the camera stands when he begins at (x, y) */
+const camAt = (x, y) => [lim(x + P.face * 60 - VW / 2, 0, L.w * T - VW), lim(y - VIEW_H * 0.64, camTop() * T, camBottom() * T - VIEW_H)];
+/* Paint what will soon be seen, one piece at a time, so that nothing stutters when it comes into view: the side he runs to, the rows
+ * above and below as soon as the camera is LOOK px away from them, and the torch he returns to while his flame is out. */
+const LOOK = 220;
 function paintAhead() {
-  const n = Math.ceil(L.w / SL), a = Math.floor(cam.x / (SL * T)), b = Math.floor((cam.x + VW) / (SL * T)), up = lift ? lift.off : 0, j0 = Math.floor((cam.y + up) / (SR * T)), j1 = Math.floor((cam.y + up + VIEW_H) / (SR * T));
-  const want = (i, j) => { if (i < 0 || i >= n || j * SR >= L.h || slices.has(i * 8 + j)) return false; getSlice(i, j); return true; };
-  for (const i of P.face > 0 ? [b + 1, b + 2, a - 1] : [a - 1, a - 2, b + 1]) for (let j = j0; j <= j1; j++) if (want(i, j)) return;
-  if (lift && lift.st !== 'done' && P.x > (lift.x0 - 14) * T) { if (!shaftPic) { getShaft(); return; } if (lifting()) for (let i = a; i <= b; i++) if (want(i, j1 + 1)) return; }
-  if (motherFights() && BM.phase === 2) for (let i = Math.floor(L.mother.x0 / SL) - 1; i <= Math.floor(L.mother.x1 / SL) + 1; i++) for (let j = j0; j * SR < L.h; j++) if (i * SL < L.w && !freed.has(i * 8 + j)) { freeSlice(i, j); return; }
-  const q = L.collapse; if (!q || L.fell || P.x < (q.x0 - 26) * T) return;       // the shaft under the floor, long before it opens
-  if (!slabPic) { getSlab(); return; }
-  for (let j = 1; j * SR < L.h; j++) for (let i = Math.floor(q.x0 / SL); i <= Math.floor(q.x1 / SL); i++) if (want(i, j)) return;
+  const n = Math.ceil(L.w / SL), { a, b, c, d } = pieces(cam.x, cam.y), far = pieces(cam.x, cam.y, LOOK), list = [], add = (i, j) => { if (i >= 0 && i < n && j >= 0 && j * SR < L.h) list.push(i * 8 + j); };
+  const right = P.face > 0, next = right ? b + 1 : a - 1, rows = [], extra = []; for (let j = far.c; j <= far.d; j++) (j >= c && j <= d ? rows : extra).push(j); if (lifting()) extra.push(d + 1);
+  for (const j of rows) for (let i = a; i <= b; i++) add(i, j);
+  if (P.warp > 0) { const q = P.out || P.back ? P.check : P.safe, [x, y] = camAt(q.x, q.y), v = pieces(x, y); for (let j = v.c; j <= v.d; j++) for (let i = v.a; i <= v.b; i++) add(i, j); }
+  for (const j of rows) add(next, j);
+  for (const j of extra) for (let i = 0; i <= b - a; i++) add(right ? b - i : a + i, j);
+  for (const j of extra) add(next, j);
+  for (const j of rows) { add(right ? b + 2 : a - 2, j); add(right ? a - 1 : b + 1, j); }
+  const q = L.collapse, shaft = q && !L.fell && P.x > (q.x0 - 26) * T;       // the shaft under the floor, long before it opens
+  if (shaft) for (let j = 1; j * SR < L.h; j++) for (let i = Math.floor(q.x0 / SL); i <= Math.floor(q.x1 / SL); i++) add(i, j);
+  wanted = new Set(list);
+  if (lift && lift.st !== 'done' && P.x > (lift.x0 - 20) * T && !shaftPic) { getShaft(); return; }
+  if (webAhead(a - 1, b + 1)) return;
+  for (const k of list) if (!slices.has(k)) { const i = k >> 3, j = k & 7, was = sliceZone(i - 1, j), z = sliceZone(i, j), first = z !== was && !halves.has(k), c = easel(first ? was : z, i, j); if (c) { if (first) halves.set(k, c); else getSlice(i, j, c); } return; }
+  if (motherFights() && BM.phase === 2) for (let i = Math.floor(L.mother.x0 / SL) - 1; i <= Math.floor(L.mother.x1 / SL) + 1; i++) for (let j = c; j * SR < L.h; j++) if (i * SL < L.w && !freed.has(i * 8 + j)) { freeSlice(i, j); return; }
+  if (shaft && !slabPic) getSlab();
+}
+/* The first picture of a stage needs a dozen pieces at once. They are painted one at a time while the title, the result or the way down is
+ * on the screen (prep). Whatever is still missing when he begins (cold) is painted in the dark, before the stage starts to move. */
+let prep = null, cold = false;
+function coldStep(x, y) {                          // one more piece of the picture at (x, y). false: all of it is there
+  for (const z of L.zones) if (layerStep(z.place)) return true;
+  const { a, b, c, d } = pieces(x, y); for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) if (!slices.has(i * 8 + j)) { getSlice(i, j); return true; } return false;
+}
+function prepare(i, torch = 0) { prep = i < LEVELS.length ? { stage: i, torch, L: loadLevel(LEVELS[i]), slices: new Map(), done: false } : null; }
+function prepStep() {
+  if (!prep || prep.done) return; const was = [L, slices, wanted, lift, cave]; L = prep.L; slices = prep.slices; wanted = new Set(); lift = cave = null;
+  const at = L.torches.find(q => q[0] === prep.torch) || L.start, x = (at[0] + 0.5) * T, y = at[1] * T, z = L.zones.filter(z => z.top !== undefined && at[1] > z.y).at(-1), h = L.zones[0].rows || L.h, top = z ? z.top * T : 0, end = (z ? L.h : h) * T;
+  prep.done = !coldStep(lim(x + 60 - VW / 2, 0, L.w * T - VW), lim(y - VIEW_H * 0.64, top, end - VIEW_H)); [L, slices, wanted, lift, cave] = was;
 }
 const freed = new Map();                           // the last hall as it is without the silk: painted while the fight goes on, shown where the fire has been
 function freeSlice(i, j) {
@@ -450,17 +490,20 @@ const lightR = () => lightBase() * (1 + 0.03 * Math.sin(now * 9) + 0.012 * Math.
 const LAYH = 560; let vigils = [], mixed = null;
 const placeAt = (x, y) => { let z = L.zones[0]; for (const q of L.zones) if (q.x <= x || q.y <= y) z = q; return z; };
 function withPal(z, f) { const was = { ...Art.pal }; Object.assign(Art.pal, Places[z.place].pal); const r = f(); Object.assign(Art.pal, was); return r; }
-function setPlaces() { slices.clear(); freed.clear(); slabPic = null; shaftPic = null; rig = {}; mixed = null; for (const k of layers.keys()) if (!L.zones.some(z => z.place === k)) layers.delete(k); Object.assign(Art.pal, Places[L.zones[0].place].pal); }
+function setPlaces(same) {                         // same: the stage he was in begins again, and its pieces are still good
+  if (!same) slices.clear(); if (prep && prep.stage === stage) for (const [k, c] of prep.slices) slices.set(k, c); prep = begun = null; wanted = new Set(); halves.clear(); if (!same) { freed.clear(); slabPic = null; shaftPic = null; } rig = {}; mixed = null; for (const k of layers.keys()) if (!L.zones.some(z => z.place === k)) layers.delete(k); Object.assign(Art.pal, Places[L.zones[0].place].pal); }
 function mixPlaces(cx, cy) {
   let k = 0, f = 1; L.zones.forEach((z, i) => { if (!i) return; const u = z.x !== undefined ? (cx + VW / 2) / T - z.x : (cy + VIEW_H / 2) / T - z.y - 3, w = lim(u / (z.fade || 6) + 0.5, 0, 1); if (w > 0) { k = i; f = w; } });
   mixed = { a: L.zones[Math.max(0, k - 1)], b: L.zones[k], f }; Object.assign(Art.pal, Places[(f > 0.5 ? mixed.b : mixed.a).place].pal);
 }
 const sink = (z, cy) => { const h = (z.rows || L.h) * T; return lim((cy - (z.top || 0) * T) * Math.min(0.5, 128 / (h - VIEW_H)), 0, LAYH - VIEW_H); };   // how far the backdrop follows up and down
-function getLayers(id) {
-  let l = layers.get(id); if (l) return l; const p = Places[id];
-  l = withPal({ place: id }, () => ({ sky: p.sky && piece(VW, VIEW_H, c => p.sky(c, VW, VIEW_H)), far: piece(p.farW, LAYH, c => p.far(c, p.farW, LAYH)), near: piece(p.nearW, LAYH, c => p.near(c, p.nearW, LAYH)) }));
-  layers.set(id, l); return l;
+/* a backdrop has up to three parts. layerStep paints one that is missing, and says if there was one */
+function layerStep(id) {
+  let l = layers.get(id); const p = Places[id]; if (!l) layers.set(id, l = { sky: null, far: null, near: null });
+  const f = p.sky && !l.sky ? () => { l.sky = piece(VW, VIEW_H, c => p.sky(c, VW, VIEW_H)); } : !l.far ? () => { l.far = piece(p.farW, LAYH, c => p.far(c, p.farW, LAYH)); } : !l.near ? () => { l.near = piece(p.nearW, LAYH, c => p.near(c, p.nearW, LAYH)); } : null;
+  if (f) withPal({ place: id }, f); return !!f;
 }
+function getLayers(id) { while (layerStep(id)); return layers.get(id); }
 function backdropOf(id, cx, cy) { const k = px(), l = getLayers(id), p = Places[id], sy = sink(mixed.b, cy); for (const [c, w, v] of [[l.far, p.farW, 0.3], [l.near, p.nearW, 0.6]]) for (let x = -((cx * v) % w); x < VW; x += w) ctx.drawImage(c, Math.round(x * k) / k, -sy, c.width / k, c.height / k); p.moving(ctx, now, cx, VW, VIEW_H, sy); }
 function backdrop(cx, cy) {
   for (const z of L.zones) getLayers(z.place);     // all of them at the start of the stage, none in the middle of it
@@ -653,6 +696,7 @@ function showTitle() {
   setHard(hardOpen() && Save.getSetting('hard')); newGame(0); banner = null;
   const mark = readMark(), top = lim(Save.get('stage'), 0, LEVELS.length - 1), at = Save.get('wins') || hard ? 0 : top, last = ALL_STAGES || hard ? LEVELS.length - 1 : top;     // at: where Play begins when there is no bookmark
   const pick = last || mark ? `<div class="stages">${LEVELS.slice(0, last + 1).map((l, i) => `<div class="row"><button data-a="stage" data-i="${i}" aria-label="${stageName(i)} from the start, best result: ${bestFlames(i)} of 3 flames">${stageName(i)}${flameRow(bestFlames(i))}</button>${ALL_STAGES ? l.jumps.map(([n, x]) => `<button data-a="stage" data-i="${i}" data-x="${x}">${n}</button>`).join('') : ''}</div>`).join('')}</div>` : '';
+  if (mark) prepare(mark.stage, mark.torch); else prepare(at);
   show('title', `<h1>Candle Crypt<span>Run</span></h1><p>The sun is dying. You are the last flame.</p><div class="row"><button class="main" data-a="${mark ? 'goon' : 'stage'}" data-i="${at}">${mark ? 'Continue · ' + stageName(mark.stage) : at ? 'Continue · ' + stageName(at) : 'Play'}</button></div>${pick}<div class="row last">${hardOpen() ? `<button data-a="hard" aria-pressed="${hard}">Hard mode: ${hard ? 'on' : 'off'}</button>` : ''}${soundBtn()}${fsBtn()}</div>${KEYLINE}<p class="small upright fortouch">Best held sideways.</p><p class="small">© 2026 Zengrove Games</p>`);
 }
 function togglePause() {
@@ -667,13 +711,13 @@ function clearStage() {
   const met = L.foes.length + (L.ambush || []).reduce((n, a) => n + a.waves.flat().length, 0) + (L.lift ? L.lift.waves.reduce((n, w) => n + w.from.length, 0) : 0), beaten = met - foes.filter(e => !e.small).length - score.missed,
     goal = n === 3 ? 'Every candle is free, and your flame never went out.' : freed >= all ? 'Third flame: do it again without losing yours.' : n === 2 ? `Third flame: free all ${all} and never lose yours.` : `Second flame: free at least ${MOST(all)} candles.`,
     facts = `<canvas id="rank" role="img" aria-label="${n} of 3 flames"></canvas><p class="goal">${goal}</p><p>Candles freed ${freed} of ${all} · Flame lost ${score.deaths}</p><p class="small">Time ${time(runT)}${best < 1e9 ? ` · Best ${time(best)}` : ''}${met ? ` · Foes ${beaten} of ${met}` : ''}</p>`;
-  rank = { n, t: 0 };
+  rank = { n, t: 0 }; prepare(stage + 1);
   if (next) show('clear', `<h2>${L.boss ? 'The crypt is quiet' : 'Stage clear'}</h2><p>${L.boss ? 'The Warden has fallen, and the way down lies open.' : L.name}</p>${facts}<div class="row"><button class="main" data-a="next">Next stage</button><button data-a="start">Play again</button><button data-a="title">Title</button></div>`);
   else show('clear', `<h2>The lights are free</h2><p>Every candle she had wrapped burns again. Far below, something shines blue.</p>${opens ? '<p class="goal">Hard mode is open. You will find it on the title.</p>' : ''}${facts}<div class="row"><button class="main" data-a="title">Title</button><button data-a="start">Play again</button></div>`);
 }
 /* the way down: up to 3 seconds between two stages, any key or touch skips it */
 const DESCENT = 2.8; let sceneT = 0;
-function descend() { show('descend'); ov.hidden = true; sceneT = 0; }
+function descend() { if (!prep) prepare(stage + 1); show('descend'); ov.hidden = true; sceneT = 0; }
 function arrive() { if (state === 'descend') { newGame(stage + 1, P); marked = true; show('play'); } }
 addEventListener('keydown', e => { if (!e.repeat) arrive(); });
 addEventListener('pointerdown', arrive);
@@ -738,7 +782,11 @@ const fighting = () => chasing() || lifting() || bridging() || motherFights() ||
 function frame(t) {
   requestAnimationFrame(frame);                    // first, so that one bad picture can never freeze the game
   Input.poll(t);
-  const dt = last ? (t - last) / 1000 : 0; last = t; advance(dt); if (state === 'play') { paintAhead(); pace(dt); }
+  const dt = last ? (t - last) / 1000 : 0; last = t; 
+  if (state === 'play' && cold) {                  // nothing moves until the first picture is complete
+    const end = performance.now() + 9; while ((cold = coldStep(cam.x, cam.y)) && performance.now() < end); if (cold) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#07040a'; ctx.fillRect(0, 0, cv.width, cv.height); return; }
+  }
+  advance(dt); if (state === 'play') { paintAhead(); pace(dt); } else prepStep();
   Sound.music.set({ on: state === 'play' || state === 'descend', theme: songNow(), combat: !!P && fighting(), fury: !!(bossUp() && W.phase === 2 && W.st !== 'die') || (snufferUp() && G.phase === 2 && G.st !== 'die') || (greatFights() && GB.phase === 2) || (motherFights() && BM.phase === 2), danger: P ? lim((3 - P.hp) / 3, 0, 1) * 0.8 : 0 });
 }
 Save.load(); Sound.load(); resize(); addEventListener('resize', resize); showTitle(); requestAnimationFrame(frame);

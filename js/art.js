@@ -507,13 +507,14 @@
     for (let i = 0; i < 2; i++) { const a = x + 8 + hash(tx, i, 23) * 32, l = 9 + hash(tx, i, 24) * 22; c.strokeStyle = '#4a301b'; c.lineWidth = 2.6 - i; c.beginPath(); c.moveTo(a, y + 12); c.quadraticCurveTo(a + 5, y + 12 + l * 0.5, a - 2, y + 12 + l); c.stroke(); }
   }
   function drips(c, tx, ty, y) { if (pal.wax > 0.5) for (let i = 0; i < 4; i++) if (hash(tx * 5 + i, ty) < 0.55) { c.fillStyle = i % 2 ? '#94866c' : '#83765e'; rr(c, tx * T + 3 + i * 12, y, 5, 8 + hash(tx * 5 + i, ty, 2) * 17, 2.5); c.fill(); } }
-  function slice(c, L, i, N, j, M) {
-    c.translate(-i * N * T, -j * M * T); const q = L.collapse;
+  /* one piece of the stage: columns i*N on, rows j*M on. from, to: only these of its rows, so that a heavy piece can be painted in steps */
+  function slice(c, L, i, N, j, M, from = 0, to = M) {
+    c.save(); c.translate(-i * N * T, -j * M * T); const q = from ? null : L.collapse;
     if (q) for (let ty = Math.max(q.y, j * M); ty < Math.min((j + 1) * M, q.land - 6); ty++) for (let tx = Math.max(q.x0, i * N); tx <= Math.min(q.x1, i * N + N); tx++) if (ty < q.land - 10 + hash(tx, 3) * 4) {   // the back of the shaft: it rushes past him
       c.fillStyle = pal.bg; c.fillRect(tx * T, ty * T, T, T); c.save(); c.beginPath(); c.rect(tx * T, ty * T, T, T); c.clip(); bricks(c, tx * T, ty * T, T, T, -3); c.restore(); if (hash(tx, ty, 5) < 0.12) { c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(tx * T + 1, ty * T + 17, 46, 14); }
     }
-    for (const [k, x, row, n] of L.decor) if (x > i * N - 5 && x < i * N + N + 4 && row > j * M - 14 && row < j * M + M + 14) DECOR[k](c, x * T, row * T, n);
-    tiles(c, L, i * N, i * N + N, j * M, Math.min(L.h, j * M + M) - 1, false);
+    if (!from) for (const [k, x, row, n] of L.decor) if (x > i * N - 5 && x < i * N + N + 4 && row > j * M - 14 && row < j * M + M + 14) DECOR[k](c, x * T, row * T, n);
+    tiles(c, L, i * N, i * N + N, j * M + from, Math.min(L.h, j * M + to) - 1, false); c.restore();
   }
   function slab(c, L) { const q = L.collapse, f = L.fell; L.fell = false; c.translate(-q.x0 * T, -q.y * T); tiles(c, L, q.x0, q.x1, q.y, q.y + q.thick - 1, true); L.fell = f; }
   function tiles(c, L, x0, x1, y0, y1, loose) {    // loose: only the floor that will give way, or everything but that

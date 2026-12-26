@@ -81,6 +81,7 @@ function moveSilk(dt) {
 function silkPic(w) {                              // each web is painted once
   const id = [w.k, w.c, w.r].join(); let p = silkPics.get(id); if (!p) { if (silkPics.size > 14) silkPics.delete(silkPics.keys().next().value); p = piece(w.w * T, w.h * T, c => Art.web(c, w.k, w.w * T, w.h * T, w.c * 7 + w.r), sliceK()); silkPics.set(id, p); } return p;
 }
+const webAhead = (a, b) => { for (const w of webs) if (w.left && w.c < (b + 1) * SL && w.c + w.w > a * SL && !silkPics.has([w.k, w.c, w.r].join())) { silkPic(w); return true; } return false; };      // the next web that will come into view, between two columns of pieces
 function eachWeb(c, seen, f) { for (const w of webs) if (w.left && seen((w.c + w.w / 2) * T, w.w * T / 2 + 40)) f(w); }
 function drawWeb(c, w) {
   const p = silkPic(w), z = sliceK(); if (w.left === w.w * w.h && !fires.length) { c.drawImage(p, w.c * T, w.r * T, p.width / z, p.height / z); return; }

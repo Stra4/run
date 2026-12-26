@@ -77,4 +77,5 @@ of their health, and a torch gives 1 wax. No boss has more health, and every war
 ```
 python3 -m http.server 8000      # then open http://localhost:8000
 node tests/run_all.js            # needs Playwright with Chromium
+ONLY='no picture paints' node tests/run_all.js    # only the tests whose code matches
 ```

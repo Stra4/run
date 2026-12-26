@@ -19,6 +19,7 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
     const c = await br.newContext({ viewport: { width: 960, height: 600 }, ...opt }), p = await c.newPage();
     p.on('pageerror', e => problems.push(String(e))); p.on('console', m => { if (m.type() === 'error') problems.push(m.text()); });
     p.on('request', q => { if (!q.url().startsWith(URL_) && !q.url().startsWith('data:')) problems.push('external: ' + q.url()); });
+    if (opt.stopped) await p.addInitScript(() => { window.requestAnimationFrame = () => 0; window.key = (code, on = true) => dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code, bubbles: true, cancelable: true })); });
     if (!opt.live) await p.addInitScript(() => {
       window.requestAnimationFrame = () => 0;      // the tests call advance() themselves
       window.key = (code, on = true) => dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code, bubbles: true, cancelable: true }));
@@ -669,6 +670,33 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
     const r = await p.evaluate(() => [document.querySelectorAll('#ov [data-x],[data-a=hard]').length, ALL_STAGES]); await p.click('.main'); await p.waitForTimeout(500); const st = await p.evaluate(() => state);
     ok(top === 'a.zip css fonts index.html js' && !r[0] && r[1] === false && st === 'play' && !bad.length && fs.statSync(zip).size < 5e6, 'the itch.io package holds only the game, starts, and has no test buttons', `${top} · ${Math.round(fs.statSync(zip).size / 1024)} KB ${bad.join(' ')}`); await c.close(); fs.rmSync(dir, { recursive: true });
   });
+  /* ---------- smoothness ---------- */
+  // The real picture, 60 times a second, on a tiny screen as wide as the widest phone. SPARE = 0 is the slowest device: one step of one piece in each picture
+  for (const n of [0, 1, 2, 3]) jobs.unshift(async () => {
+    const p = await open({ viewport: { width: 200, height: 90 }, live: true, stopped: true });
+    const r = await p.evaluate(n => {
+      Sound.init = Sound.play = Sound.hiss = () => {}; SPARE = 0; show('title'); newGame(n); show('play'); while (coldStep(cam.x, cam.y)); cold = false;
+      const o = { late: [], most: 0, held: 0, first: 0, n: 0, idle: 0 }, real = window.draw, step = window.advance; let back = 0;
+      window.draw = a => { const was = made; real(a); const k = made - was; if (P.warp > 0) back = 2; else back--; if (k && back < 0) { if (o.n === 0) o.first = k; o.most = Math.max(o.most, k); o.late.push(`${(P.x / T).toFixed(0)}:${k}`); } o.n++; };
+      window.advance = dt => { step(dt); if (state === 'play') { const was = made; paintAhead(); if (made - was > 1) o.held = 99; o.held = Math.max(o.held, slices.size); } };
+      const q = playStage(CLIMBS[n]); o.state = q.state; o.made = made; return o;
+    }, n);
+    ok(r.state === 'clear' && !r.first && r.most <= 1 && r.n > 5000, `stage ${n + 1}: no picture paints more than one new piece, and the first paints none`, `${r.n} pictures, ${r.made} pieces, ${r.late.length} painted late: ${r.late.slice(0, 12).join(' ')}`);
+    ok(r.held <= 34 && r.made < 900, `stage ${n + 1}: no piece is thrown away while it is still needed`, `${r.held} kept at most`); await p.context().close();
+  });
+  jobs.push(async () => { // the first picture is ready before he may move
+    const p = await open({ live: true, stopped: true });
+    const r = await p.evaluate(() => {
+      Sound.init = Sound.play = Sound.hiss = () => {}; let t = 1000; const go = n => { for (let i = 0; i < n; i++) frame(t += 1000 / 60); }, o = { next: [], cold: [] };
+      const begin = f => { f(); const was = made; let dark = 0; while (cold && dark < 200) { go(1); if (cold) dark++; } o.moved = o.moved || (dark && runT > 0.05); return [made - was, dark]; };
+      go(60); o.title = begin(() => document.querySelector('.main').click())[0];
+      for (const s of [0, 1, 2]) { newGame(s); show('play'); clearStage(); go(60); descend(); go(30); o.next.push(begin(arrive)[0]); }
+      newGame(2, null, AT.blob); show('play'); go(5); prepare(3, 0); const m = LEVELS[3].torches.at(-1)[0]; Save.set('mark', { stage: 3, torch: m, t: 5, deaths: 0, flares: 10, gone: [] }); showTitle(); go(60); o.mark = begin(() => document.querySelector('.main').click())[0];
+      newGame(1); show('play'); const [n] = begin(() => { newGame(2); show('play'); }); o.jump = n; o.ends = !cold; dispatchEvent(new Event('resize')); go(3); o.resized = state === 'play'; return o;
+    });
+    ok(r.title <= 1 && r.next.every(n => n <= 1) && r.mark <= 2, 'the title, the result and the way down get the first picture ready', JSON.stringify(r)); ok(r.jump > 5 && r.ends && !r.moved && r.resized, 'what is still missing is painted before the stage starts to move', JSON.stringify([r.jump, r.ends])); await p.context().close();
+  });
+  if (process.env.ONLY) { const w = new RegExp(process.env.ONLY); jobs.splice(0, jobs.length, ...jobs.filter(j => w.test(String(j)))); }      // ONLY='first picture' runs the tests whose text matches
   const todo = [...jobs], worker = async () => { while (todo.length) await todo.shift()().catch(e => ok(false, String(e))); };   // a few at a time: more pages than that only wait for each other
   await Promise.all(Array.from({ length: Math.max(4, require('os').cpus().length * 2) }, worker));
   ok(!problems.length, 'no errors, no external requests', problems.join(' | '));
