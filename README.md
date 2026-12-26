@@ -27,11 +27,14 @@ js/shrooms.js       the great mushrooms that throw him up (SHROOM)
 js/silk.js          webs that burn, silk that holds his feet, the shadow of the one who spun it (SILK)
 js/lift.js          the platform that goes down the shaft with him, and the foes that come on the way (LIFT)
 js/greatblob.js     The Great Blob: attacks and numbers (GREAT)
+js/bridge.js        the bridge of silk: the fire, her legs, the ropes (SPAN)
+js/mother.js        The Brood Mother: attacks and numbers (MOTHER), and the end of the nest (DAWN)
+js/motherart.js     their pictures
 js/progress.js      the bookmark (go on from the last torch) and the one to three flames of each stage
 js/title.js         the picture behind the title, and the candle of the result
 js/game.js          physics, weapons, torches, sparks, camera, screens; all feel numbers are in FEEL at the top
 tests/run_all.js    automated tests (not part of the game)
-tests/bots.js       the players: whole stages, careful and blind for the three bosses, the chase
+tests/bots.js       the players: whole stages, careful and blind for the four bosses, the chase
 ```
 
 ## Stages
@@ -39,7 +42,7 @@ tests/bots.js       the players: whole stages, careful and blind for the three b
 1. The Broken Stairs: chapel, the floor gives way, hanging galleries, The Great Snuffer
 2. The Warden's Stair: catacomb, the flooded part of it, the chase, The Warden
 3. The Rootway (The Caverns): mushrooms, the first Wax Blob, the first Gloom, an ambush, the great climb, the shaft, The Great Blob
-4. The Silk Nest (The Caverns), first half: webs that burn, eggs, the tunnel, her shadow, the hollow, the larder
+4. The Silk Nest (The Caverns): webs that burn, eggs, the tunnel, her shadow, the hollow, the larder, the bridge of silk, an ambush, The Brood Mother
 
 Enemies: Bat, Skull, Spider, Charger, Snuffer (a cap in front of him) Shade (only hurt in the light),
 Wax Blob (hops, and falls apart into two) and Gloom (swallows the light, a flare dissolves it),

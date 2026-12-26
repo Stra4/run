@@ -106,6 +106,7 @@
     for (const v of g.waves) { const x = between(v, a)[0], y = g.floor, d = v.d, h = 25 + 3 * Math.sin(now * 20); for (const [k, f] of [[1, '#a8581a'], [0.78, '#ff9a34'], [0.46, '#ffe08a']]) { c.fillStyle = f; c.beginPath(); c.moveTo(x - d * 34 * k, y); c.quadraticCurveTo(x - d * 8 * k, y - h * 0.5 * k, x + d * 2, y - h * k); c.quadraticCurveTo(x + d * 20 * k, y - h * 0.8 * k, x + d * 13 * k, y); c.fill(); } }
   };
 
+  Art.cocoon = cocoon;
   Object.assign(DECOR, {
     cocoon(c, x, row, n) { cocoon(c, x + 24, row, row + n * T, 1.15); },                 // hangs n tiles down from `row`
     wheel(c, x, row, n) { wheel(c, x, row, n * T, x, 'rgba(222,212,236,.16)'); },       // x, row: its middle

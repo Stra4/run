@@ -590,5 +590,5 @@
     c.restore(); return all * z;
   }
 
-  window.Art = { floorMark, shroom, chandelier, wreck, raft, snuffer, snufferSigns, debris, crackedFloor, coffin, darkWall, hush, slab, omen, hint, T, pal, circ, rr, glowDot, web, blaze, brood, broodEyes, flame, candle, urn, foe, foeDark, foeSigns, torch, miniCandle, cage, flareStick, pickup, RELIC, warden, wardenSigns, bars, bossBar, slice, gate, DECOR, bricks, ell, lim, waxBar, hash };
+  window.Art = { floorMark, silkPlank, shroom, chandelier, wreck, raft, snuffer, snufferSigns, debris, crackedFloor, coffin, darkWall, hush, slab, omen, hint, T, pal, circ, rr, glowDot, web, blaze, brood, broodEyes, flame, candle, urn, foe, foeDark, foeSigns, torch, miniCandle, cage, flareStick, pickup, RELIC, warden, wardenSigns, bars, bossBar, slice, gate, DECOR, bricks, ell, lim, waxBar, hash };
 })();

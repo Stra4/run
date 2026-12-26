@@ -26,7 +26,7 @@
  *   zones   the places of a stage in order (js/places.js). The first covers it all; the next begin at column `x`, or at row `y`.
  *           top, rows: the part of the map this place shows, for the camera and the backdrop
  *   decor   [kind, x, row, size]      only to look at
- *   vigils  [x, row]             old candles that wake when Candle passes; only to look at
+ *   vigils  [x, row]             old candles on the floor: every one of them wakes when Candle passes. Those in the walls (decor: niche) stay dark
  *   jumps   [name, column of a torch]   shortcuts on the title of a test build
  * The great moments (js/moments.js, js/lift.js, js/snuffer.js, js/greatblob.js, js/boss.js):
  *   collapse { x0, x1, y, thick, at, low, land, torch }   the floor (columns x0-x1, rows y and below) gives way when Candle passes column `at`;
@@ -35,6 +35,8 @@
  *   snuffer  { x0, x1, y, lamps }   the hall of the Great Snuffer: bars at x0 and x1, four torches
  *   lift     the platform that goes down the shaft with him: see js/lift.js
  *   great    { x0, x1, y }       the hall of the Great Blob: bars at x0 and x1 (js/greatblob.js)
+ *   bridge   the silk that burns behind him while her legs come up through it: see js/bridge.js
+ *   mother   { x0, x1, y, hole, cocoons: [[x, row, size], ...] }   the hall of the Brood Mother; hole: columns that open at the end (js/mother.js)
  *   boss     { x, gate, wake, y }   the Warden stands at column x; crossing `wake` drops the gate behind you
  *
  * What Candle can do (tests/run_all.js checks every level against it):
@@ -169,17 +171,14 @@ window.LEVELS = [
       [23, 4, 0], [148, 4, 0]
     ],
     vigils: [
-      [22, 8], [45, 11], [69, 12], [73, 12], [117, 9], [133, 7], [143, 9], [159, 11], [174, 11], [183, 11], [193, 5], [214, 13], [226, 15], [247, 14],
-      [263, 12], [400, 14], [407, 14]
+      [9, 6], [13, 6], [22, 8], [36, 9], [45, 11], [69, 12], [71, 12], [73, 12], [87, 12], [117, 9], [126, 7], [133, 7], [143, 9], [157, 11], [159, 11],
+      [172, 11], [174, 11], [183, 11], [193, 5], [197, 5], [214, 13], [226, 15], [229, 15], [247, 14], [258, 12], [263, 12], [265, 12], [400, 14], [407, 14]
     ],
     decor: [
-      ['web', 0, 0, 2], ['wax', 9, 6], ['niche', 10, 0, 3], ['wax', 13, 6], ['column', 16, 8, 8], ['skulls', 25, 8], ['column', 29, 8, 8],
-      ['chain', 31, 0, 5], ['wax', 36, 9], ['chain', 46, 0, 7], ['column', 53, 15, 15], ['chain', 57, 0, 6], ['skulls', 60, 12], ['niche', 63, 7, 3],
-      ['column', 66, 12, 12], ['niche', 70, 7, 3], ['wax', 71, 12], ['coffin', 72, 12], ['chain', 78, 0, 5], ['column', 81, 15, 15], ['wax', 87, 12],
-      ['chain', 92, 0, 8], ['column', 95, 15, 15], ['chain', 100, 0, 6], ['chain', 105, 0, 7], ['skulls', 107, 12], ['niche', 125, 1, 3], ['wax', 126, 7],
-      ['niche', 132, 1, 3], ['coffin', 139, 9], ['skulls', 146, 9], ['column', 154, 11, 11], ['wax', 157, 11], ['column', 166, 11, 11], ['wax', 172, 11],
-      ['column', 178, 11, 11], ['niche', 192, 0, 3], ['wax', 197, 5], ['skulls', 207, 9], ['skulls', 221, 15], ['wax', 229, 15], ['column', 235, 14, 13],
-      ['coffin', 238, 14], ['column', 250, 14, 13], ['wax', 258, 12], ['niche', 262, 7, 3], ['wax', 265, 12], ['bones', 402, 14], ['column', 406, 14, 10],
+      ['web', 0, 0, 2], ['niche', 10, 0, 3], ['column', 16, 8, 8], ['skulls', 25, 8], ['column', 29, 8, 8],
+      ['chain', 31, 0, 5], ['chain', 46, 0, 7], ['column', 53, 15, 15], ['chain', 57, 0, 6], ['skulls', 60, 12], ['niche', 63, 7, 3],
+      ['column', 66, 12, 12], ['niche', 70, 7, 3], ['coffin', 72, 12], ['chain', 78, 0, 5], ['column', 81, 15, 15],       ['chain', 92, 0, 8], ['column', 95, 15, 15], ['chain', 100, 0, 6], ['chain', 105, 0, 7], ['skulls', 107, 12], ['niche', 125, 1, 3],       ['niche', 132, 1, 3], ['coffin', 139, 9], ['skulls', 146, 9], ['column', 154, 11, 11], ['column', 166, 11, 11],       ['column', 178, 11, 11], ['niche', 192, 0, 3], ['skulls', 207, 9], ['skulls', 221, 15], ['column', 235, 14, 13],
+      ['coffin', 238, 14], ['column', 250, 14, 13], ['niche', 262, 7, 3], ['bones', 402, 14], ['column', 406, 14, 10],
       ['banner', 410, 7, 3], ['bones', 412, 14], ['column', 418, 14, 10], ['banner', 422, 6, 3], ['column', 426, 14, 10], ['bones', 428, 14],
       ['chain', 428, 0, 4], ['banner', 430, 6, 3], ['bones', 432, 14], ['column', 433, 14, 10], ['column', 440, 14, 10]
     ]
@@ -248,7 +247,7 @@ window.LEVELS = [
   {
     // the nest, first half: the first web -> the first strand -> the first egg -> a hanging sheet and a floor of eggs -> the tunnel that burns -> her shadow -> up ->
     // the hollow of the Gloom -> up -> the larder. The second half (the bridge, the Brood Mother) comes next; the gate at the end is only for now
-    id: 'caverns-b', name: 'The Silk Nest', world: 'The Caverns', w: 252, h: 22, start: [3, 11], exit: 246, below: 'nest',
+    id: 'caverns-b', name: 'The Silk Nest', world: 'The Caverns', w: 430, h: 22, start: [3, 11], exit: null, below: 'nest',
     zones: [{ place: 'caverns' }, { place: 'nest', x: 17, fade: 12 }],
     webs: [[21, 6, 2, 5], [98, 6, 2, 4], [177, 8, 2, 5], [221, 4, 2, 5]],
     sheets: [[56, 2, 9, 4], [100, 6, 10, 1], [205, 1, 7, 2], [230, 2, 9, 3]],
@@ -256,24 +255,32 @@ window.LEVELS = [
     watch: [[84, 93, 8], [177, 187, 10], [238, 245, 6]],
     shadow: { at: 123, row: 8 },
     mushrooms: [[146, 11], [195, 13]],
-    ambush: [],
-    jumps: [['The tunnel', 94], ['Her shadow', 115], ['The larder', 199]],
+    bridge: {
+      x0: 256, x1: 357, at: 258, y: 15,
+      ropes: [[256, 287, 9], [288, 321, 10], [322, 357, 9]],
+      over: [[260, 271, 7], [275, 286, 7], [289, 300, 8], [299, 309, 6], [304, 319, 8], [321, 331, 7], [335, 346, 7], [349, 357, 7]],
+      strikes: [[261, 263, 271, 9], [271, 275, 283, 7], [287, 288, 297, 10], [298, 299, 309, 10], [298, 299, 306, 8], [304, 308, 319, 8], [323, 323, 331, 9], [331, 335, 343, 7], [340, 343, 355, 9]]
+    },
+    ambush: [{ x0: 367, x1: 386, y: 10, gift: 'wax', waves: [[['egg', 373, 10], ['egg', 381, 10], ['skull', 377, 6]], [['spider', 372, 4], ['charger', 383, 10], ['bat', 377, 4]], [['blob', 382, 10], ['egg', 371, 10], ['spider', 379, 4]]] }],
+    mother: { x0: 404, x1: 426, y: 13, hole: [413, 417], cocoons: [[406, 6, 1.1], [407, 8, 0.8], [408, 5, 0.9], [409, 8, 1], [410, 6, 0.75], [411, 7, 1.2], [412, 5, 0.8], [413, 8, 0.85], [417, 8, 0.9], [418, 5, 0.8], [419, 7, 1.15], [420, 6, 0.8], [421, 8, 1], [422, 5, 0.9], [423, 8, 0.8], [424, 6, 1.1]] },
+    jumps: [['Her shadow', 115], ['The bridge', 252], ['Brood Mother', 398]],
     hints: [
       [13, 22, '{J} Burn the webs', '{Fire} Burn the webs'],
       [26, 34, 'Silk on the floor holds your feet. Burn it too', 'Silk on the floor holds your feet. Burn it too'],
-      [36, 47, 'Break an egg before it opens', 'Break an egg before it opens']
+      [36, 47, 'Break an egg before it opens', 'Break an egg before it opens'],
+      [248, 256, 'Leave the silk where it glows    {down} {Space} Drop down', 'Leave the silk where it glows    {paddown} {Jump} Drop down']
     ],
     ground: [
-      [0, 34, 11], [35, 50, 9], [51, 74, 11], [77, 112, 10], [113, 148, 11], [149, 166, 6], [167, 170, 8], [171, 174, 10], [175, 196, 13], [197, 216, 8], [219, 251, 9]
+      [0, 34, 11], [35, 50, 9], [51, 74, 11], [77, 112, 10], [113, 148, 11], [149, 166, 6], [167, 170, 8], [171, 174, 10], [175, 196, 13], [197, 216, 8], [219, 255, 9], [358, 365, 9], [366, 388, 10], [389, 391, 11], [392, 394, 12], [395, 429, 13]
     ],
     ceil: [
       [0, 8, 4], [16, 30, 5], [96, 112, 5], [176, 191, 7], [219, 225, 3]
     ],
     ledges: [
-      [60, 9, 3], [65, 7, 5], [85, 8, 3], [89, 6, 5], [126, 9, 3], [130, 7, 6], [158, 4, 5], [203, 6, 3], [207, 4, 4], [233, 7, 3], [237, 5, 4]
+      [60, 9, 3], [65, 7, 5], [85, 8, 3], [89, 6, 5], [126, 9, 3], [130, 7, 6], [158, 4, 5], [203, 6, 3], [207, 4, 4], [233, 7, 3], [237, 5, 4], [370, 8, 4], [375, 6, 5], [380, 8, 4]
     ],
     urns: [
-      [12, 11], [25, 11, 'wax'], [41, 9], [53, 11, 'wax'], [72, 11], [80, 10], [90, 6, 'wax'], [118, 11], [131, 7], [140, 11, 'wax'], [156, 6], [172, 10, 'wax'], [180, 13], [201, 8, 'wax'], [215, 8], [225, 9], [238, 5, 'wax'], [242, 9]
+      [12, 11], [25, 11, 'wax'], [41, 9], [53, 11, 'wax'], [72, 11], [80, 10], [90, 6, 'wax'], [118, 11], [131, 7], [140, 11, 'wax'], [156, 6], [172, 10, 'wax'], [180, 13], [201, 8, 'wax'], [215, 8], [225, 9], [238, 5, 'wax'], [242, 9], [249, 9], [364, 9, 'wax'], [390, 11], [400, 13, 'wax'], [402, 13]
     ],
     foes: [
       ['egg', 47, 9], ['spider', 58, 2], ['spider', 62, 2], ['egg', 66, 11], ['egg', 69, 11], ['charger', 73, 11], ['blob', 87, 10], ['skull', 92, 6], ['egg', 90, 10],
@@ -281,8 +288,8 @@ window.LEVELS = [
       ['blob', 155, 6], ['skull', 160, 4], ['egg', 162, 6], ['gloom', 184, 13], ['egg', 182, 13], ['egg', 186, 13], ['snuffer', 190, 13],
       ['spider', 206, 1], ['spider', 210, 1], ['skull', 208, 8], ['charger', 212, 8], ['egg', 214, 8], ['egg', 227, 9], ['egg', 229, 9], ['egg', 232, 9], ['bat', 233, 4], ['skull', 236, 9], ['blob', 239, 9], ['egg', 243, 9]
     ],
-    torches: [[6, 11], [37, 9], [54, 11], [79, 10], [94, 10], [115, 11], [151, 6], [173, 10], [199, 8], [220, 9]],
-    cages: [[68, 7, 'friend'], [93, 6, 'flares'], [134, 7, 'bounce'], [162, 4, 'wax'], [192, 13, 'flares'], [209, 4, 'friend'], [240, 5, 'triple']],
+    torches: [[6, 11], [37, 9], [54, 11], [79, 10], [94, 10], [115, 11], [151, 6], [173, 10], [199, 8], [220, 9], [252, 9], [361, 9], [398, 13]],
+    cages: [[68, 7, 'friend'], [93, 6, 'flares'], [134, 7, 'bounce'], [162, 4, 'wax'], [192, 13, 'flares'], [209, 4, 'friend'], [240, 5, 'triple'], [377, 6, 'friend'], [401, 13, 'bounce']],
     relics: [['blaze', 49, 9], ['pierce', 165, 6]],
     chandeliers: [],
     vigils: [],
@@ -290,7 +297,7 @@ window.LEVELS = [
       ['giant', 4, 0, 6], ['amber', 9, 11, 1.1], ['spikes', 14, 11], ['roots', 26, 6, 2], ['wheel', 33, 5, 3], ['cocoon', 38, 0, 3], ['cocoon', 42, 0, 4], ['giant', 45, 0, 4], ['wheel', 51, 5, 3.4],
       ['cocoon', 71, 0, 3], ['wheel', 78, 5, 3.4], ['cocoon', 82, 0, 4], ['cocoon', 85, 0, 2], ['wheel', 118, 5, 4], ['cocoon', 114, 0, 5], ['wheel', 126, 4, 4.4], ['cocoon', 137, 0, 3], ['wheel', 137, 6, 4], ['cocoon', 142, 0, 4],
       ['wheel', 153, 2, 3], ['cocoon', 156, 0, 1], ['cocoon', 169, 0, 4], ['wheel', 172, 5, 3.4], ['cocoon', 179, 8, 1], ['cocoon', 188, 8, 1.4], ['wheel', 200, 4, 3], ['cocoon', 214, 0, 3],
-      ['wheel', 228, 5, 3], ['cocoon', 226, 0, 3], ['cocoon', 231, 0, 2], ['cocoon', 242, 0, 3], ['cocoon', 245, 0, 1.5], ['wheel', 243, 4, 4]
+      ['wheel', 228, 5, 3], ['cocoon', 226, 0, 3], ['cocoon', 231, 0, 2], ['cocoon', 242, 0, 3], ['cocoon', 245, 0, 1.5], ['wheel', 243, 4, 4], ['cocoon', 250, 0, 4], ['cocoon', 254, 0, 2], ['wheel', 362, 4, 3.4], ['cocoon', 366, 0, 3], ['cocoon', 371, 0, 3], ['wheel', 377, 3, 4], ['cocoon', 383, 0, 4], ['cocoon', 390, 0, 5], ['wheel', 396, 6, 4], ['cocoon', 400, 0, 6], ['wheel', 409, 8, 4], ['wheel', 415, 7, 5], ['wheel', 421, 8, 4]
     ]
   }
 ];

@@ -73,6 +73,9 @@
     snuffer: { root: 48, scale: MINOR, bpm: 108, bar: 16, cut: 1250, prog: [0, 0, 3, V, 0, 5, V, 0], pad: 'tiptoe', tune: 'sneak', run: 'triangle', runs: [0, 2, 4, 2, 0, 2, 4, 6], quick: true, always: true,
       mel: ['0:4 2:4 4:4 2:4', '5:2 4:6 2:4 -:4', '3:4 5:4 7:4 5:4', '6.5:4 4:4 1:4 -0.5:4', '0:4 2:4 4:4 7:4', '9:2 7:6 5:4 -:4', '6.5:2 8:2 6.5:4 4:4 1:4', '0:4 -:4 0:2 -:6'],
       low: 'x.......o.......', k: 'x.......x.....x.', s: '............x...', h: '..x...x...x...x.', w: '....w..w....w.w.' },
+    // the music box again, much too fast, and all her feet
+    brood: { root: 47, scale: [0, 1, 3, 5, 7, 8, 11], bpm: 132, bar: 16, vol: 0.86, cut: 1250, prog: [0, 0, 5, 1, 0, 3, 1, 4], pad: 'choir', tune: 'horn', run: 'triangle', runs: [0, 1, 4, 1, 7, 4, 1, -1], quick: true, always: true,
+      mel: ['4:4 3:4 4:8', '7:6 6:2 4:8', '5:4 4:4 2:8', '1:8 2:4 1:4', '4:4 3:4 4:4 7:4', '8:6 7:2 5:8', '3:4 1:4 -1:4 1:4', '6:8 4:8'], low: 'x..x..x.o..x..x.', k: 'x...x...x...x.x.', s: '....x.......x..x', h: 'x.xxx.xxx.xxx.xx', w: '..w..w....w..w..' },
     // something heavy that hops: one, and one, and two
     blob: { root: 43, scale: [0, 2, 3, 5, 7, 9, 10], bpm: 116, bar: 12, vol: 0.92, cut: 1000, prog: [0, 0, 3, 4, 0, 6, 3, 4], pad: 'waltz', tune: 'hollow', run: 'triangle', runs: [0, 2, 4, 7, 4, 2], quick: true, always: true,
       mel: ['0:4 0:2 2:6', '4:4 2:2 0:6', '3:4 5:2 7:6', '4:6 1:6', '7:4 7:2 9:6', '6:4 8:2 6:6', '5:4 3:2 5:6', '4:4 1:2 -1:6'], low: 'x...x.o.....', k: 'x.....x.....', s: '......x...x.', h: 'x.x.x.x.x.x.', w: '..w.......w.' },
