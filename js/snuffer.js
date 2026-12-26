@@ -12,7 +12,7 @@
  */
 'use strict';
 const SNUFFER = {
-  hp: 90, half: 34, tall: 104, speed: 285, snuff: 0.55, glow: 3.4, back: 0.35, relic: { triple: 0.38, pierce: 0.53, bounce: 0.62, blaze: 0.52, pal: 0.12 }, flare: 6, scorch: 2.5,
+  hp: 90, turn: 0.5, half: 34, tall: 104, speed: 285, snuff: 0.55, glow: 3.4, back: 0.35, relic: { triple: 0.38, pierce: 0.53, bounce: 0.62, blaze: 0.52, pal: 0.12 }, flare: 6, scorch: 2.5,
   1: { rest: 0.75, leap: 1.15, dash: 1.1, order: ['steal', 'leap', 'steal', 'dash'] },
   2: { rest: 0.5, leap: 1.0, dash: 0.95, order: ['steal', 'leap', 'leap', 'steal', 'dash', 'dash'] },
   lock: 0.35, lead: 0.85, air: 0.75, high: 200, reach: 62, above: 140, run: 540, low: 74, stuck: 1.0, dizzy: 1.5, wake: 2.0, die: 2.6
@@ -112,7 +112,7 @@ function blastSnuffer(x, y) {
 function hitSnuffer(n, b) {
   if (!snufferFights() || P.warp > 0) return;
   G.hp -= n; G.hot = 0.07; puff(b.x, b.y, '#ffcf5a', 5); snd(300, 0.07, 'square', 0.03, 170); hitStop = Math.max(hitStop, 0.01);
-  if (G.phase === 1 && G.hp <= SNUFFER.hp / 2) { G.phase = 2; G.n = 0; kick(0.4); snd(260, 0.6, 'sawtooth', 0.06, 90); }
+  if (G.phase === 1 && G.hp <= SNUFFER.hp * SNUFFER.turn) { G.phase = 2; G.n = 0; kick(0.4); snd(260, 0.6, 'sawtooth', 0.06, 90); }
   if (G.hp <= 0) { G.hp = 0; snuffGo('die'); score.foes++; kick(0.9); hitStop = Math.max(hitStop, 0.12); snd(180, 1.2, 'sawtooth', 0.09, 50); eb = []; }
 }
 const flood = () => !G ? 0 : G.st === 'die' ? lim((G.t - 0.4) / 1.8, 0, 1) : G.st === 'gone' ? 1 : 0;      // how much of the light is free again

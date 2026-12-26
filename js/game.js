@@ -83,7 +83,7 @@ function newGame(i = 0, keep = null, from = 0) {   // keep: the hero who comes f
   ambushes = (L.ambush || []).map(a => ({ ...a, st: 'wait', k: 0 })); urns = []; foes = []; cages = []; picks = []; chands = []; fill(-1);
   if (from) { for (const q of torches) if (q.x <= x) q.lit = true; foes = foes.filter(e => e.x > x); for (const a of ambushes) if (a.x0 * T < x) a.st = 'done'; clearSilk(x); }
   moveCam(1); cam.px = cam.x; cam.py = cam.y;
-  banner = { t: L.name, d: L.world, l: 2.6, ml: 2.6 };
+  banner = { t: L.name, d: L.world + (hard ? ' · Hard' : ''), l: 2.6, ml: 2.6 };
 }
 
 /* (re)place everything that stands to the right of x: the whole stage at the start, what is ahead of your torch after a defeat */
@@ -145,7 +145,7 @@ function hurt(n, fromX) {                          // fromX: who did it (undefin
   if (fromX !== undefined && pals.length) { losePal(fromX); return; }
   if (fromX !== undefined) P.vx = (P.x < fromX ? -1 : 1) * 190;   // a nudge along the floor, never a hop: he blinks at once and stays in your hands
   P.hp = Math.max(0, P.hp - n); P.inv = FEEL.inv; P.ouch = 0.42; kick(0.5); hitStop = Math.max(hitStop, 0.07);
-  snd(130, 0.3, 'sawtooth', 0.07); puff(P.x, P.y - 20, '#ff4d6d', 12);
+  Input.rumble(P.hp ? 0.6 : 1); snd(130, 0.3, 'sawtooth', 0.07); puff(P.x, P.y - 20, '#ff4d6d', 12);
   if (P.hp <= 0) {                                 // out: a moment of smoke, then back at the last torch
     P.out = true; P.warp = 1.7; P.vx = P.vy = 0; score.deaths++; noteMark(); puff(P.x, P.y - 30, '#7a7080', 22, 90); snd(200, 0.9, 'triangle', 0.06, 50); Sound.hiss(0.5, 0.08, 900);
     banner = { t: 'Your flame went out', d: 'Back to the last torch', l: 2.4, ml: 2.4 };
@@ -618,14 +618,16 @@ function drawDawn(cx, cy) {                        // above the dark: the rim of
   if (R < 1500) { const list = [], n = Math.min(48, Math.ceil(R / 6)); for (let i = 0; i < n && list.length < 24; i++) { const g = i / n * 6.283, x = BM.x + Math.cos(g) * R, y = BM.y + Math.sin(g) * R; if (x > cx - 20 && x < cx + VW + 20 && y > cy - 10 && y < Math.min(cy + VIEW_H, BM.floor) + 10) list.push([x, y + 16, 0.95, i]); } Art.blaze(ctx, list, now); }
   Art.freed(ctx, BM, now); if (BM.open) Art.deepLight(ctx, a * T, (b + 1) * T, BM.floor, deepLook(), now);
 }
+const PADKEYS = { '{left}{right} or {A}{D}': '{padlr}', '{up}': '{padup}', '{down}': '{paddown}', '{Space}': '{padA}', '{J}': '{padX}', '{K}': '{padB}' };
+const padHint = t => { for (const k in PADKEYS) t = t.replace(k, PADKEYS[k]); return t; };
 function hud() {
   Art.waxBar(ctx, 16, 15, P.hp, P.maxHp, now);
   const num = (t, x, c) => { ctx.textAlign = 'left'; ctx.font = '700 19px "Alegreya SC",Georgia,serif'; ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillText(t, x + 1.5, 31.5); ctx.fillStyle = c; ctx.fillText(t, x, 30); };
   Art.flareStick(ctx, 170, 26, 0.3); num(P.flares, 182, P.flares ? '#efe3d0' : '#ff6a4a');
   if (P.weapon) { Art.pickup(ctx, P.weapon, 226, 24, now, 0.8); num(P.ammo, 240, P.ammo <= 10 ? '#ff6a4a' : '#efe3d0'); }
   if (state !== 'play') return;                    // a menu is open: nothing is written behind it
-  if (hint && hint.a > 0) { const f = freeSpace(); ctx.globalAlpha = hint.a; hint.w = Art.hint(ctx, hint.h[Input.touchy ? 3 : 2], (f.l + f.r) / 2, VIEW_H - 34, f.r - f.l - 20); ctx.globalAlpha = 1; }
-  if (bossUp()) Art.bossBar(ctx, W, WARDEN.hp, VW, VIEW_H, 'The Warden'); else if (snufferUp()) Art.bossBar(ctx, G, SNUFFER.hp, VW, VIEW_H, 'The Great Snuffer'); else if (greatUp()) Art.bossBar(ctx, GB, GREAT_HP, VW, VIEW_H, 'The Great Blob'); else if (motherFights()) Art.bossBar(ctx, BM, MOTHER.hp, VW, VIEW_H, 'The Brood Mother');
+  if (hint && hint.a > 0) { const f = freeSpace(); ctx.globalAlpha = hint.a; hint.w = Art.hint(ctx, Input.padded ? padHint(hint.h[2]) : hint.h[Input.touchy ? 3 : 2], (f.l + f.r) / 2, VIEW_H - 34, f.r - f.l - 20); ctx.globalAlpha = 1; }
+  if (bossUp()) Art.bossBar(ctx, W, WARDEN.hp, VW, VIEW_H, 'The Warden', WARDEN.turn); else if (snufferUp()) Art.bossBar(ctx, G, SNUFFER.hp, VW, VIEW_H, 'The Great Snuffer', SNUFFER.turn); else if (greatUp()) Art.bossBar(ctx, GB, GREAT_HP, VW, VIEW_H, 'The Great Blob'); else if (motherFights()) Art.bossBar(ctx, BM, MOTHER.hp, VW, VIEW_H, 'The Brood Mother', MOTHER.turn);
   if (banner) {
     const k = lim(Math.min(banner.l / 0.5, (banner.ml - banner.l) / 0.25), 0, 1); ctx.globalAlpha = k; ctx.textAlign = 'center';
     ctx.font = '700 40px "Alegreya SC",Georgia,serif'; ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillText(banner.t, VW / 2 + 2, 118); ctx.fillStyle = '#ffb12e'; ctx.fillText(banner.t, VW / 2, 116);
@@ -635,8 +637,8 @@ function hud() {
 
 /* ---------- menus ---------- */
 const time = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
-const KEYS = `<div class="keys"><b>A D or ← →</b><span>Run</span><b>↑ ↓ or W S</b><span>Aim (↓ on the ground: duck)</span><b>Space</b><span>Jump</span><b>J</b><span>Throw sparks (hold)</span><b>K</b><span>Throw a flare</span><b>P</b><span>Pause</span></div>`;
-const KEYLINE = '<p class="keyline small"><b>A D</b> run · <b>W S</b> aim · <b>Space</b> jump · <b>J</b> sparks · <b>K</b> flare · <b>P</b> pause</p>';
+const KEYS = `<div class="keys"><b>A D or ← →</b><span>Run</span><b>↑ ↓ or W S</b><span>Aim (↓ on the ground: duck)</span><b>Space</b><span>Jump</span><b>J</b><span>Throw sparks (hold)</span><b>K</b><span>Throw a flare</span><b>P</b><span>Pause</span></div><div class="keys forpad"><b>Stick or pad</b><span>Run and aim</span><b>A</b><span>Jump</span><b>X or right trigger</b><span>Throw sparks (hold)</span><b>B or left trigger</b><span>Throw a flare</span><b>Start</b><span>Pause</span></div>`;
+const KEYLINE = '<p class="keyline small"><b>A D</b> run · <b>W S</b> aim · <b>Space</b> jump · <b>J</b> sparks · <b>K</b> flare · <b>P</b> pause</p><p class="keyline forpad small"><b>Stick</b> run and aim · <b>A</b> jump · <b>X</b> sparks · <b>B</b> flare · <b>Start</b> pause</p>';
 const soundBtn = () => `<button data-a="sound">Sound: ${Sound.muted ? 'off' : 'on'}</button>`;
 const fsBtn = () => document.fullscreenEnabled || document.webkitFullscreenEnabled ? '<button data-a="full">Full screen</button>' : '';
 function show(s, html) {
@@ -648,26 +650,26 @@ function show(s, html) {
 const ALL_STAGES = !/\.github\.io$/.test(location.hostname);
 const stageName = i => 'Stage ' + (i + 1);
 function showTitle() {
-  newGame(0); banner = null;
-  const mark = readMark(), top = lim(Save.get('stage'), 0, LEVELS.length - 1), at = Save.get('wins') ? 0 : top, last = ALL_STAGES ? LEVELS.length - 1 : top;     // at: where Play begins when there is no bookmark
+  setHard(hardOpen() && Save.getSetting('hard')); newGame(0); banner = null;
+  const mark = readMark(), top = lim(Save.get('stage'), 0, LEVELS.length - 1), at = Save.get('wins') || hard ? 0 : top, last = ALL_STAGES || hard ? LEVELS.length - 1 : top;     // at: where Play begins when there is no bookmark
   const pick = last || mark ? `<div class="stages">${LEVELS.slice(0, last + 1).map((l, i) => `<div class="row"><button data-a="stage" data-i="${i}" aria-label="${stageName(i)} from the start, best result: ${bestFlames(i)} of 3 flames">${stageName(i)}${flameRow(bestFlames(i))}</button>${ALL_STAGES ? l.jumps.map(([n, x]) => `<button data-a="stage" data-i="${i}" data-x="${x}">${n}</button>`).join('') : ''}</div>`).join('')}</div>` : '';
-  show('title', `<h1>Candle Crypt<span>Run</span></h1><p>The sun is dying. You are the last flame.</p><div class="row"><button class="main" data-a="${mark ? 'goon' : 'stage'}" data-i="${at}">${mark ? 'Continue · ' + stageName(mark.stage) : at ? 'Continue · ' + stageName(at) : 'Play'}</button></div>${pick}<div class="row">${soundBtn()}${fsBtn()}</div>${KEYLINE}<p class="small upright fortouch">Best held sideways.</p><p class="small">© 2026 Zengrove Games</p>`);
+  show('title', `<h1>Candle Crypt<span>Run</span></h1><p>The sun is dying. You are the last flame.</p><div class="row"><button class="main" data-a="${mark ? 'goon' : 'stage'}" data-i="${at}">${mark ? 'Continue · ' + stageName(mark.stage) : at ? 'Continue · ' + stageName(at) : 'Play'}</button></div>${pick}<div class="row last">${hardOpen() ? `<button data-a="hard" aria-pressed="${hard}">Hard mode: ${hard ? 'on' : 'off'}</button>` : ''}${soundBtn()}${fsBtn()}</div>${KEYLINE}<p class="small upright fortouch">Best held sideways.</p><p class="small">© 2026 Zengrove Games</p>`);
 }
 function togglePause() {
   if (state === 'pause') show('play');
-  else if (state === 'play') { noteMark(); show('pause', `<h2>Paused</h2><div class="row"><button class="main" data-a="resume">Resume</button><button data-a="start">Restart stage</button>${soundBtn()}${fsBtn()}</div>${KEYS}`); }
+  else if (state === 'play') { noteMark(); show('pause', `<h2>Paused${hard ? ' · Hard' : ''}</h2><div class="row"><button class="main" data-a="resume">Resume</button><button data-a="start">Restart stage</button>${soundBtn()}${fsBtn()}</div>${KEYS}`); }
 }
 function clearStage() {
-  const bt = { ...Save.get('bestTimes') }, best = Math.min(bt[L.id] || 1e9, score.part ? 1e9 : runT); if (best < 1e9) { bt[L.id] = best; Save.set('bestTimes', bt); }     // part: begun in the middle with a test button, no record
+  const bt = { ...Save.get('bestTimes') }, best = Math.min(bt[keyOf(L.id)] || 1e9, score.part ? 1e9 : runT); if (best < 1e9) { bt[keyOf(L.id)] = best; Save.set('bestTimes', bt); }     // part: begun in the middle with a test button, no record
   snd(523, 0.5, 'triangle', 0.06, 784); snd(392, 0.7, 'triangle', 0.05, 587);
   const next = stage + 1 < LEVELS.length, all = L.cages.length, freed = all - cages.length, n = flamesFor(freed, all, score.deaths); keepFlames(n); markNext();
-  if (next) Save.set('stage', Math.max(Save.get('stage'), stage + 1)); else Save.set('wins', (Save.get('wins') || 0) + 1);
+  const opens = !next && !Save.get('hard'); if (hard) { /* every stage is open already */ } else if (next) Save.set('stage', Math.max(Save.get('stage'), stage + 1)); else { Save.set('wins', (Save.get('wins') || 0) + 1); Save.set('hard', true); }
   const met = L.foes.length + (L.ambush || []).reduce((n, a) => n + a.waves.flat().length, 0) + (L.lift ? L.lift.waves.reduce((n, w) => n + w.from.length, 0) : 0), beaten = met - foes.filter(e => !e.small).length - score.missed,
     goal = n === 3 ? 'Every candle is free, and your flame never went out.' : freed >= all ? 'Third flame: do it again without losing yours.' : n === 2 ? `Third flame: free all ${all} and never lose yours.` : `Second flame: free at least ${MOST(all)} candles.`,
     facts = `<canvas id="rank" role="img" aria-label="${n} of 3 flames"></canvas><p class="goal">${goal}</p><p>Candles freed ${freed} of ${all} · Flame lost ${score.deaths}</p><p class="small">Time ${time(runT)}${best < 1e9 ? ` · Best ${time(best)}` : ''}${met ? ` · Foes ${beaten} of ${met}` : ''}</p>`;
   rank = { n, t: 0 };
   if (next) show('clear', `<h2>${L.boss ? 'The crypt is quiet' : 'Stage clear'}</h2><p>${L.boss ? 'The Warden has fallen, and the way down lies open.' : L.name}</p>${facts}<div class="row"><button class="main" data-a="next">Next stage</button><button data-a="start">Play again</button><button data-a="title">Title</button></div>`);
-  else show('clear', `<h2>The lights are free</h2><p>Every candle she had wrapped burns again. Far below, something shines blue.</p>${facts}<div class="row"><button class="main" data-a="title">Title</button><button data-a="start">Play again</button></div>`);
+  else show('clear', `<h2>The lights are free</h2><p>Every candle she had wrapped burns again. Far below, something shines blue.</p>${opens ? '<p class="goal">Hard mode is open. You will find it on the title.</p>' : ''}${facts}<div class="row"><button class="main" data-a="title">Title</button><button data-a="start">Play again</button></div>`);
 }
 /* the way down: up to 3 seconds between two stages, any key or touch skips it */
 const DESCENT = 2.8; let sceneT = 0;
@@ -684,9 +686,16 @@ async function goFull() {
   try { if (document.fullscreenElement) { await document.exitFullscreen(); return; } await (el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen()); } catch (e) { return; }
   try { await screen.orientation.lock('landscape'); } catch (e) { /* not on this device */ }
 }
+/* arrows or stick in a menu: to the nearest button that way */
+function moveFocus(dx, dy) {
+  if (ov.hidden) return; const all = [...ov.querySelectorAll('button')].filter(b => b.offsetWidth), f = document.activeElement, mid = b => { const q = b.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; };
+  if (!all.includes(f)) { ov.querySelector('.main').focus(); return; }
+  const [x, y] = mid(f); let best = null, bd = 1e9; for (const b of all) if (b !== f) { const [a, c] = mid(b), along = (a - x) * dx + (c - y) * dy, off = Math.abs((a - x) * dy) + Math.abs((c - y) * dx), d = along + off * (dx ? 6 : 0.6); if (along > 8 && d < bd) { bd = d; best = b; } } if (best) best.focus();
+}
 ov.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'), a = b && b.dataset.a; if (!a) return; Sound.init();
   if (a === 'start') { newGame(stage); show('play'); } else if (a === 'next') descend(); else if (a === 'stage') { newGame(+b.dataset.i, null, +b.dataset.x || 0); show('play'); } else if (a === 'goon') { if (goOn()) show('play'); } else if (a === 'resume') togglePause(); else if (a === 'title') showTitle(); else if (a === 'full') goFull();
+  else if (a === 'hard') { Save.setSetting('hard', !hard); showTitle(); ov.querySelector('[data-a=hard]').focus(); }
   else if (a === 'sound') { Sound.setMuted(!Sound.muted); b.textContent = 'Sound: ' + (Sound.muted ? 'off' : 'on'); }
 });
 document.getElementById('pz').addEventListener('click', togglePause);
@@ -698,6 +707,9 @@ Input.on('flare', () => { if (state === 'play') throwFlare(); });
 Input.on('pause', togglePause);
 addEventListener('pagehide', noteMark);
 Input.on('blur', () => { if (state === 'play') togglePause(); });
+Input.on('any', arrive);                           // a button of the gamepad
+Input.on('back', () => { if (state === 'pause') togglePause(); });
+Input.on('move', moveFocus);
 Input.on('confirm', () => { const f = document.activeElement; if (state !== 'play' && !(f && ov.contains(f))) ov.querySelector('.main').click(); });
 Input.bindTouch({ layer: document.getElementById('touch'), dpad: document.getElementById('dpad'), buttons: { jump: document.getElementById('bJump'), fire: document.getElementById('bFire'), flare: document.getElementById('bFlare') } });
 addEventListener('pointerdown', () => { try { window.focus(); } catch (e) { /* framed */ } Sound.init(); });
@@ -725,6 +737,7 @@ const songNow = () => !P ? 'chapel' : state === 'descend' ? LEVELS[stage + 1].zo
 const fighting = () => chasing() || lifting() || bridging() || motherFights() || foes.some(e => e.st !== 'idle' && Math.abs(e.x - P.x) < VW / 2 + 100);
 function frame(t) {
   requestAnimationFrame(frame);                    // first, so that one bad picture can never freeze the game
+  Input.poll(t);
   const dt = last ? (t - last) / 1000 : 0; last = t; advance(dt); if (state === 'play') { paintAhead(); pace(dt); }
   Sound.music.set({ on: state === 'play' || state === 'descend', theme: songNow(), combat: !!P && fighting(), fury: !!(bossUp() && W.phase === 2 && W.st !== 'die') || (snufferUp() && G.phase === 2 && G.st !== 'die') || (greatFights() && GB.phase === 2) || (motherFights() && BM.phase === 2), danger: P ? lim((3 - P.hp) / 3, 0, 1) * 0.8 : 0 });
 }

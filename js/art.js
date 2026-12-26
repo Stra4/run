@@ -372,9 +372,9 @@
   function hush(c, x0, x1, y, H) {                 // a veil over the backdrop
     const g = c.createLinearGradient(x0 - 90, 0, x1 + 90, 0), k = 90 / (x1 - x0 + 180), d = `rgba(${pal.dark},`; g.addColorStop(0, d + '0)'); g.addColorStop(k, d + '.66)'); g.addColorStop(1 - k, d + '.66)'); g.addColorStop(1, d + '0)'); c.fillStyle = g; c.fillRect(x0 - 90, y, x1 - x0 + 180, H);
   }
-  function bossBar(c, w, max, VW, H, name) {
+  function bossBar(c, w, max, VW, H, name, turn = 0.5) {
     const n = Math.min(420, VW - 200), x = (VW - n) / 2, y = H - 24; c.fillStyle = 'rgba(0,0,0,.6)'; rr(c, x - 5, y - 5, n + 10, 20, 7); c.fill(); c.fillStyle = '#33242f'; rr(c, x, y, n, 10, 4); c.fill();
-    if (w.hp > 0) { c.fillStyle = w.phase === 2 ? '#ff5a3a' : '#ffb12e'; rr(c, x, y, Math.max(9, n * w.hp / max), 10, 4); c.fill(); } c.fillStyle = '#efe3d0'; c.fillRect(x + n / 2 - 1, y - 2, 2, 14);
+    if (w.hp > 0) { c.fillStyle = w.phase === 2 ? '#ff5a3a' : '#ffb12e'; rr(c, x, y, Math.max(9, n * w.hp / max), 10, 4); c.fill(); } c.fillStyle = '#efe3d0'; c.fillRect(x + n * turn - 1, y - 2, 2, 14);
     c.textAlign = 'center'; c.font = '700 18px "Alegreya SC",Georgia,serif'; c.fillStyle = 'rgba(0,0,0,.8)'; c.fillText(name, VW / 2 + 1.5, y - 9.5); c.fillStyle = '#efe3d0'; c.fillText(name, VW / 2, y - 11);
   }
 
@@ -571,10 +571,10 @@
 
   /* one line of advice with drawn keys: 'plain words {key} more words'. cx: middle, w: room it may take. Returns its width */
   const GLYPH = { left: Math.PI, right: 0, up: -Math.PI / 2, down: Math.PI / 2 }, PADS = { padlr: ['left', 'right'], padup: ['up'], paddown: ['down'] };
-  const BTN = { Jump: '#5a4d62', Fire: '#a8641c', Flare: '#a03a32' };
+  const CAP = { padA: 'A', padB: 'B', padX: 'X' }, BTN = { padA: '#4a6a3a', padB: '#a03a32', padX: '#35587a', Jump: '#5a4d62', Fire: '#a8641c', Flare: '#a03a32' };
   function hint(c, text, cx, y, w) {
     c.save(); c.font = '700 19px "Alegreya SC",Georgia,serif'; c.textBaseline = 'middle'; c.textAlign = 'left';
-    const bits = text.split(/(\{\w+\})/).filter(Boolean).map(b => { const k = b[0] === '{' ? b.slice(1, -1) : null; return { b, k, w: !k ? c.measureText(b).width : PADS[k] ? 32 : GLYPH[k] !== undefined ? 27 : Math.max(27, c.measureText(k).width + 16) }; });
+    const bits = text.split(/(\{\w+\})/).filter(Boolean).map(b => { const k = b[0] === '{' ? b.slice(1, -1) : null; return { b, k, w: !k ? c.measureText(b).width : PADS[k] ? 32 : GLYPH[k] !== undefined ? 27 : Math.max(27, c.measureText(CAP[k] || k).width + 16) }; });
     const all = bits.reduce((n, q) => n + q.w, 0) + 28, z = Math.min(1, w / all); c.translate(cx, y); c.scale(z, z); let x = -all / 2;
     c.fillStyle = 'rgba(14,7,16,.86)'; rr(c, x, -20, all, 40, 12); c.fill(); c.strokeStyle = 'rgba(255,190,110,.35)'; c.lineWidth = 1.5; c.stroke(); x += 14;
     const tri = (a, px, py, r, col) => { c.fillStyle = col; c.beginPath(); for (let i = 0; i < 3; i++) { const q = a + i * 2.094; c[i ? 'lineTo' : 'moveTo'](px + Math.cos(q) * r, py + Math.sin(q) * r); } c.fill(); };
@@ -583,7 +583,7 @@
       else if (PADS[q.k]) { circ(c, x + 16, 0, 15, '#4a3f52'); for (const d in GLYPH) tri(GLYPH[d], x + 16 + Math.cos(GLYPH[d]) * 9, Math.sin(GLYPH[d]) * 9, 4.4, PADS[q.k].includes(d) ? '#ffb12e' : '#7a6d84'); }
       else {
         const col = BTN[q.k]; c.fillStyle = col ? 'rgba(0,0,0,.5)' : '#8d7a68'; rr(c, x + 1, -11, q.w - 2, 25, col ? 12 : 6); c.fill(); c.fillStyle = col || '#efe3d0'; rr(c, x + 1, -13, q.w - 2, 24, col ? 12 : 6); c.fill();
-        if (GLYPH[q.k] !== undefined) tri(GLYPH[q.k], x + q.w / 2, -1, 6.5, '#2a1606'); else { c.fillStyle = col ? '#fff0dc' : '#2a1606'; c.textAlign = 'center'; c.fillText(q.k, x + q.w / 2, 0); c.textAlign = 'left'; }
+        if (GLYPH[q.k] !== undefined) tri(GLYPH[q.k], x + q.w / 2, -1, 6.5, '#2a1606'); else { c.fillStyle = col ? '#fff0dc' : '#2a1606'; c.textAlign = 'center'; c.fillText(CAP[q.k] || q.k, x + q.w / 2, 0); c.textAlign = 'left'; }
       }
       x += q.w;
     }

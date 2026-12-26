@@ -51,13 +51,13 @@
   };
 
   /* three wicks in one piece of wax. lit: how far each flame has caught, 0..1 */
-  Art.rank = (c, x, y, lit, now) => {
+  Art.rank = (c, x, y, lit, now, blue) => {
     ell(c, x, y, 52, 6, '#988a70'); ell(c, x - 5, y - 2, 40, 5, '#dcc8a4');
     const P3 = [[-24, 34, 1], [24, 38, 2], [0, 50, 0]];                            // x, height, which flame
     for (const [dx, h] of P3) { c.fillStyle = '#f3e6cc'; Art.rr(c, x + dx - 14, y - h, 28, h, 6); c.fill(); c.fillStyle = '#dcc8a4'; Art.rr(c, x + dx - 13, y - h, 7, h * 0.6, 3); c.fill(); c.fillStyle = '#fffaf0'; c.fillRect(x + dx + 7, y - h + 5, 4, h * 0.5); }
     for (const [dx, h, i] of P3) {
       c.strokeStyle = '#3a2a20'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x + dx, y - h); c.lineTo(x + dx, y - h - 6); c.stroke(); const u = lit[i]; if (!u) continue;
-      const pop = u < 1 ? 0.4 + u * 0.95 : 1, g = c.createRadialGradient(x + dx, y - h - 16, 1, x + dx, y - h - 16, 38); g.addColorStop(0, 'rgba(255,170,60,.45)'); g.addColorStop(1, 'rgba(255,150,40,0)'); c.fillStyle = g; c.fillRect(x + dx - 38, y - h - 54, 76, 76); Art.flame(c, x + dx, y - h - 5 - 11 * pop, 1.25 * pop, now + i * 1.7, 0);
+      const pop = u < 1 ? 0.4 + u * 0.95 : 1, g = c.createRadialGradient(x + dx, y - h - 16, 1, x + dx, y - h - 16, 38); g.addColorStop(0, blue ? 'rgba(90,170,255,.45)' : 'rgba(255,170,60,.45)'); g.addColorStop(1, blue ? 'rgba(60,130,255,0)' : 'rgba(255,150,40,0)'); c.fillStyle = g; c.fillRect(x + dx - 38, y - h - 54, 76, 76); if (blue) { const f = y - h - 5; ell(c, x + dx, f - 13 * pop, 9 * pop, 15 * pop, '#3f8fe0'); ell(c, x + dx, f - 8 * pop, 4.5 * pop, 8 * pop, '#d8f2ff'); } else Art.flame(c, x + dx, y - h - 5 - 11 * pop, 1.25 * pop, now + i * 1.7, 0);
     }
   };
 })();

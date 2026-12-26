@@ -615,6 +615,60 @@ const ok = (c, m, x = '') => { console.log((c ? 'ok    ' : 'FAIL  ') + m + (x !=
     ok(seen.join() === 'false,true', n + ': a key hides the buttons, a finger brings them back', seen.join());
     await p.context().close();
   });
+  /* ---------- gamepad ---------- */
+  jobs.push(async () => {
+    const p = await open();
+    const r = await p.evaluate(() => {
+      const o = {}, G_ = { index: 0, connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; let there = true, t = 0; navigator.getGamepads = () => there ? [null, G_] : [null];
+      const go = sec => { for (let i = 0; i < Math.round(sec * 60); i++) { t += 1000 / 60; Input.poll(t); advance(1 / 60); } }, press = (i, v = true) => { G_.buttons[i] = { pressed: v, value: +v }; }, tap = i => { press(i); go(0.05); press(i, false); go(0.05); }, stick = (x, y) => { G_.axes[0] = x; G_.axes[1] = y; };
+      const lit = () => document.activeElement.textContent;
+      G_.index = 1; press(0); go(0.1); o.plugged = state; press(0, false); go(0.1); stick(0, 1); go(0.1); o.under = lit(); go(0.2); o.once = lit() === o.under; stick(0, 0); go(0.1); stick(0, -1); go(0.1); o.above = lit(); stick(0, 0); go(0.05); o.pad = document.body.classList.contains('pad') && !document.body.classList.contains('touch');
+      o.keys = getComputedStyle(document.querySelector('.keyline.forpad')).display !== 'none' && getComputedStyle(document.querySelector('.keyline:not(.forpad)')).display === 'none';
+      tap(0); o.play = state; o.noJump = P.ground; foes = []; urns = []; cages = []; go(0.3);
+      let x0 = P.x; stick(0.2, 0.1); go(0.3); o.rest = P.x === x0; stick(1, 0.1); go(0.4); o.ran = P.x - x0; o.flat = P.ay; stick(0.7, -0.7); go(0.05); o.diag = P.ax > 0 && P.ay < 0; stick(0, 0); go(0.3);
+      x0 = P.x; press(14); go(0.2); o.cross = P.x < x0; press(14, false); go(0.2); press(0); go(0.05); o.jump = P.vy < 0; press(0, false); go(1); shots = []; G_.buttons[7] = { pressed: false, value: 0.8 }; go(0.3); o.trigger = shots.length; press(7, false); go(1.2); o.quiet = shots.length; tap(1); o.flare = P.flares;
+      tap(9); o.pause = state; o.row = lit(); stick(1, 0); go(0.05); o.right = lit(); stick(0, 0); go(0.05); tap(1); o.back = state; tap(9); tap(9); o.start = state; there = false; go(0.1); o.lost = state; there = true; go(0.1); tap(9);
+      o.hints = LEVELS.flatMap(l => l.hints).map(h => padHint(h[2])).filter(h => /\{(A|D|W|S|J|K|Space|left|right|up|down)\}/.test(h)); key('KeyD'); o.keyboard = !Input.padded; key('KeyD', false); go(0.05); newGame(0); show('play'); descend(); tap(0); o.skip = state + stage + (P.ground ? '' : ' hopped'); return o;
+    });
+    ok(r.plugged === 'title' && r.under !== 'Play' && r.once && r.above === 'Play' && r.pad && r.keys && r.play === 'play' && r.noJump, 'gamepad: the menu is walked with the stick, and A chooses', JSON.stringify([r.plugged, r.under, r.above, r.play]));
+    ok(r.rest && r.ran > 50 && r.flat === 0 && r.diag && r.cross && r.jump && r.trigger > 1 && !r.quiet && r.flare === 9, 'gamepad: run, aim, jump, sparks, flare', JSON.stringify([r.ran, r.trigger, r.flare]));
+    ok(r.pause === 'pause' && r.row === 'Resume' && r.right !== 'Resume' && r.back === 'play' && r.start === 'play' && r.lost === 'pause', 'gamepad: Start pauses, B goes back, and pulling the cable pauses', JSON.stringify([r.row, r.right, r.back, r.lost]));
+    ok(!r.hints.length && r.keyboard && r.skip === 'play1', 'gamepad: advice shows its buttons, a key brings the keys back, a button skips the way down', JSON.stringify([r.hints, r.keyboard, r.skip])); await p.context().close();
+  });
+  /* ---------- hard mode ---------- */
+  jobs.push(async () => {
+    const p = await open();
+    const r = await p.evaluate(() => {
+      const o = {}, all = () => JSON.stringify(hardTables()), was = (setHard(false), all()); o.missing = [];
+      const walk = (h, t, n) => { for (const k in h) if (!(k in t)) o.missing.push(n + k); else if (typeof h[k] === 'object') walk(h[k], t[k], n + k + '.'); }; walk(HARD, hardTables(), '');
+      setHard(true); o.differs = all() !== was; o.health = [WARDEN.hp, SNUFFER.hp, GREAT_HP, MOTHER.hp].join();
+      o.warn = Math.min(WARDEN.heat.warn, WARDEN.stoneWarn, ...[1, 2].flatMap(i => [WARDEN[i].slam, WARDEN[i].quake, SNUFFER[i].leap, SNUFFER[i].dash, MOTHER[i].fan, MOTHER[i].dash, MOTHER[i].brood]), ...[1, 2, 3].flatMap(i => [GREAT[i].crouch, GREAT[i].swell]));
+      setHard(false); o.back = all() === was; o.health += ' ' + [WARDEN.hp, SNUFFER.hp, GREAT_HP, MOTHER.hp].join();
+      showTitle(); o.off = document.querySelector('[data-a=hard]').textContent; document.querySelector('[data-a=hard]').click(); o.on = document.querySelector('[data-a=hard]').textContent; o.focus = document.activeElement.dataset.a;
+      Save.set('flames', { 'crypt-a': 1 }); Save.set('mark', { stage: 1, torch: 0, t: 5, deaths: 0, flares: 10, gone: [] }); newGame(0); show('play'); o.banner = banner.d; foes = []; P.hp = 2; P.x = torches[0].x; P.y = torches[0].y; run(0.2); o.wax = P.hp; o.marks = [Save.get('mark').stage, Save.get('hardMark').torch === L.torches[0][0]].join();
+      cages = []; clearStage(); o.flames = JSON.stringify(Save.get('flames')); showTitle(); goOn(); o.on2 = hard && stage === 1; document.querySelector('[data-a=hard]') || showTitle(); document.querySelector('[data-a=hard]').click(); o.main = document.querySelector('.main').textContent; o.end = hard;
+      localStorage.setItem('candlecryptrun.save.v1', JSON.stringify({ map: 4, stage: 3, wins: 2 })); Save.load(); o.old = Save.get('hard'); localStorage.setItem('candlecryptrun.save.v1', JSON.stringify({ map: 3, stage: 2, wins: 1 })); Save.load(); o.older = Save.get('hard');
+      newGame(3); show('play'); clearStage(); o.opens = Save.get('hard') && /Hard mode is open/.test(ov.textContent); newGame(3); show('play'); clearStage(); o.again = /Hard mode is open/.test(ov.textContent); return o;
+    });
+    ok(!r.missing.length && r.differs && r.back && r.health.split(' ')[0] === r.health.split(' ')[1] && r.warn >= 0.9, 'hard mode: every number has its place, no boss has more health, every warning is 0.9 s or more, and all of it goes back', JSON.stringify([r.missing, r.health, r.warn]));
+    ok(/off/.test(r.off) && /on/.test(r.on) && r.focus === 'hard' && /Hard/.test(r.banner) && r.wax === 3 && r.marks === '1,true' && r.flames === '{"crypt-a":1,"crypt-a!":3}' && r.on2 && /Stage 2/.test(r.main) && !r.end, 'hard mode: one wax from a torch, flames and bookmark of its own', JSON.stringify(r));
+    ok(r.old === true && !r.older && r.opens && !r.again, 'hard mode opens for whoever has finished the game', JSON.stringify([r.old, r.older, r.opens])); await p.context().close();
+  });
+  for (const who of ['warden', 'snuffer', 'blob', 'mother']) jobs.unshift(async () => {
+    const p = await open(); await play(p);
+    const r = await p.evaluate(who => { setHard(true); const o = { won: [], blind: 0, n: 0 }; for (const wp of [null, 'pierce', 'blaze']) for (const react of [0.15, 0.3]) o.won.push(fight(who, 'near', wp, react)); for (const wp of [null, 'triple', 'pierce', 'bounce', 'blaze']) for (const every of [0, 0.6, 1.1]) for (const n of [0, 2]) { o.n++; if (blind(who, wp, 0, 1, every, 1, n).won) o.blind++; } return o; }, who);
+    ok(r.won.every(q => q.won), `hard mode, ${who}: beaten by whoever dodges`, r.won.map(q => q.sec + ' s/' + q.hits.length).join(' ')); ok(!r.blind, `hard mode, ${who}: blind play never wins`, `${r.blind} of ${r.n}`); await p.context().close();
+  });
+  for (const n of [0, 1, 2, 3]) jobs.unshift(async () => {
+    const p = await open(); await play(p); const r = await p.evaluate(n => { setHard(true); newGame(n); show('play'); return playStage(CLIMBS[n]); }, n);
+    ok(r.state === 'clear' && r.deaths <= n + 2, `hard mode, stage ${n + 1}: a bot reaches the end`, `${r.runT.toFixed(0)} s, ${r.hits.length} hits, flame lost ${r.deaths}`); await p.context().close();
+  });
+  jobs.push(async () => { // the package for itch.io, played from its own folder
+    const cp = require('child_process'), dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'itch-')), zip = path.join(dir, 'a.zip'); cp.execFileSync('python3', [path.join(ROOT, 'tools/make_itch_zip.py'), '--out', zip]); cp.execFileSync('python3', ['-m', 'zipfile', '-e', zip, dir]);
+    const top = fs.readdirSync(dir).sort().join(' '), c = await br.newContext({ viewport: { width: 960, height: 540 } }), p = await c.newPage(), bad = []; p.on('pageerror', e => bad.push(String(e))); await p.goto('file://' + dir + '/index.html'); await p.waitForTimeout(500);
+    const r = await p.evaluate(() => [document.querySelectorAll('#ov [data-x],[data-a=hard]').length, ALL_STAGES]); await p.click('.main'); await p.waitForTimeout(500); const st = await p.evaluate(() => state);
+    ok(top === 'a.zip css fonts index.html js' && !r[0] && r[1] === false && st === 'play' && !bad.length && fs.statSync(zip).size < 5e6, 'the itch.io package holds only the game, starts, and has no test buttons', `${top} · ${Math.round(fs.statSync(zip).size / 1024)} KB ${bad.join(' ')}`); await c.close(); fs.rmSync(dir, { recursive: true });
+  });
   const todo = [...jobs], worker = async () => { while (todo.length) await todo.shift()().catch(e => ok(false, String(e))); };   // a few at a time: more pages than that only wait for each other
   await Promise.all(Array.from({ length: Math.max(4, require('os').cpus().length * 2) }, worker));
   ok(!problems.length, 'no errors, no external requests', problems.join(' | '));

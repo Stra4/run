@@ -11,7 +11,7 @@
  */
 'use strict';
 const WARDEN = {
-  hp: 105, skin: 0.2, heart: { dx: -14, dy: -122, r: 38 }, half: 104, tall: 246, fist: 42,
+  hp: 105, turn: 0.5, skin: 0.2, heart: { dx: -14, dy: -122, r: 38 }, half: 104, tall: 246, fist: 42,
   flare: 8, flareSkin: 2, scorch: 2.5,             // a flare burns him in full once every `scorch` seconds, others count as flareSkin
   relic: { triple: 0.47, pierce: 0.55, bounce: 0.67, blaze: 0.32, pal: 0.12 },            // relics are made for crowds: each of their sparks does this part to him
   1: { rest: 1.25, slam: 1.15, quake: 1.0, waves: 1, waveV: 285, stones: 4, order: [['slam'], ['quake'], ['stones'], ['slam'], ['stones'], ['quake']] },
@@ -141,7 +141,7 @@ function hitBoss(n, p, b) {
   else { puff(b.x, b.y, '#a59db0', 3); snd(1700, 0.04, 'square', 0.01, 1500); }
   if (W.hp <= 0) {
     W.hp = 0; W.waves = []; W.stones = []; eb = []; bossGo('die'); hitStop = 0.25; kick(1); snd(90, 1, 'sawtooth', 0.1, 30); banner = { t: 'The Warden falls', d: '', l: 3, ml: 3 };
-  } else if (W.phase === 1 && W.hp <= WARDEN.hp / 2) {
+  } else if (W.phase === 1 && W.hp <= WARDEN.hp * WARDEN.turn) {
     W.phase = 2; W.n = 0; calmDown(); W.blown = false; W.waves = []; W.stones = []; bossGo('wake'); hitStop = 0.12; kick(0.9); snd(55, 1.3, 'sawtooth', 0.1, 90); puff(W.x - 14, W.y - 122, '#ff6a3a', 40, 320);
     banner = { t: 'The stone cracks', d: 'He is angry now', l: 2, ml: 2 }; drop('wax', W.left + 200, W.y - 200); drop('flares', W.left + 330, W.y - 200);
   }

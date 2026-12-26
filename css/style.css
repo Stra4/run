@@ -25,6 +25,11 @@ html,body{height:100%;margin:0;overflow:hidden;background:#07040a;color:var(--in
 .keys{display:grid;grid-template-columns:auto auto;gap:4px 14px;font-size:14px;color:var(--dim);text-align:left}
 .keys b{color:var(--ink);text-align:right;font-weight:600}
 .touch .keys{display:none}
+/* with a gamepad in hand: its buttons instead of the keys, and the chosen button is always marked */
+body:not(.pad) .forpad,.pad .keys:not(.forpad),.pad .keyline:not(.forpad){display:none!important}
+.pad #ov button:focus{outline:2px solid #fff2c0;outline-offset:3px}
+.fl.cold .on ellipse:first-child{fill:#3f8fe0}.fl.cold .on ellipse:last-child{fill:#d8f2ff}
+#ov button[aria-pressed=true]{border-color:#5aa8f0;color:#cfe8ff}
 body:not(.touch) .fortouch{display:none!important}
 
 /* the title: the picture is on the left (above, on an upright phone), the menu beside it */
@@ -66,3 +71,6 @@ body:not(.touch) .fortouch{display:none!important}
 /* test builds on a phone: the shortcuts of the last two stages only, so that everything fits */
 @media (max-height:420px),(max-width:480px){#ov.title .stages .row:nth-last-child(n+3) [data-x]{display:none}}
 @media (max-height:420px){#ov.title .stages .row{min-height:0}#ov.title button.main{min-height:44px}#ov.title{gap:5px;padding-top:6px;padding-bottom:4px}}
+
+/* the last row (hard mode, sound, full screen) stays one row on a phone */
+@media (max-height:420px),(max-width:480px){#ov.title .last{flex-wrap:nowrap;gap:6px}#ov.title .last button{font-size:14px;min-height:38px;padding:0 9px;white-space:nowrap}}

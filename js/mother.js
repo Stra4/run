@@ -11,7 +11,7 @@
  */
 'use strict';
 const MOTHER = {
-  hp: 130, wake: 3.4, height: 205, size: 2.5, half: 56, tall: 74,       // half, tall: her body on the floor. Her legs hurt nobody
+  hp: 130, turn: 0.5, wake: 3.4, height: 205, size: 2.5, half: 56, tall: 74,       // half, tall: her body on the floor. Her legs hurt nobody
   shell: 0.1, relic: { triple: 0.42, pierce: 0.48, bounce: 0.65, blaze: 0.5, pal: 0.15 }, flare: 6, scorch: 2.5,
   thread: 3, top: 430, near: 15,        // sparks it takes, px above the floor where it is tied, how close a spark must pass
   1: { fan: 1.0, dash: 1.1, brood: 1.0, balls: 5, gap: 0.25, shot: 215, speed: 540, bare: 2.5, down: 3.1, climb: 1.15, cool: 0.45 },
@@ -116,7 +116,7 @@ function hitMother(n, b, open) {
   const B = BM; if (P.warp > 0 || !motherFights()) return; B.hp -= n; puff(b.x, b.y, open ? '#ffcf5a' : '#6a5a76', open ? 5 : 2);
   if (open) { B.hot = 0.07; snd(300, 0.07, 'sine', 0.05, 150); hitStop = Math.max(hitStop, 0.01); } else snd(760, 0.04, 'square', 0.012, 520);
   if (B.hp <= 0) { B.hp = 0; motherGo('die'); eb = []; picks = picks.filter(k => k.x < B.lo - T); for (const e of foes) puff(e.x, e.y, '#efeaf5', 8); foes = []; for (const o of B.threads) if (o.t < 0) o.t = 0; P.inv = 99; score.foes++; kick(1); hitStop = Math.max(hitStop, 0.16); snd(230, 1.6, 'sawtooth', 0.09, 40); Sound.hiss(0.8, 0.2, 600); return; }
-  if (B.phase === 1 && B.hp <= MOTHER.hp / 2) {     // her web gives way for good
+  if (B.phase === 1 && B.hp <= MOTHER.hp * MOTHER.turn) {     // her web gives way for good
     B.phase = 2; B.n = 0; B.combo = 0; for (const o of B.threads) if (o.t < 0) o.t = 0; motherGo('roar'); kick(0.9); hitStop = Math.max(hitStop, 0.1); snd(90, 1.2, 'sawtooth', 0.12, 240); Sound.hiss(0.7, 0.2, 900); banner = { t: 'Her web is burning', d: 'Now she comes herself', l: 1.5, ml: 1.5 };
     drop('wax', B.lo + 70, B.floor - 60); drop('flares', B.hi - 70, B.floor - 60);
   }

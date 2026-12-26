@@ -65,7 +65,7 @@ function motherMove(react) {
   if (BM.st + BM.act !== seen) { seen = BM.st + BM.act; since = 0; } since += 1 / 60; const B = BM, dx = B.x - P.x, near = Math.abs(dx); let to = P.x, up = false, jump = false, dir = 0;
   const face = x => { if (Math.sign(x - P.x) !== P.face) dir = Math.sign(x - P.x); };
   if (B.st === 'wake') return { dir: 0 };
-  if (since > react && (B.st === 'crouch' || B.st === 'dash')) { if (B.st === 'dash') jump = (P.x - B.x) * B.face > 0 && near < 165; if (B.st === 'crouch' && near < 260) to = lim(P.x + B.face * 60, B.lo + 14, B.hi - 14); }
+  if (since > react && (B.st === 'crouch' || B.st === 'dash')) { if (B.st === 'dash') jump = (P.x - B.x) * B.face > 0 && near < Math.max(165, MOTHER[B.phase].speed * 0.27); if (B.st === 'crouch' && near < 260) to = lim(P.x + B.face * 60, B.lo + 14, B.hi - 14); }
   else if (B.st === 'side') { const away = lim(P.x + (P.x < B.to ? -1 : 1) * 50, B.lo + 14, B.hi - 14); if (Math.abs(P.x - B.to) < 300) to = away; }
   else {
     const egg = foes.filter(e => e.k === 'egg' || e.k === 'mite').sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x))[0], far = P.weapon === 'blaze' ? 115 : 200;
